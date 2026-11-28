@@ -29,6 +29,24 @@ local function FrameOf(line)
     return Located(cut and sub(line, 1, cut - 1) or line)
 end
 
+local function OwnFile(path)
+    return find(path, "AddOns[\\/]Scarlet[\\/]") ~= nil and not find(path, "[\\/]Errors%.lua")
+end
+
+local function ScarletRaised(message, stack)
+    if type(message) == "string" and not issecretvalue(message) then
+        local head = gsub(message, "^%[string \"@?", "")
+        local path = match(head, "^([^\"%]:]+%.lua)[\"%]]*:%d+:")
+        if path then return OwnFile(path) end
+    end
+    if type(stack) ~= "string" or issecretvalue(stack) then return false end
+    for line in gmatch(stack, "[^\n]+") do
+        local path = match(line, "([^\"%[%]:]+%.lua)")
+        if path and not find(path, "[\\/]Errors%.lua") then return OwnFile(path) end
+    end
+    return false
+end
+
 local function Frames(stack)
     local out, n = {}, 0
     if type(stack) ~= "string" or issecretvalue(stack) then return out, 0 end
@@ -49,6 +67,7 @@ local function Clean(message)
     text = gsub(text, "[%.%w_%-\\/]*[\\/]([%w_%-]+%.lua)", "%1")
     for _, kind in ipairs(ADDRESS_KINDS) do
         text = gsub(text, kind .. ": 0x%x+", "")
+        text = gsub(text, kind .. ": %x%x%x%x%x%x%x%x+", "")
         text = gsub(text, kind .. ": builtin#%d+", "")
     end
     text = gsub(text, "0x%x+", "")
@@ -103,7 +122,8 @@ local function Note(kind, message, stack)
 end
 
 local function Capture(message)
-    Note("e", message, debugstack(1, STACK_LINES, 0))
+    local stack = debugstack(1, STACK_LINES, 0)
+    if ScarletRaised(message, stack) then Note("e", message, stack) end
 end
 
 local function Handler(message, ...)
@@ -131,16 +151,22 @@ if type(seterrorhandler) == "function" and type(geterrorhandler) == "function" t
     installed = geterrorhandler() == Handler
 end
 
+local function Echo(...) return ... end
+---@diagnostic disable-next-line: redundant-parameter
+local _, a, b = xpcall(Echo, function() end, 1, 2)
+local forwards = a == 1 and b == 2
+
 --- True when another addon blocked seterrorhandler: Handler is not the client's handler, so the files that
---- dispatch Scarlet's code run it under xpcall with ns.Report as the message handler.
-ns.Guarded = not installed
+--- dispatch Scarlet's code run it under xpcall with ns.Report as the message handler. False when xpcall does not
+--- pass arguments on, so dispatch stays plain and those errors go to the client's handler unrecorded.
+ns.Guarded = not installed and forwards
 
 --- Records an error that was caught or came from a coroutine, then hands it to the previous handler.
 ns.Report = Handler
 
 --- fn, or a function that runs fn under xpcall with ns.Report as its message handler when the error handler is blocked.
 function ns.Guard(fn)
-    if installed or type(fn) ~= "function" then return fn end
+    if not ns.Guarded or type(fn) ~= "function" then return fn end
     return function(...)
         ---@diagnostic disable-next-line: redundant-parameter
         xpcall(fn, Handler, ...)
