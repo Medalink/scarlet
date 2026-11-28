@@ -179,13 +179,20 @@ function ns.SessionPage(parent, ui)
         combat:Set({ { label = "In combat", value = fight, text = Duration(fight), color = T.accent },
             { label = "Out of combat", value = max(0, played - fight), text = Duration(max(0, played - fight)), color = T.rest } })
         local n = 0
+        local function Row(label, text)
+            if n >= MORE_ROWS then return end
+            n = n + 1
+            more[n].label:SetText(label)
+            more[n].value:SetText(text)
+        end
+        local later = type(recap.sold_later) == "table" and recap.sold_later or {}
+        local sold = (tonumber(later.auction) or 0) + (tonumber(later.vendor) or 0)
+        local held = tonumber(later.held) or 0
+        if sold > 0 then Row("Sold later", Money(sold)) end
+        if held > 0 then Row("Still unsold", Num(held)) end
         for i = 1, #MORE do
             local v = c[MORE[i][2]]
-            if v and v > 0 and n < MORE_ROWS then
-                n = n + 1
-                more[n].label:SetText(MORE[i][1])
-                more[n].value:SetText(Num(v))
-            end
+            if v and v > 0 then Row(MORE[i][1], Num(v)) end
         end
         for i = 1, MORE_ROWS do
             local on = i <= n
