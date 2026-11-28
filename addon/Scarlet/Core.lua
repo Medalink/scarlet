@@ -345,10 +345,55 @@ function ns.InitDB()
     db.bufT, db.bufC, db.bufS = nil, nil, nil
 end
 
-function ns.InitChar(key)
+ns.OnRenamed = {}
+
+--- Points every chunk in a list that names `old` at `new`.
+function ns.RenameChunks(list, old, new)
+    for i = 1, #list do
+        if list[i].c == old then list[i].c = new end
+    end
+end
+
+local function PlayerGUID(guid)
+    if type(guid) ~= "string" or issecretvalue(guid) then return nil end
+    return guid:find("^Player%-%d+%-%x%x%x%x%x%x%x%x$") and guid or nil
+end
+
+local function KeyOfGUID(chars, guid, except)
+    local found
+    for k, c in pairs(chars) do
+        if k ~= except and type(c) == "table" and c.guid == guid and (not found or k < found) then found = k end
+    end
+    return found
+end
+
+local function MoveChar(old, new)
+    db.chars[new], db.chars[old] = db.chars[old], nil
+    ns.RenameChunks(chunks, old, new)
+    for _, fn in ipairs(ns.OnRenamed) do
+        local ok, err = pcall(fn, old, new)
+        if not ok then ns.Report(err) end
+    end
+end
+
+--- Selects the character this session records. `guid` is the player's GUID: a key with no table yet takes over
+--- the table of the key that held the same GUID (a rename), and no key but this one keeps the GUID.
+function ns.InitChar(key, guid)
     ns.charKey = key
-    local ch = db.chars[key] or {}
-    db.chars[key] = ch
+    guid = PlayerGUID(guid)
+    local chars = db.chars
+    if guid and not chars[key] then
+        local old = KeyOfGUID(chars, guid, key)
+        if old then MoveChar(old, key) end
+    end
+    local ch = chars[key] or {}
+    chars[key] = ch
+    if guid then
+        for k, c in pairs(chars) do
+            if k ~= key and type(c) == "table" and c.guid == guid then c.guid = nil end
+        end
+        ch.guid = guid
+    end
     for _, k in ipairs(ns.STAT_KEYS) do ch[k] = ch[k] or 0 end
     ns.char = ch
 end

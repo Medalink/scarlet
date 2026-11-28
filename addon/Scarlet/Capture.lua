@@ -1573,8 +1573,8 @@ function H.PLAYER_LOGIN()
     -- the same as the client's WTF folder. A name without one falls back to the server.
     local name, realm = UnitFullName("player")
     if not Plain(realm) or realm == "" then realm = GetNormalizedRealmName() or GetRealmName() end
-    ns.InitChar(ns.Field(name) .. "-" .. ns.Field(realm))
     playerGUID = UnitGUID("player")
+    ns.InitChar(ns.Field(name) .. "-" .. ns.Field(realm), playerGUID)
     ns.session, ns.sessionG = time(), GetTime()
     local _, class = UnitClass("player")
     local _, race = UnitRace("player")

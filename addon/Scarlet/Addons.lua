@@ -158,6 +158,10 @@ local function InitDB()
     db.bufT, db.bufC, db.bufS = nil, nil, nil
 end
 
+ns.OnRenamed[#ns.OnRenamed + 1] = function(old, new)
+    if chunks then ns.RenameChunks(chunks, old, new) end
+end
+
 -- One line: <dt> <key> <code> <fields>. dt is centiseconds since the previous addon line.
 local function Write(key, code, ...)
     local now = GetTime()
