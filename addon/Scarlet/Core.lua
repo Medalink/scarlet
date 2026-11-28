@@ -367,8 +367,20 @@ local function KeyOfGUID(chars, guid, except)
     return found
 end
 
+local function RecordWas(ch, old, new)
+    local was = {}
+    local seen = { [new] = true }
+    for _, k in ipairs(type(ch.was) == "table" and ch.was or {}) do
+        if type(k) == "string" and not seen[k] then seen[k] = true; was[#was + 1] = k end
+    end
+    if not seen[old] then was[#was + 1] = old end
+    ch.was = was
+end
+
 local function MoveChar(old, new)
-    db.chars[new], db.chars[old] = db.chars[old], nil
+    local ch = db.chars[old]
+    db.chars[new], db.chars[old] = ch, nil
+    RecordWas(ch, old, new)
     ns.RenameChunks(chunks, old, new)
     for _, fn in ipairs(ns.OnRenamed) do
         local ok, err = pcall(fn, old, new)
