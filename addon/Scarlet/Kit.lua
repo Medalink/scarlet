@@ -482,15 +482,18 @@ function UI.Strip(parent, w, h, compact)
         if b and b.xp and #b.xp > 0 then
             local top = 1
             for i = 1, #b.xp do top = max(top, b.xp[i]) end
-            local bw = X(b.secs)
             for i = 1, #b.xp do
+                local x0 = X((i - 1) * b.secs)
+                local bw = X(i * b.secs) - x0
                 local v = b.xp[i]
-                if v > 0 then
+                if v > 0 and bw > 0 then
                     local bh = max(1, v / top * ph)
-                    R(X((i - 1) * b.secs) + 1, py + ph - bh, max(1, bw - 2), bh, T.accent, v == top and 1 or 0.62)
+                    R(x0 + 1, py + ph - bh, max(1, bw - 2), bh, T.accent, v == top and 1 or 0.62)
                 end
                 local c = b.combat and b.combat[i] or 0
-                if c > 0 then R(X((i - 1) * b.secs), cy, max(1.5, bw * min(1, c / b.secs)), 3, T.accentDeep) end
+                if c > 0 and bw > 0 then
+                    R(x0, cy, min(w - x0, max(1.5, X(b.secs) * min(1, c / b.secs))), 3, T.accentDeep)
+                end
             end
         end
         R(0, py + ph, w, 1, T.line2)
