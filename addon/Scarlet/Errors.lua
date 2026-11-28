@@ -1,0 +1,137 @@
+local _, ns = ...
+
+local type, pcall, tostring, ipairs = type, pcall, tostring, ipairs
+local find, match, gsub, sub, gmatch = string.find, string.match, string.gsub, string.sub, string.gmatch
+local concat = table.concat
+local issecretvalue = issecretvalue or function(_) return false end
+
+local MAX_SIGNATURES, MAX_BUFFERED = 30, 30
+local MAX_MESSAGE, MAX_FRAMES, STACK_LINES = 240, 8, 30
+local ADDRESS_KINDS = { "table", "function", "userdata", "thread", "cdata" }
+
+local counts, signatures = {}, 0
+local pending, pendingN = {}, 0
+local entered, busy = false, false
+local previous
+
+local function IsPowerOfTwo(n)
+    while n > 1 and n % 2 == 0 do n = n / 2 end
+    return n == 1
+end
+
+local function Located(text)
+    local file, line = match(text, "AddOns[\\/]Scarlet[\\/]([%w_]+)%.lua\"?%]?:(%d+)")
+    if file and file ~= "Errors" then return file .. ".lua:" .. line end
+end
+
+local function FrameOf(line)
+    local cut = find(line, ": in ", 1, true)
+    return Located(cut and sub(line, 1, cut - 1) or line)
+end
+
+local function Frames(stack)
+    local out, n = {}, 0
+    if type(stack) ~= "string" or issecretvalue(stack) then return out, 0 end
+    for line in gmatch(stack, "[^\n]+") do
+        local frame = FrameOf(line)
+        if frame then
+            n = n + 1
+            out[n] = frame
+            if n >= MAX_FRAMES then break end
+        end
+    end
+    return out, n
+end
+
+local function Clean(message)
+    local text = type(message) == "string" and message or tostring(message)
+    text = gsub(text, "%[string \"@?([^\"]*)\"%]", "%1")
+    text = gsub(text, "[%.%w_%-\\/]*[\\/]([%w_%-]+%.lua)", "%1")
+    for _, kind in ipairs(ADDRESS_KINDS) do
+        text = gsub(text, kind .. ": 0x%x+", "")
+        text = gsub(text, kind .. ": builtin#%d+", "")
+    end
+    text = gsub(text, "0x%x+", "")
+    text = gsub(text, "[\t\r\n]", " ")
+    if #text > MAX_MESSAGE then
+        text = gsub(sub(text, 1, MAX_MESSAGE), "[\192-\255][\128-\191]*$", "")
+    end
+    return text
+end
+
+local function Ready()
+    return entered and ns.db ~= nil and ns.session ~= nil
+end
+
+local function Flush()
+    if pendingN == 0 or not Ready() then return end
+    local lines, n = pending, pendingN
+    pending, pendingN = {}, 0
+    for i = 1, n do
+        local l = lines[i]
+        ns.Emit("ER", l[1], l[2], l[3], l[4], l[5])
+    end
+end
+
+local function Send(kind, where, count, message, stack)
+    if Ready() then
+        Flush()
+        ns.Emit("ER", kind, where, count, message, stack)
+    elseif pendingN < MAX_BUFFERED then
+        pendingN = pendingN + 1
+        pending[pendingN] = { kind, where, count, message, stack }
+    end
+end
+
+local function Note(kind, message, stack)
+    local frames, n = Frames(stack)
+    local where = frames[1]
+    if kind == "e" then
+        where = where or (type(message) == "string" and not issecretvalue(message) and Located(message)) or nil
+        if not where then return end
+    end
+    local text = Clean(message)
+    local signature = kind .. "\t" .. (where or "?") .. "\t" .. text
+    local count = counts[signature]
+    if not count then
+        if signatures >= MAX_SIGNATURES then return end
+        signatures, count = signatures + 1, 0
+    end
+    count = count + 1
+    counts[signature] = count
+    if IsPowerOfTwo(count) then Send(kind, where or "?", count, text, concat(frames, "<", 1, n)) end
+end
+
+local function Capture(message)
+    Note("e", message, debugstack(1, STACK_LINES, 0))
+end
+
+local function Handler(message, ...)
+    if not busy then
+        busy = true
+        pcall(Capture, message)
+        busy = false
+    end
+    if previous then return previous(message, ...) end
+end
+
+--- Writes an ER line for a blocked (`b`) or forbidden (`f`) call of Scarlet's own: message is the function name and
+--- stack the text of debugstack() taken where the client reported it.
+function ns.RecordError(kind, message, stack)
+    if busy then return end
+    busy = true
+    pcall(Note, kind, message, stack)
+    busy = false
+end
+
+if type(seterrorhandler) == "function" and type(geterrorhandler) == "function" then
+    previous = geterrorhandler()
+    seterrorhandler(Handler)
+end
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:SetScript("OnEvent", function()
+    entered = true
+    pcall(Flush)
+end)
