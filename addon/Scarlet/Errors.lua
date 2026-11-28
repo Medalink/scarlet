@@ -1,6 +1,6 @@
 local _, ns = ...
 
-local type, pcall, tostring, ipairs = type, pcall, tostring, ipairs
+local type, pcall, xpcall, tostring, ipairs = type, pcall, xpcall, tostring, ipairs
 local find, match, gsub, sub, gmatch = string.find, string.match, string.gsub, string.sub, string.gmatch
 local concat = table.concat
 local issecretvalue = issecretvalue or function(_) return false end
@@ -124,9 +124,27 @@ function ns.RecordError(kind, message, stack)
     busy = false
 end
 
+local installed = false
 if type(seterrorhandler) == "function" and type(geterrorhandler) == "function" then
     previous = geterrorhandler()
     seterrorhandler(Handler)
+    installed = geterrorhandler() == Handler
+end
+
+--- True when another addon blocked seterrorhandler: Handler is not the client's handler, so the files that
+--- dispatch Scarlet's code run it under xpcall with ns.Report as the message handler.
+ns.Guarded = not installed
+
+--- Records an error that was caught or came from a coroutine, then hands it to the previous handler.
+ns.Report = Handler
+
+--- fn, or a function that runs fn under xpcall with ns.Report as its message handler when the error handler is blocked.
+function ns.Guard(fn)
+    if installed or type(fn) ~= "function" then return fn end
+    return function(...)
+        ---@diagnostic disable-next-line: redundant-parameter
+        xpcall(fn, Handler, ...)
+    end
 end
 
 local frame = CreateFrame("Frame")

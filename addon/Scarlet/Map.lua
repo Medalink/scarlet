@@ -501,7 +501,7 @@ local function Register()
             set = function(v) SetLayer(id, v) end,
         })
         if not ok then
-            geterrorhandler()(err)
+            ns.Report(err)
             break
         end
     end
