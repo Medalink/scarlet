@@ -22,6 +22,10 @@ group only, so every member's Scarlet knows what dropped. A switch on the Settin
   in their own table, `ScarletAddonsDB`, apart from the main recording, each behind a toggle on the Addons page
   (on by default). Their codes are in [docs/ADDONS.md](docs/ADDONS.md).
 
+- **Scarlet's own errors:** when Scarlet itself fails or the game blocks one of its calls, an `ER` line keeps where in
+  Scarlet it happened and the error text, never local values or other addons' errors. The app uploads them in their
+  own Errors group so they can be fixed; no page or API shows them to anyone but the site's admin.
+
 Every line code and its fields are in [docs/FORMAT.md](docs/FORMAT.md). Chat text, mail bodies, notes and
 account names are never recorded.
 

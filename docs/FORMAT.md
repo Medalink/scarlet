@@ -382,6 +382,7 @@ A field the client marked secret is written as `?`. Missing values are empty.
 | `AO` | `z`, name | The client said that addon's SavedVariables are too large to save |
 | `AX` | type, state | The client restricts what addons can read (this is why some fields elsewhere are `?`). type is the client's AddOnRestrictionType: `1` boss encounter, `2` challenge mode, `3` PvP match, `4` map, `5` chat; combat (`0`) is the `F` line and is not written. state: `1` about to become active, `0` inactive, `2` active. One line per change of state per type, 300 a session |
 | `AF` | kind, addon, function, count | An addon's call was blocked (kind `b`) or forbidden (`f`) by the client. Only the addon and function names are kept, never the error text. Written for the first block of an addon and function in a session and again when the count reaches 2, 4, 8, ...; 100 pairs a session |
+| `ER` | kind, where, count, message, stack | Scarlet itself failed. kind `e` a Lua error, `b` a blocked call, `f` a forbidden call. where is the first Scarlet frame as `File.lua:line`. message is the error text with paths cut to `File.lua:line`, `table: 0x…` and other addresses dropped, tabs and line breaks made spaces, at most 240 characters; for `b` and `f` it is the function name. stack is up to 8 Scarlet frames, `File.lua:line` joined by `<`, innermost first. Only errors with a Scarlet frame are written: other addons' errors and every local value are never read. Written for the first time a where and message are seen in a session and again when the count reaches 2, 4, 8, ...; 30 of them a session |
 | `TT` | `t`, hasTicket, tickets, status | Your support ticket changed. The first state of a session is written only when you have a ticket. The wait message, case title and description are never read |
 | `TT` | `r`, result, reportType | You sent a report. result is the client's SendReportResult (`0` sent, `1` error, `2` too many reports, `3` to `5` it needs a chat line, voice or a screenshot), reportType its ReportType (`0` chat, `1` in world, `7` group member, `8` friend, `13` PvP ...). Who was reported and the report text are never read |
 | `TT` | `i` | You reported the player who invited you. The player is not read |
@@ -540,7 +541,7 @@ to the group, as it carries its own loot messages.
 
 ## What is never recorded
 
-Chat text, whispers, mail subjects and bodies, auction notification text, the text of UI errors, system messages (but for the server's hardcore death notice, `HD`), subtitles and widget tooltips, support ticket and report text, who a report was about,
+Chat text, whispers, mail subjects and bodies, auction notification text, the text of UI errors and of other addons' Lua errors (Scarlet's own errors are kept in `ER`, without local values), system messages (but for the server's hardcore death notice, `HD`), subtitles and widget tooltips, support ticket and report text, who a report was about,
 other players' GUIDs, account names, and battle.net identifiers. A creature's or object's GUID is not recorded either; its corpse key, a hash of it, is. Other players
 appear only by name in `GM` lines, for the players you group with (owner's call,
 2026-11-19), in `ML` lines (the recipient of mail you send, the sender of mail
