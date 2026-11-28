@@ -27,7 +27,4 @@ The WoW Forever addon that records what a character does. [README.md](README.md)
   Blizzard), the addons whose data Scarlet records or reads prices from (`docs/ADDONS.md`, "Imported history" in
   `docs/FORMAT.md`, the Loot HUD's price sources in the README), OpenMap, and the sites it publishes to (CurseForge, Wago,
   GitHub).
-- The beta UI rebuild is on the branch `feat/beta-ui-parity-rebuild` and stays off main until the owner says in so many
-  words to ship the rebuild (held since 2026-11-23). Push that branch only: no `ship`, no merge into main, no deploy of
-  it. Approval of how one part looks is not approval to ship. The ship that lands the rebuild deletes this bullet.
 - Land every change with `ship`. Open no pull request and run no push to main by hand.
