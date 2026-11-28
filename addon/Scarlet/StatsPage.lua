@@ -16,9 +16,9 @@ local SECTIONS = {
     { name = "People", people = true, cards = { "Players grouped with", "Emotes", "Said \"lol\"", "Said \"rip\"" } },
 }
 
-local TILE_W, TILE_H, COLS = 164, 62, 4
+local TILE_W, TILE_H, COLS = 164, 80, 4
 local LIST_X, LIST_W = 338, 318
-local BAR_X, BAR_W, BAR_ROW = 116, 540, 40
+local BAR_X, BAR_W, BAR_ROW, BAR_ROW_GAP = 116, 540, 40, 10
 local MATE_ROWS, MATE_ROW_H = 6, 24
 local SLOW_SECONDS, WHEEL_STEP, HEADING_H, GAP = 2, 62, 34, 28
 
@@ -144,20 +144,18 @@ function ns.StatsPage(parent, ui)
             y = y + HEADING_H
             local any = false
             if sec.bars then
-                local n = 0
                 for _, row in ipairs(sec.bars) do
                     row.label:SetShown(row.on)
                     row.stack:SetShown(row.on)
                     if row.on then
                         any = true
                         row.label:ClearAllPoints()
-                        row.label:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -(y + n * BAR_ROW))
+                        row.label:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
                         row.stack:ClearAllPoints()
-                        row.stack:SetPoint("TOPLEFT", child, "TOPLEFT", BAR_X, -(y + n * BAR_ROW))
-                        n = n + 1
+                        row.stack:SetPoint("TOPLEFT", child, "TOPLEFT", BAR_X, -y)
+                        y = y + max(BAR_ROW, row.stack:GetHeight() + BAR_ROW_GAP)
                     end
                 end
-                y = y + n * BAR_ROW
             end
             local cols = sec.def.people and 2 or COLS
             local n = 0
@@ -239,9 +237,10 @@ function ns.StatsPage(parent, ui)
                                 row.list[n] = item
                             end
                         end
+                        local height = row.stack:GetHeight()
                         row.stack:Set(row.list)
                         local on = sum > 0
-                        if on ~= row.on then
+                        if on ~= row.on or row.stack:GetHeight() ~= height then
                             row.on = on
                             dirty = true
                         end
