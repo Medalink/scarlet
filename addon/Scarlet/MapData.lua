@@ -267,7 +267,7 @@ local function StepLive()
     if not ok then
         liveCo = nil
         liveN, liveT = snapN, snapT
-        geterrorhandler()(err)
+        ns.Report(err)
         return false, false
     end
     if costatus(liveCo) ~= "dead" then return false, true end
@@ -295,7 +295,7 @@ function MD.Pump(ms)
         changed = true
         if not ok then
             co = nil
-            geterrorhandler()(err)
+            ns.Report(err)
             return true, false
         end
         if costatus(co) == "dead" then

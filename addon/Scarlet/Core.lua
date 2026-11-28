@@ -4,6 +4,7 @@ local ADDON, ns = ...
 _G.Scarlet = ns
 
 local floor, select, type, tostring, concat, wipe = math.floor, select, type, tostring, table.concat, wipe
+local xpcall = xpcall
 local min, max = math.min, math.max
 local format, strbyte, find = string.format, string.byte, string.find
 local GetTime, time = GetTime, time
@@ -39,6 +40,11 @@ local parts = {}
 local chunkT, lastG
 local pendingSeal = false
 local live, liveHead = {}, 0
+
+--- Hands an error that was caught or came from a coroutine to the client's error handler. Errors.lua replaces it.
+function ns.Report(err)
+    return geterrorhandler()(err)
+end
 
 ns.sess = {}
 for _, k in ipairs(ns.STAT_KEYS) do ns.sess[k] = 0 end
@@ -872,9 +878,11 @@ end
 -- The OnEvent closure that times each call of listener l, one row per event.
 local function Timed(l)
     local handlers, byEvent, label = l.handlers, l.rows, l.label
+    local guarded, report = ns.Guarded, ns.Report
     return function(_, event, ...)
         local t0 = profilestop()
-        handlers[event](...)
+        ---@diagnostic disable-next-line: redundant-parameter
+        if guarded then xpcall(handlers[event], report, ...) else handlers[event](...) end
         local dt = profilestop() - t0
         local row = byEvent[event]
         if not row then
@@ -910,8 +918,8 @@ end
 -- A function that runs outside the handlers (a ticker, an OnUpdate): timed when profiling is
 -- on at the moment it is handed out, the plain function otherwise.
 function Perf.Fn(label, fn)
-    if not Perf.on then return fn end
-    return Wrap(label, fn)
+    if not Perf.on then return ns.Guard and ns.Guard(fn) or fn end
+    return Wrap(label, ns.Guard and ns.Guard(fn) or fn)
 end
 
 -- tbl[key] is wrapped while profiling. Callers must reach it through the table, not a local.
@@ -1080,6 +1088,11 @@ end
 -- the file registers them itself while it has a use for them.
 function ns.Listen(frame, handlers, label, lazy)
     local plain = function(_, event, ...) handlers[event](...) end
+    if ns.Guarded then
+        local report = ns.Report
+        ---@diagnostic disable-next-line: redundant-parameter
+        plain = function(_, event, ...) xpcall(handlers[event], report, ...) end
+    end
     frame:SetScript("OnEvent", plain)
     listeners[#listeners + 1] = { label = label or "?", frame = frame, handlers = handlers, plain = plain }
     local valid = C_EventUtils and C_EventUtils.IsEventValid

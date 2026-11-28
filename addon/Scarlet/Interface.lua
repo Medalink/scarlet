@@ -686,7 +686,7 @@ end
 local function Blocked(kind)
     return function(addon, fn)
         local a, f = Str(addon) or "", Str(fn) or ""
-        if a == "Scarlet" and ns.RecordError then ns.RecordError(kind, f, debugstack(3, 30, 0)) end
+        if a == "Scarlet" and ns.RecordError then ns.RecordError(kind, f, debugstack(ns.Guarded and 4 or 3, 30, 0)) end
         local key = kind .. "\t" .. a .. "\t" .. f
         local n = afCount[key]
         if not n then
