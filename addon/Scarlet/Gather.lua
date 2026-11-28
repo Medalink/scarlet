@@ -1450,6 +1450,7 @@ function Gather.Page(parent, ui)
     Segmented(layout, 0, "Alignment", { { "straight", "Straight" }, { "arc", "Arc" } }, "align")
     local previewBtn = ui.Button(layout, "Show on screen", 148, function()
         Gather.TogglePreview()
+        pinnedByPage = hudState.mode == "pinned"
     end)
     previewBtn:SetPoint("TOPLEFT", 0, -52)
     local resetBtn = SecondaryButton(layout, ui, "Reset layout", 116, 30, function()
@@ -1537,22 +1538,12 @@ function Gather.Page(parent, ui)
         if page:IsShown() then RefreshPreview() end
     end)
 
-    local function PinForPage()
-        if hudState.mode == "pinned" then return end
-        pinnedByPage = true
-        Gather.TogglePreview()
-    end
-
-    page:SetScript("OnShow", PinForPage)
     page:SetScript("OnHide", function()
         if pinnedByPage and hudState.mode == "pinned" then Gather.TogglePreview() end
         pinnedByPage = false
     end)
 
-    function page.Refresh()
-        PinForPage()
-        RefreshPage()
-    end
+    page.Refresh = RefreshPage
     settingsView = { Refresh = RefreshPage, RefreshReadout = RefreshScaleReadout }
     return page
 end
