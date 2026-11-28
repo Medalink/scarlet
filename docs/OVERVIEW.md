@@ -90,6 +90,22 @@ leaves open keeps its time up to then.
 the suite's CONTRACTS.md): the title, counters, XP per five minutes, zone stretches, levels, moments, and the route
 as up to 256 points fitted to a sheet of 1000. It is written when the session is sealed, at logout or reload.
 
+**Sold later.** The companion's recaps in `Recaps.lua` (`ScarletRecaps.chars[name]`, newest first) carry one more
+field, which the addon's own recap lacks and the addon only displays:
+
+| Field | Meaning |
+| --- | --- |
+| `sold_later` | `{ auction, vendor, held }`, absent when all three are 0. `auction` and `vendor` are the copper that the items looted, gathered or crafted in this session sold for after it: an auction sale is its invoice's bid less the house's cut (`AV`, or the imported `YS`), a vendor sale is the `sellPrice` of its `I` line. A sale inside the session's own time is left out, because that copper is already in the session's earned money. `held` is the number of those items still unsold. |
+
+A sale is credited to the session of the items it took, first in first out for each item and character. An item
+posted at the auction house keeps its origin while it stands there and when an expired or cancelled auction brings it
+back (`AU e`, `AU x`, `YU`, then an `I` line with where `m`); a sale takes the posted items before the ones in the
+bags and bank. Moves to and from the bank are not acquisitions or disposals. Items from before the recording, from
+another player or from a vendor, and sales that name no item the companion knows, are credited to no session. The
+companion recomputes every character's sales from all its lines on each export, so a sale today changes the figure of
+an older session, and `scarlet sales` prints the totals: total sales, the copper credited to sessions and the copper
+credited to none, which always add up to the total.
+
 ## Lifetime and observed numbers
 
 A character's first session can be at any level, and Scarlet misses play later (another PC, the addon off,
