@@ -95,7 +95,7 @@ field, which the addon's own recap lacks and the addon only displays:
 
 | Field | Meaning |
 | --- | --- |
-| `sold_later` | `{ auction, vendor, held }`, absent when all three are 0. `auction` and `vendor` are the copper that the items looted, gathered or crafted in this session sold for after it: an auction sale is its invoice's bid less the house's cut (`AV`, or the imported `YS`), a vendor sale is the `sellPrice` of its `I` line. A sale inside the session's own time is left out, because that copper is already in the session's earned money. `held` is the number of those items still unsold. |
+| `sold_later` | `{ auction, vendor, held }`, absent when all three are 0. `auction` and `vendor` are the copper that the items looted, gathered or crafted in this session sold for after it: an auction sale is its invoice's bid less the house's cut (`AV`, or the imported `YS`), a vendor sale is the `sellPrice` of its `I` line. A sale inside the session's own time is left out, because that copper is already in the session's earned money: a vendor sale counts by its `I` line's time and an auction sale by the time its invoice was read (`AV`, or the imported `YS`), which is when the money reaches the character. `held` is the number of those items still unsold. |
 
 A sale is credited to the session of the items it took, first in first out for each item and character. An item
 posted at the auction house keeps its origin while it stands there and when an expired or cancelled auction brings it
