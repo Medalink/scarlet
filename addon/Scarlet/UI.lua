@@ -581,7 +581,7 @@ local function SettingsPage(parent)
             function(v) opt.shareLoot = v if ns.ShareApply then ns.ShareApply() end end),
         Toggle(right, 0, "Show the session summary at inns and at logout", function() return opt.summary ~= false end,
             function(v) opt.summary = v end),
-        Cycle(right, -44, "Feat alerts", alerts, function() return opt.featAlerts or "all" end,
+        Cycle(right, -44, "Feat alerts", alerts, function() return opt.featAlerts or "off" end,
             function(v) opt.featAlerts = v end),
         Toggle(right, -88, "Play a sound with a feat toast", function() return opt.featSound ~= false end,
             function(v) opt.featSound = v end),

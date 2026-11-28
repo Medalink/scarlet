@@ -26,7 +26,7 @@ local active, holdUntil, fullInRow, retrying = false, 0, 0, false
 local plate, token = nil, 0
 local lastShown = -1e9
 
-local function Alerts() return ns.opt and ns.opt.featAlerts or "all" end
+local function Alerts() return ns.opt and ns.opt.featAlerts or "off" end
 local function Enabled() return Alerts() ~= "off" end
 local function Animated() return not ns.opt or ns.opt.featAnim ~= false end
 
@@ -432,6 +432,10 @@ end
 
 --- /scarlet feats test: two full plates and the folded line.
 function Toast.Test()
+    if not Enabled() then
+        ns.Print("no toast: Feat alerts are off")
+        return
+    end
     local items, account = {}, nil
     for _, f in ipairs(ns.FEATS) do
         if ns.Feats.Visible(f) then

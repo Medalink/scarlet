@@ -58,7 +58,7 @@ end
 
 local function Reason(f, tier, now)
     local opt = ns.opt
-    if (opt.featAlerts or "all") ~= "all" then return "Feat alerts are not set to Toasts and nudges" end
+    if (opt.featAlerts or "off") ~= "all" then return "Feat alerts are not set to Toasts and nudges" end
     if tier == 0 then return "the first tier is a surprise" end
     local nudged = ns.char.nudged
     if nudged and (nudged[f.key] or 0) >= tier + 1 then return "this tier was nudged before" end
