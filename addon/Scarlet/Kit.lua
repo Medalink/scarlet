@@ -488,7 +488,8 @@ function UI.Strip(parent, w, h, compact)
                 local v = b.xp[i]
                 if v > 0 and bw > 0 then
                     local bh = max(1, v / top * ph)
-                    R(x0 + 1, py + ph - bh, max(1, bw - 2), bh, T.accent, v == top and 1 or 0.62)
+                    local inset = bw >= 3 and 1 or 0
+                    R(x0 + inset, py + ph - bh, bw - 2 * inset, bh, T.accent, v == top and 1 or 0.62)
                 end
                 local c = b.combat and b.combat[i] or 0
                 if c > 0 and bw > 0 then
