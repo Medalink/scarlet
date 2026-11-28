@@ -2,7 +2,7 @@
 ## Title: |cffff2d55Scarlet|r
 ## Notes: Records what your character does, with a timestamp on every line, and keeps it on your PC. /scarlet opens the window.
 ## Author: Medalink
-## Version: 0.4.0
+## Version: 0.0.0-dev
 ## X-License: GPL-3.0
 ## X-Website: https://medalink.github.io/scarlet-web/
 ## X-Category: Data Export
