@@ -384,10 +384,12 @@ function ns.FeatsPage(parent, ui)
         card.left:SetText(text .. (moves and " ·" or ""))
         card.dot:SetShown(moves)
         card.dot:ClearAllPoints()
-        card.dot:SetPoint("LEFT", card.left, "LEFT", (card.left:GetStringWidth() or 0) + 7, 0)
+        local dotX = (card.left:GetStringWidth() or 0) + 7
+        card.dot:SetPoint("LEFT", card.left, "LEFT", dotX, 0)
         card.liveText:ClearAllPoints()
         card.liveText:SetPoint("LEFT", card.dot, "RIGHT", 6, 0)
-        card.liveText:SetShown(moves)
+        local fits = dotX + 11 + (card.liveText:GetStringWidth() or 0) <= LEFT_W - 24
+        card.liveText:SetShown(moves and fits)
     end
 
     local function Redraw()
