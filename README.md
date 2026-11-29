@@ -90,15 +90,16 @@ reset` puts the layout back, and `/scarlet gather clear` ends the session.
 
 The XP bar is off until you turn on Show XP bar on its Settings tab. While you can still gain XP it shows a bar at
 the top of the screen with your level, your XP and how much is left, XP an hour, the time to the next level, the next
-multiple of 10 and the level cap, and the rested XP you have. Click it (or hover over it, if you set Open details on to
+multiple of 10 and the level cap, and the rested XP you have. XP waiting in quests you have completed but not
+turned in shows in orange, on the bar after your XP and as a number on the bottom line. Click it (or hover over it, if you set Open details on to
 Hover) for the details: XP an hour over 5, 15 and 60 minutes, this session, this level and every level Scarlet has
 recorded, a chart of the last hour, where the session's XP came from, and the levels and sessions so far. Times use
 the pace you pick: the last 15 minutes, the last hour or the session. A rate shows once 30 seconds of play are
 behind it. Drag the bar to move it; the position is saved.
 
 The XP bar tab has a preview and four tabs: General (show, lock position, open details on click or hover, pace),
-Text (font, size, outline, shadow), Layout (width, bar height, scale, ticks) and Lines (the top and bottom text
-lines). Below them, Show on screen puts the bar on screen with an outline, even when it is off, until you press Done
+Text (font, size, outline, shadow), Layout (width, bar height, scale, background opacity, ticks) and Lines (the top and bottom
+text lines). Below them, Show on screen puts the bar on screen with an outline, even when it is off, until you press Done
 or leave the tab, and Reset position puts it back at the top. `/scarlet xp` turns the bar on or off, `/scarlet xp lock` locks or
 unlocks it and `/scarlet xp reset` does the same as Reset position.
 

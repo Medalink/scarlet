@@ -18,6 +18,7 @@ local MAX_DAYS = 3650
 local FALLBACK_CAP = 60
 local HISTORY = 6
 local CLOCK_SKEW = 60
+local QUEST_SCAN_DELAY = 1
 
 local WINDOWS = {
     { key = "m5", label = "Last 5 min", secs = 300 },
@@ -164,6 +165,40 @@ function H.PLAYER_XP_UPDATE()
     Notify()
 end
 
+local readyQuests = { count = 0, xp = 0 }
+local questScanDue = false
+
+local function ScanReadyQuests()
+    local log = C_QuestLog
+    local count, xp = 0, 0
+    for i = 1, Reading(log.GetNumQuestLogEntries()) or 0 do
+        local info = log.GetInfo(i)
+        local questID = type(info) == "table" and not info.isHeader and not info.isHidden and Reading(info.questID)
+        if questID and log.IsComplete(questID) == true then
+            local reward = Reading(GetQuestLogRewardXP(questID)) or 0
+            if reward > 0 then count, xp = count + 1, xp + reward end
+        end
+    end
+    return count, xp
+end
+
+local function ReadReadyQuests()
+    local ok, count, xp = pcall(ScanReadyQuests)
+    if not ok then count, xp = 0, 0 end
+    if count == readyQuests.count and xp == readyQuests.xp then return end
+    readyQuests.count, readyQuests.xp = count, xp
+    Notify()
+end
+
+function H.QUEST_LOG_UPDATE()
+    if questScanDue then return end
+    questScanDue = true
+    C_Timer.After(QUEST_SCAN_DELAY, function()
+        questScanDue = false
+        if ns.Cap.Levelling() then ReadReadyQuests() end
+    end)
+end
+
 function H.UPDATE_EXHAUSTION()
     Notify()
 end
@@ -171,6 +206,7 @@ end
 function H.PLAYER_LEVEL_UP()
     playedLevel, playedAt = nil, nil
     closed.sig = ""
+    H.QUEST_LOG_UPDATE()
     Notify()
 end
 
@@ -186,16 +222,23 @@ function H.PLAYER_ENTERING_WORLD()
     if ns.Cap.Levelling() then ReadBaseline() end
     C_Timer.After(0, function()
         ready = true
+        H.QUEST_LOG_UPDATE()
         Notify()
     end)
 end
 
 local frame = CreateFrame("Frame")
-ns.Listen(frame, H, "XPData", { PLAYER_XP_UPDATE = true, UPDATE_EXHAUSTION = true })
-ns.Cap.Watch(frame, { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION" })
+ns.Listen(frame, H, "XPData", { PLAYER_XP_UPDATE = true, UPDATE_EXHAUSTION = true, QUEST_LOG_UPDATE = true })
+ns.Cap.Watch(frame, { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "QUEST_LOG_UPDATE" })
 
 ns.Cap.OnChange(function(levelling)
-    if levelling then ReadBaseline() else lastXP, lastMax, lastLevel = nil, nil, nil end
+    if levelling then
+        ReadBaseline()
+        H.QUEST_LOG_UPDATE()
+    else
+        lastXP, lastMax, lastLevel = nil, nil, nil
+        readyQuests.count, readyQuests.xp = 0, 0
+    end
     Notify()
 end)
 
@@ -398,6 +441,7 @@ function XPData.Model(paceKey)
 
     local rested = Reading(GetXPExhaustion()) or 0
     m.rested, m.restedPct = rested, floor(rested / xpMax * 100 + 0.5)
+    m.questsReady, m.questXP = readyQuests.count, readyQuests.xp
 
     local x = Store()
     local extras, origin = { biggest = 0, n = 0 }, nil
@@ -502,7 +546,7 @@ function XPData.Sample(paceKey)
     local level, xp, xpMax = 47, 93934, 129100
     local m = { sample = true, now = now, level = level, xp = xp, xpMax = xpMax, toGo = xpMax - xp,
         percent = xp / xpMax * 100, rested = 0, restedPct = 0, levelSecs = 7800, sessionSecs = 4860,
-        sessionXP = 64212 }
+        sessionXP = 64212, questsReady = 3, questXP = 9700 }
     local rates, byKey = {}, {}
     for _, def in ipairs({ { "m5", "Last 5 min" }, { "m15", "Last 15 min" }, { "m60", "Last hour" },
         { "session", "This session" }, { "level", "This level" }, { "all", "Levels 1 to 47" } }) do

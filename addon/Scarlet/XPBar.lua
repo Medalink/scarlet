@@ -21,6 +21,7 @@ XPBar.LIMITS = {
     width = { 300, 1400, 20, 760 },
     barHeight = { 6, 40, 1, 14 },
     scale = { 50, 200, 5, 100 },
+    background = { 0, 100, 5, 90 },
 }
 
 local PAD_X, PAD_TOP, PAD_BOTTOM, ROW_GAP, TRACK_GAP = 10, 7, 8, 5, 6
@@ -28,10 +29,11 @@ local GAP, SEP_GAP, LINE_FIT_GAP = 4, 6, 16
 local HOVER_CLOSE_DELAY = 0.25
 local PANEL_MIN_WIDTH = 640
 local DASH, DASH_GAP = 6, 4
+local QUEST_ORANGE = { 0xff / 255, 0x96 / 255, 0x3c / 255 }
 
 local STYLES = {
     m = { "body", T.muted }, n = { "body", T.text }, f = { "strong", T.fg }, a = { "strong", T.accentSoft },
-    s = { "body", T.rest },
+    s = { "body", T.rest }, q = { "strong", QUEST_ORANGE },
 }
 
 local fallbackOpt
@@ -69,6 +71,7 @@ function XPBar.Opt()
     o.width = Snap(o.width, lim.width)
     o.barHeight = Snap(o.barHeight, lim.barHeight)
     o.scale = Snap(o.scale, lim.scale)
+    o.background = Snap(o.background, lim.background)
     if not OUTLINE_FLAGS[o.outline] then o.outline = "none" end
     if not SHADOWS[o.shadow] then o.shadow = "soft" end
     if o.ticks ~= 0 and o.ticks ~= 4 then o.ticks = 10 end
@@ -226,6 +229,10 @@ local function BottomGroups(m)
         left[i] = { { i == 1 and ("Level " .. t.level .. " in") or (t.level .. " in"), "m" }, { Span(t.secs, true), "f" } }
     end
     right[1] = { { m.pace and K(m.pace) or "-", "a" }, { "XP/h", "m" } }
+    if m.questXP > 0 then
+        local label = m.questsReady == 1 and "1 quest to turn in" or (m.questsReady .. " quests to turn in")
+        right[#right + 1] = { { label, "m" }, { "+" .. K(m.questXP), "q" } }
+    end
     if m.lastGain then right[#right + 1] = { { "+" .. Num(m.lastGain) .. " last", "m" } } end
     right[#right + 1] = { { "Rested", "m" }, { m.restedPct .. "%", "f" } }
     return left, right
@@ -247,8 +254,9 @@ end
 --- itself. Used for the bar on screen and for the preview in the settings.
 function XPBar.NewView(parent)
     local f = CreateFrame("Frame", nil, parent)
-    Fill(f, T.win, 0.92):SetAllPoints()
-    Border(f, T.line2)
+    local edges = Border(f, T.line2)
+    local backFill = Fill(f, T.win, 1)
+    backFill:SetAllPoints()
     local v = { frame = f }
 
     local topHost, mainHost, bottomHost = Holder(f), Holder(f), Holder(f)
@@ -271,6 +279,7 @@ function XPBar.NewView(parent)
     Fill(track, T.fg, 0.07, "BACKGROUND"):SetAllPoints()
     local rested = Fill(track, T.s4, 0.45, "ARTWORK", 0)
     local fill = Fill(track, T.accent, 1, "ARTWORK", 1)
+    local questFill = Fill(track, QUEST_ORANGE, 1, "ARTWORK", 1)
     local gloss = Fill(track, T.fg, 0.08, "ARTWORK", 2)
     gloss:SetPoint("TOPLEFT")
     gloss:SetPoint("TOPRIGHT")
@@ -303,6 +312,14 @@ function XPBar.NewView(parent)
             rested:SetPoint("TOPLEFT", w * frac, 0)
             rested:SetPoint("BOTTOMLEFT", w * frac, 0)
             rested:SetWidth(w * over)
+        end
+        local ready = m.xpMax > 0 and min(m.questXP / m.xpMax, 1 - frac) or 0
+        questFill:SetShown(ready > 0.001)
+        if ready > 0.001 then
+            questFill:ClearAllPoints()
+            questFill:SetPoint("TOPLEFT", w * frac, 0)
+            questFill:SetPoint("BOTTOMLEFT", w * frac, 0)
+            questFill:SetWidth(w * ready)
         end
         gloss:SetHeight(max(2, floor(h * 0.36)))
         local n = opt.ticks
@@ -357,6 +374,10 @@ function XPBar.NewView(parent)
         local lineH = ceil(small * 1.35)
         local inner = width - 2 * PAD_X
         f:SetWidth(width)
+        local opacity = opt.background / 100
+        backFill:SetVertexColor(T.win[1], T.win[2], T.win[3], opacity)
+        local line = T.line2
+        for _, edge in ipairs(edges) do edge:SetVertexColor(line[1], line[2], line[3], line[4] * opacity) end
         local y = PAD_TOP
         topHost:SetShown(opt.lines.top)
         if opt.lines.top then
@@ -522,9 +543,18 @@ local function Tick()
     end
 end
 
+local function CursorOver(frame)
+    local left, bottom, w, h, eff = frame:GetLeft(), frame:GetBottom(), frame:GetWidth(), frame:GetHeight(),
+        frame:GetEffectiveScale()
+    if not left or not bottom or not eff or eff <= 0 then return false end
+    local x, y = GetCursorPosition()
+    x, y = x / eff, y / eff
+    return x >= left and x <= left + w and y >= bottom and y <= bottom + h
+end
+
 local function CloseSoon()
     C_Timer.After(HOVER_CLOSE_DELAY, function()
-        if Opt().open == "hover" and panel and panel:IsShown() and not MouseIsOver(bar) and not MouseIsOver(panel) then
+        if Opt().open == "hover" and panel and panel:IsShown() and not CursorOver(bar) and not CursorOver(panel) then
             panel:Hide()
         end
     end)

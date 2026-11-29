@@ -240,9 +240,10 @@ function ns.XPBarPage(parent, ui)
 
     local layout = tabBodies.layout
     Step(layout, 0, "Width", "width", "%d")
-    Step(layout, -38, "Bar height", "barHeight", "%d px")
-    Step(layout, -76, "Scale", "scale", "%d%%")
-    Segment(layout, -118, "Ticks", { { 0, "None" }, { 4, "4" }, { 10, "10" } }, "ticks")
+    Step(layout, -34, "Bar height", "barHeight", "%d px")
+    Step(layout, -68, "Scale", "scale", "%d%%")
+    Step(layout, -102, "Background", "background", "%d%%")
+    Segment(layout, -140, "Ticks", { { 0, "None" }, { 4, "4" }, { 10, "10" } }, "ticks")
 
     local previewBtn = ui.Button(page, "Show on screen", 148, function()
         XPBar.SetPreview(not XPBar.Previewing())

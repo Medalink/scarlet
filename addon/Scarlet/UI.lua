@@ -244,16 +244,19 @@ local function Hair(f, edge, color, layer)
 end
 
 local function Border(f, color, alpha)
+    local edges = {}
     local function Edge(a1, a2, w, h)
         local t = Fill(f, color, alpha, "BORDER")
         t:SetPoint(a1)
         t:SetPoint(a2)
         if w then t:SetWidth(w) else t:SetHeight(h) end
+        edges[#edges + 1] = t
     end
     Edge("TOPLEFT", "TOPRIGHT", nil, 1)
     Edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
     Edge("TOPLEFT", "BOTTOMLEFT", 1)
     Edge("TOPRIGHT", "BOTTOMRIGHT", 1)
+    return edges
 end
 
 -- role: "body" (default), "strong" or "display"; see FACES.
