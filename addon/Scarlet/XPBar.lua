@@ -21,7 +21,7 @@ XPBar.LIMITS = {
     width = { 300, 1400, 20, 760 },
     barHeight = { 6, 40, 1, 14 },
     scale = { 50, 200, 5, 100 },
-    background = { 0, 100, 5, 90 },
+    background = { 0, 100, 5, 0 },
 }
 
 local PAD_X, PAD_TOP, PAD_BOTTOM, ROW_GAP, TRACK_GAP = 10, 7, 8, 5, 6
