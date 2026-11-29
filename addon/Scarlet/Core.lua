@@ -1,7 +1,6 @@
 -- Core.lua: the line buffer, chunk sealing, SavedVariables and counters.
 -- The chunk format is defined in docs/FORMAT.md; keep the two in step.
 local ADDON, ns = ...
-_G.Scarlet = ns
 
 local floor, select, type, tostring, concat, wipe = math.floor, select, type, tostring, table.concat, wipe
 local xpcall = xpcall
@@ -712,7 +711,7 @@ function Ov.Sessions(out)
 end
 
 local function IsCount(v)
-    return type(v) == "number" and v == v and v >= 0
+    return type(v) == "number" and v == v and v >= 0 and v < 1e15
 end
 
 --- Whether saved holds the session's counters a reload kept: a table whose counters are all counts or absent.
@@ -725,10 +724,38 @@ function ns.SessFits(saved)
     return true
 end
 
+local SESS_CEILING = {
+    kills = { 1.5, 200 }, blows = { 1.5, 200 }, casts = { 6, 200 }, deaths = { 0.2, 50 },
+    jumps = { 2.5, 30 }, quests = { 0.25, 25 }, dungeons = { 0.05, 10 }, bosses = { 0.1, 20 },
+    flights = { 0.1, 10 }, levels = { 0.05, 5 },
+    foot = { 120, 500 }, mount = { 120, 500 }, swim = { 120, 500 }, fly = { 120, 500 }, walk = { 120, 500 },
+    earned = { 500000000, 5000000000 }, spent = { 500000000, 5000000000 }, sold = { 500000000, 5000000000 },
+    repairs = { 500000000, 5000000000 },
+    damage = { 100000, 1000000 }, healing = { 100000, 1000000 }, damageTaken = { 100000, 1000000 },
+    absorbs = { 100000, 1000000 },
+    emotes = { 3, 200 }, saidLol = { 3, 200 }, saidRip = { 3, 200 },
+    crafted = { 3, 300 }, loot = { 3, 300 }, rolls = { 3, 300 }, collected = { 3, 300 },
+    xp = { 100000, 2000000 }, honor = { 10000, 1000000 }, restedXP = { 100, 100000 },
+    honorKills = { 2, 200 },
+    tracked = { 1, 60 },
+    combat = { 1, 60 }, camptime = { 1, 60 }, footTime = { 1, 60 }, walkTime = { 1, 60 },
+    mountTime = { 1, 60 }, swimTime = { 1, 60 }, flyTime = { 1, 60 }, taxiTime = { 1, 60 },
+    stillTime = { 1, 60 }, castTime = { 1, 60 }, afkTime = { 1, 60 }, restedTime = { 1, 60 },
+    unrestedTime = { 1, 60 }, groupTime = { 1, 60 }, soloTime = { 1, 60 }, breathTime = { 1, 60 },
+    pvpTime = { 1, 60 },
+}
+local SESS_CEILING_DEFAULT = { 20, 10000 }
+
 --- Adds the counters of the session a reload kept to those this load has counted so far (ns.SessFits).
-function ns.RestoreSess(saved)
+--- secs is the session's elapsed seconds; a kept counter counts no further than its ceiling for it.
+function ns.RestoreSess(saved, secs)
+    local elapsed = max(0, secs or 0)
     for _, k in ipairs(ns.STAT_KEYS) do
-        if IsCount(saved[k]) then ns.sess[k] = ns.sess[k] + saved[k] end
+        local v = saved[k]
+        if IsCount(v) then
+            local c = SESS_CEILING[k] or SESS_CEILING_DEFAULT
+            ns.sess[k] = ns.sess[k] + min(v, c[2] + c[1] * elapsed)
+        end
     end
 end
 

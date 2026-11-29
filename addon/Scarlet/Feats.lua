@@ -5,6 +5,12 @@ if not ns.FEATS then return end
 local floor, min, max, format = math.floor, math.min, math.max, string.format
 local Plain = ns.Plain
 
+local function FiniteNonNeg(v)
+    local n = tonumber(v)
+    if n and n == n and n >= 0 and n < 1e15 then return n end
+    return 0
+end
+
 local Feats = {}
 ns.Feats = Feats
 
@@ -196,7 +202,7 @@ end
 
 local function Through()
     local file = FileChar()
-    return (file and tonumber(file.through) or 0) + ns.Ov.SAME_KEY_SECS
+    return (file and FiniteNonNeg(file.through) or 0) + ns.Ov.SAME_KEY_SECS
 end
 
 local function SessionCounted(ch, prior, at)
@@ -237,7 +243,7 @@ local function BeforeDeaths()
     local d = _G.ScarletDigest
     local c = type(d) == "table" and type(d.chars) == "table" and d.chars[ns.charKey]
     local before = type(c) == "table" and c.before
-    return type(before) == "table" and tonumber(before.deaths) or 0
+    return type(before) == "table" and FiniteNonNeg(before.deaths) or 0
 end
 
 --- A feat's value in the units of its thresholds, from the app's file plus what the addon counted since.
@@ -246,13 +252,13 @@ function Feats.Value(key)
     local ch = ns.char
     if not f or not ch or not ch.live then return 0 end
     local row = FileRow(key)
-    local v = row and tonumber(row.v) or 0
+    local v = row and FiniteNonNeg(row.v) or 0
     local live = f.live
     if not live then return v end
     local kind, per = live.kind, live.per or 1
     if kind == "counter" then
         if live.gate == "spec" or live.gate == "role" then return v + Tallied(f) / per end
-        return v + max(0, Sum(ch, live.keys) - (row and tonumber(row.b) or 0)) / per
+        return v + max(0, Sum(ch, live.keys) - (row and FiniteNonNeg(row.b) or 0)) / per
     elseif kind == "session" then
         return max(v, Sum(ns.sess, live.keys) / per)
     elseif kind == "level" then
@@ -358,7 +364,7 @@ local function Others()
             for i = 1, #names do
                 local c = chars[names[i]]
                 local row = type(c) == "table" and type(c.f) == "table" and c.f[f.key]
-                local v = type(row) == "table" and tonumber(row.v) or 0
+                local v = type(row) == "table" and FiniteNonNeg(row.v) or 0
                 sum = sum + v
                 if v > best then best, holder = v, names[i] end
             end
@@ -607,7 +613,7 @@ function Feats.Start(t)
     ch.liveBase = base
     base.secs, base.c, base.once = base.secs or {}, base.c or {}, base.once or {}
     local file = FileChar()
-    if file and (tonumber(file.through) or 0) > 0 then
+    if file and FiniteNonNeg(file.through) > 0 then
         local through = Through()
         for key in pairs(live) do
             if key <= through then live[key] = nil end
@@ -669,15 +675,18 @@ function Feats.Resume(saved)
     end
     if type(saved.tier0) == "table" then
         for key, tier in pairs(saved.tier0) do
-            if byKey[key] and type(tier) == "number" then tier0[key] = tier end
+            if byKey[key] then tier0[key] = min(5, floor(FiniteNonNeg(tier))) end
         end
     end
     if type(saved.changed) == "table" then
         for key, c in pairs(saved.changed) do
-            if byKey[key] and type(c) == "table" and type(c.from) == "number" and type(c.tier) == "number"
-                and type(c.at) == "number" and type(c.value) == "number" then
-                changed[key] = { key = key, from = c.from, tier = c.tier, at = c.at, value = c.value }
-                known[key] = max(known[key] or 0, c.tier)
+            if byKey[key] and type(c) == "table" then
+                local tier = min(5, floor(FiniteNonNeg(c.tier)))
+                if tier >= 1 then
+                    changed[key] = { key = key, from = min(tier, floor(FiniteNonNeg(c.from))), tier = tier,
+                        at = FiniteNonNeg(c.at), value = FiniteNonNeg(c.value) }
+                    known[key] = max(known[key] or 0, tier)
+                end
             end
         end
     end

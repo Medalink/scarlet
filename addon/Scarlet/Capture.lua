@@ -197,13 +197,17 @@ function H.PLAYER_STOPPED_MOVING()
 end
 
 if JumpOrAscendStart then
+    local lastJump = 0
     hooksecurefunc("JumpOrAscendStart", function()
         if IsFlying() or IsSwimming() then return end
+        local now = GetTime()
+        if now - lastJump < 0.45 then return end
+        lastJump = now
         Add("jumps")
         if move.on then
             move.jumps = move.jumps + 1
             local at = move.jumpAt
-            if at and #at < JUMP_AT_CAP then at[#at + 1] = Round1(GetTime() - move.t0) end
+            if at and #at < JUMP_AT_CAP then at[#at + 1] = Round1(now - move.t0) end
         end
     end)
 end
@@ -1607,7 +1611,8 @@ local function ResumeSession(isReloadingUi)
     if isReloadingUi ~= true or not saved then return false end
     if not (Recap.Fits(saved.recap) and ns.SessFits(saved.sess) and Ov.Join(saved.o, saved.row)) then return false end
     Recap.Resume(saved.recap)
-    ns.RestoreSess(saved.sess)
+    local secs = math.min(86400, math.max(0, (saved.at or time()) - (saved.o or saved.row or 0)))
+    ns.RestoreSess(saved.sess, secs)
     if ns.char and (saved.last == nil or type(saved.last) == "table") then ns.char.last = saved.last end
     if ns.Feats then ns.Feats.Resume(saved.feats) end
     if ns.Summary then ns.Summary.Resume(saved.summary) end
