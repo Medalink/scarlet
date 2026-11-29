@@ -429,6 +429,129 @@ function UI.Scroll(parent, step)
     return scroll, child
 end
 
+--- A card-coloured button with a hairline border and a hover wash, for secondary actions. Its text is `.label`.
+function UI.SecondaryButton(parent, label, w, h, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    Fill(b, T.card):SetAllPoints()
+    Border(b, T.line2)
+    local hover = Fill(b, T.fg, 0.06, "BORDER")
+    hover:SetAllPoints()
+    hover:Hide()
+    b.label = Text(b, 13, T.fg, "CENTER", "strong")
+    b.label:SetPoint("CENTER")
+    b.label:SetText(label)
+    b:SetScript("OnEnter", function() hover:Show() end)
+    b:SetScript("OnLeave", function() hover:Hide() end)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+--- A settings row with a slider and -/+ buttons for a whole number from lo to hi in steps of `step` (default 1). get
+--- reads the value and set stores it; fmt is a format string or a function that makes the readout. onChange runs after
+--- a change. Returns the function that redraws the row.
+function UI.StepRow(body, y, label, lo, hi, get, set, fmt, onChange, step)
+    step = step or 1
+    local row = CreateFrame("Frame", nil, body)
+    row:SetPoint("TOPLEFT", 0, y)
+    row:SetPoint("TOPRIGHT", 0, y)
+    row:SetHeight(32)
+
+    local text = Text(row, 14, T.fg)
+    text:SetPoint("LEFT", 0, 0)
+    text:SetText(label)
+
+    local value = Text(row, 13, T.text, "RIGHT")
+    value:SetPoint("RIGHT", 0, 0)
+    value:SetWidth(46)
+
+    local slider = CreateFrame("Frame", nil, row)
+    slider:SetSize(220, 24)
+    slider:EnableMouse(true)
+
+    local track = Fill(slider, T.grey, nil, "BACKGROUND")
+    track:SetPoint("LEFT", 0, 0)
+    track:SetPoint("RIGHT", 0, 0)
+    track:SetHeight(4)
+
+    local fill = Fill(slider, T.accent, 1, "ARTWORK")
+    fill:SetPoint("LEFT", track, "LEFT", 0, 0)
+    fill:SetHeight(4)
+
+    local thumb = Fill(slider, T.fg, 1, "OVERLAY")
+    thumb:SetSize(10, 16)
+
+    local function Refresh()
+        local pos = (get() - lo) / (hi - lo) * (max(20, slider:GetWidth() or 220) - 10)
+        fill:SetWidth(max(1, pos + 5))
+        thumb:ClearAllPoints()
+        thumb:SetPoint("LEFT", slider, "LEFT", pos, 0)
+        value:SetText(type(fmt) == "function" and fmt(get()) or format(fmt, get()))
+    end
+
+    local function Set(v)
+        local snapped = lo + floor((v - lo) / step + 0.5) * step
+        local clamped = min(hi, max(lo, snapped))
+        if clamped == get() then return end
+        set(clamped)
+        Refresh()
+        if onChange then onChange() end
+    end
+
+    local function FromCursor()
+        local left, width, eff = slider:GetLeft(), slider:GetWidth(), slider:GetEffectiveScale()
+        if not left or not width or width <= 0 or not eff or eff <= 0 then return end
+        local cx = GetCursorPosition()
+        Set(lo + min(1, max(0, (cx / eff - left) / width)) * (hi - lo))
+    end
+
+    slider:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" then return end
+        FromCursor()
+        self:SetScript("OnUpdate", FromCursor)
+    end)
+    slider:SetScript("OnMouseUp", function(self, button)
+        if button == "LeftButton" then self:SetScript("OnUpdate", nil) end
+    end)
+    slider:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+
+    local plus = UI.SecondaryButton(row, "+", 26, 26, function() Set(get() + step) end)
+    plus:SetPoint("RIGHT", value, "LEFT", -10, 0)
+    slider:SetPoint("RIGHT", plus, "LEFT", -10, 0)
+    local minus = UI.SecondaryButton(row, "-", 26, 26, function() Set(get() - step) end)
+    minus:SetPoint("RIGHT", slider, "LEFT", -10, 0)
+
+    return Refresh
+end
+
+--- A settings row with a button per option, right-aligned, the chosen one marked in scarlet. options is a list of
+--- { value, name }. onChange runs after a click. Returns the function that redraws the marks.
+function UI.Segmented(body, y, label, options, get, set, onChange)
+    local text = Text(body, 14, T.fg)
+    text:SetPoint("TOPLEFT", 0, y - 8)
+    text:SetText(label)
+    local buttons = {}
+    local offset = 0
+    for i = #options, 1, -1 do
+        local value, name = options[i][1], options[i][2]
+        local b = UI.SecondaryButton(body, name, 96, 28, function()
+            set(value)
+            if onChange then onChange() end
+        end)
+        b:SetPoint("TOPRIGHT", body, "TOPRIGHT", -offset, y)
+        offset = offset + 96 + 8
+        b.mark = Fill(b, T.accent, 1, "OVERLAY")
+        b.mark:SetPoint("BOTTOMLEFT", 1, 1)
+        b.mark:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.mark:SetHeight(2)
+        buttons[value] = b
+    end
+    return function()
+        local current = get()
+        for value, b in pairs(buttons) do b.mark:SetShown(current == value) end
+    end
+end
+
 --- The session strip of a recap (CONTRACTS.md, SessionRecap): zones, buckets, levels and moments. Compact drops the clock; by default it is compact under 70 px high.
 function UI.Strip(parent, w, h, compact)
     local f = CreateFrame("Frame", nil, parent)

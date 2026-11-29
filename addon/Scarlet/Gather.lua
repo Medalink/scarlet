@@ -1222,24 +1222,6 @@ function Gather.ResetSession()
     if hud and hud:IsShown() then RefreshHud() end
 end
 
-local function SecondaryButton(parent, ui, label, width, height, onClick)
-    local T = ui.T
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(width, height)
-    ui.Fill(b, T.card):SetAllPoints()
-    ui.Border(b, T.line2)
-    local hover = ui.Fill(b, T.fg, 0.06, "BORDER")
-    hover:SetAllPoints()
-    hover:Hide()
-    local text = ui.Text(b, 13, T.fg, "CENTER", "strong")
-    text:SetPoint("CENTER")
-    text:SetText(label)
-    b:SetScript("OnEnter", function() hover:Show() end)
-    b:SetScript("OnLeave", function() hover:Hide() end)
-    b:SetScript("OnClick", onClick)
-    return b
-end
-
 local PAGE_TABS = {
     { key = "general", label = "General" },
     { key = "text", label = "Text" },
@@ -1318,101 +1300,20 @@ function Gather.Page(parent, ui)
         tabBodies[def.key] = TabBody()
     end
 
-    local function StepRow(body, y, label, lo, hi, get, set, fmt)
-        local row = CreateFrame("Frame", nil, body)
-        row:SetPoint("TOPLEFT", 0, y)
-        row:SetPoint("TOPRIGHT", 0, y)
-        row:SetHeight(32)
+    local function Changed()
+        RefreshPage()
+    end
 
-        local text = ui.Text(row, 14, T.fg)
-        text:SetPoint("LEFT", 0, 0)
-        text:SetText(label)
-
-        local value = ui.Text(row, 13, T.text, "RIGHT")
-        value:SetPoint("RIGHT", 0, 0)
-        value:SetWidth(46)
-
-        local slider = CreateFrame("Frame", nil, row)
-        slider:SetSize(220, 24)
-        slider:EnableMouse(true)
-
-        local track = ui.Fill(slider, T.grey, nil, "BACKGROUND")
-        track:SetPoint("LEFT", 0, 0)
-        track:SetPoint("RIGHT", 0, 0)
-        track:SetHeight(4)
-
-        local fill = ui.Fill(slider, T.accent, 1, "ARTWORK")
-        fill:SetPoint("LEFT", track, "LEFT", 0, 0)
-        fill:SetHeight(4)
-
-        local thumb = ui.Fill(slider, T.fg, 1, "OVERLAY")
-        thumb:SetSize(10, 16)
-
-        local function Set(v)
-            local clamped = Clamp(floor(v + 0.5), lo, hi)
-            if clamped == get() then return end
-            set(clamped)
-            RefreshPage()
-        end
-
-        local function FromCursor()
-            local left, width, eff = slider:GetLeft(), slider:GetWidth(), slider:GetEffectiveScale()
-            if not left or not width or width <= 0 or not eff or eff <= 0 then return end
-            local cx = GetCursorPosition()
-            Set(lo + Clamp((cx / eff - left) / width, 0, 1) * (hi - lo))
-        end
-
-        slider:SetScript("OnMouseDown", function(self, button)
-            if button ~= "LeftButton" then return end
-            FromCursor()
-            self:SetScript("OnUpdate", FromCursor)
-        end)
-        slider:SetScript("OnMouseUp", function(self, button)
-            if button == "LeftButton" then self:SetScript("OnUpdate", nil) end
-        end)
-        slider:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
-
-        local plus = SecondaryButton(row, ui, "+", 26, 26, function() Set(get() + 1) end)
-        plus:SetPoint("RIGHT", value, "LEFT", -10, 0)
-        slider:SetPoint("RIGHT", plus, "LEFT", -10, 0)
-        local minus = SecondaryButton(row, ui, "-", 26, 26, function() Set(get() - 1) end)
-        minus:SetPoint("RIGHT", slider, "LEFT", -10, 0)
-
-        return function()
-            local pos = (get() - lo) / (hi - lo) * (max(20, slider:GetWidth() or 220) - 10)
-            fill:SetWidth(max(1, pos + 5))
-            thumb:ClearAllPoints()
-            thumb:SetPoint("LEFT", slider, "LEFT", pos, 0)
-            value:SetText(type(fmt) == "function" and fmt(get()) or format(fmt, get()))
-        end
+    local function HudChanged()
+        if hud and hud:IsShown() then RefreshHud() end
+        RefreshPage()
     end
 
     local segmentRefreshers = {}
 
-    local function Segmented(body, y, label, options, key)
-        local text = ui.Text(body, 14, T.fg)
-        text:SetPoint("TOPLEFT", 0, y - 8)
-        text:SetText(label)
-        local buttons = {}
-        local offset = 0
-        for i = #options, 1, -1 do
-            local value, name = options[i][1], options[i][2]
-            local b = SecondaryButton(body, ui, name, 96, 28, function()
-                Opt()[key] = value
-                if hud and hud:IsShown() then RefreshHud() end
-                RefreshPage()
-            end)
-            b:SetPoint("TOPRIGHT", body, "TOPRIGHT", -offset, y)
-            offset = offset + 96 + 8
-            b.mark = ui.Fill(b, T.accent, 1, "OVERLAY")
-            b.mark:SetPoint("BOTTOMLEFT", 1, 1)
-            b.mark:SetPoint("BOTTOMRIGHT", -1, 1)
-            b.mark:SetHeight(2)
-            buttons[value] = b
-        end
-        segmentRefreshers[#segmentRefreshers + 1] = function()
-            for value, b in pairs(buttons) do b.mark:SetShown(Opt()[key] == value) end
-        end
+    local function OptSegmented(body, y, label, options, key)
+        segmentRefreshers[#segmentRefreshers + 1] = ui.Segmented(body, y, label, options,
+            function() return Opt()[key] end, function(v) Opt()[key] = v end, HudChanged)
     end
 
     local general = tabBodies.general
@@ -1426,34 +1327,34 @@ function Gather.Page(parent, ui)
                 hud:Hide()
             end
         end)
-    local refreshDelay = StepRow(general, -50, "Hide after", MIN_HIDE_DELAY, MAX_HIDE_DELAY,
+    local refreshDelay = ui.StepRow(general, -50, "Hide after", MIN_HIDE_DELAY, MAX_HIDE_DELAY,
         function() return Opt().hideDelay end,
         function(v) Opt().hideDelay = v end,
-        function(v) return v <= 0 and "Never" or v .. " s" end)
-    local clearBtn = SecondaryButton(general, ui, "Reset session", 124, 30, function()
+        function(v) return v <= 0 and "Never" or v .. " s" end, Changed)
+    local clearBtn = ui.SecondaryButton(general, "Reset session", 124, 30, function()
         Gather.ResetSession()
         ns.Print("gathering session cleared.")
     end)
     clearBtn:SetPoint("TOPLEFT", 0, -94)
 
     local textTab = tabBodies.text
-    local refreshFont = StepRow(textTab, 0, "Font size", MIN_FONT_SIZE, MAX_FONT_SIZE,
+    local refreshFont = ui.StepRow(textTab, 0, "Font size", MIN_FONT_SIZE, MAX_FONT_SIZE,
         function() return Opt().fontSize end,
         function(v)
             Opt().fontSize = v
             if hud and hud:IsShown() then RefreshHud() end
-        end, "%d px")
-    Segmented(textTab, -48, "Outline", { { "none", "None" }, { "outline", "Thin" }, { "thick", "Thick" } }, "outline")
-    Segmented(textTab, -92, "Shadow", { { "none", "None" }, { "soft", "Soft" }, { "heavy", "Heavy" } }, "shadow")
+        end, "%d px", Changed)
+    OptSegmented(textTab, -48, "Outline", { { "none", "None" }, { "outline", "Thin" }, { "thick", "Thick" } }, "outline")
+    OptSegmented(textTab, -92, "Shadow", { { "none", "None" }, { "soft", "Soft" }, { "heavy", "Heavy" } }, "shadow")
 
     local layout = tabBodies.layout
-    Segmented(layout, 0, "Alignment", { { "straight", "Straight" }, { "arc", "Arc" } }, "align")
+    OptSegmented(layout, 0, "Alignment", { { "straight", "Straight" }, { "arc", "Arc" } }, "align")
     local previewBtn = ui.Button(layout, "Show on screen", 148, function()
         Gather.TogglePreview()
         pinnedByPage = hudState.mode == "pinned"
     end)
     previewBtn:SetPoint("TOPLEFT", 0, -52)
-    local resetBtn = SecondaryButton(layout, ui, "Reset layout", 116, 30, function()
+    local resetBtn = ui.SecondaryButton(layout, "Reset layout", 116, 30, function()
         Gather.ResetLayout()
     end)
     resetBtn:SetPoint("LEFT", previewBtn, "RIGHT", 10, 0)
