@@ -25,6 +25,6 @@ The WoW Forever addon that records what a character does. [README.md](README.md)
 - Never name the owner's local game-file tooling, its folders or its paths in a file, a comment or a commit message. Do
   not name other companies' addons, apps, websites or data services, except the game and its maker (World of Warcraft,
   Blizzard), the addons whose data Scarlet records or reads prices from (`docs/ADDONS.md`, "Imported history" in
-  `docs/FORMAT.md`, the Loot HUD's price sources in the README), OpenMap, and the sites it publishes to (CurseForge, Wago,
-  GitHub).
+  `docs/FORMAT.md`, the Loot HUD's price sources in the README), OpenMap, BugGrabber (Scarlet reads its own errors from
+  BugGrabber's announcements), and the sites it publishes to (CurseForge, Wago, GitHub).
 - Land every change with `ship`. Open no pull request and run no push to main by hand.
