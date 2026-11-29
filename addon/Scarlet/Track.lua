@@ -49,7 +49,7 @@ local function TopSpells(letter, current, meterType, guid)
     end
 end
 
-local function MeterSnapshot()
+local function MeterSnapshot(fightSecs)
     if not DM or not DM.GetCombatSessionFromType or InCombatLockdown() then return end
     local okA, available = pcall(DM.IsDamageMeterAvailable)
     if not okA or not available then return end
@@ -64,14 +64,15 @@ local function MeterSnapshot()
         local ok, s = false, nil
         if meterType then ok, s = pcall(DM.GetCombatSessionFromType, current, meterType) end
         if ok and type(s) == "table" and type(s.combatSources) == "table" then
-            local secs = Plain(s.durationSeconds) and s.durationSeconds or 0
+            local secs = fightSecs or (Plain(s.durationSeconds) and s.durationSeconds) or 0
             local others = 0
             for _, src in ipairs(s.combatSources) do
                 local total = src.totalAmount
                 if Plain(total) and total and total > 0 then
                     if src.isLocalPlayer then
-                        local per = Plain(src.amountPerSecond) and src.amountPerSecond or 0
-                        Emit("DM", letter, floor(total), Round1(per), Round1(secs or 0))
+                        local per = fightSecs and total / math.max(fightSecs, 1)
+                            or (Plain(src.amountPerSecond) and src.amountPerSecond) or 0
+                        Emit("DM", letter, floor(total), Round1(per), Round1(secs))
                         Add(stat, total)
                         if top then TopSpells(letter, current, meterType, guid) end
                     elseif grouped and others < TOP_SOURCES and Plain(src.sourceDisplayType)
@@ -88,8 +89,16 @@ local function MeterSnapshot()
     end
 end
 
+local combatStart
+
+function H.PLAYER_REGEN_DISABLED()
+    combatStart = GetTime()
+end
+
 function H.PLAYER_REGEN_ENABLED()
-    C_Timer.After(0.3, MeterSnapshot)
+    local fightSecs = combatStart and GetTime() - combatStart
+    combatStart = nil
+    C_Timer.After(0.3, function() MeterSnapshot(fightSecs) end)
 end
 
 -- Deaths, resurrections ---------------------------------------------------------
