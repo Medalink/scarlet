@@ -128,10 +128,10 @@ local function Gain(cur, cap, level)
     if level and lastLevel and level > lastLevel then
         local gain = (lastMax - lastXP) + cur
         for n = lastLevel + 1, level - 1 do gain = gain + (NEED[n] or 0) end
-        return gain
+        return gain, level
     end
-    if cur < lastXP or cap ~= lastMax then return (lastMax - lastXP) + cur end
-    return cur - lastXP
+    if cur < lastXP or cap ~= lastMax then return (lastMax - lastXP) + cur, lastLevel and lastLevel + 1 end
+    return cur - lastXP, lastLevel or level
 end
 
 local function Record(gain)
@@ -151,15 +151,16 @@ function H.PLAYER_XP_UPDATE()
     local cur, cap = Reading(UnitXP("player")), Reading(UnitXPMax("player"))
     if not (cur and cap) then return end
     if cap <= 0 then
-        lastXP, lastMax = nil, nil
+        lastXP, lastMax, lastLevel = nil, nil, nil
         return
     end
     local level = Reading(UnitLevel("player"))
     if lastXP then
-        local gain = Gain(cur, cap, level)
+        local gain, after = Gain(cur, cap, level)
         if gain > 0 then Record(gain) end
+        level = after
     end
-    lastXP, lastMax, lastLevel = cur, cap, level or lastLevel
+    lastXP, lastMax, lastLevel = cur, cap, level
     Notify()
 end
 
