@@ -179,15 +179,15 @@ ns.Guarded = not installed and forwards
 --- Records an error that was caught or came from a coroutine, then hands it to the previous handler.
 ns.Report = Handler
 
---- Where an error-collecting addon holds the error handler and announces each error it stores, Scarlet reads its own
---- errors from that announcement, the ones raised in click scripts and other callbacks the client runs outside
---- Scarlet's xpcall too. They are recorded from there alone, so one error is not recorded twice.
-if ns.Guarded then
+local function ListenToGrabber()
+    if fromGrabber then return end
     local registry, grabber = _G.EventRegistry, _G.BugGrabber
     if type(registry) == "table" and type(grabber) == "table" and type(grabber.GetErrorByID) == "function" then
         fromGrabber = pcall(registry.RegisterCallback, registry, "BugGrabber.BugGrabbed", Grabbed, {})
     end
 end
+
+if ns.Guarded then ListenToGrabber() end
 
 --- fn, or a function that runs fn under xpcall with ns.Report as its message handler when the error handler is blocked.
 function ns.Guard(fn)
@@ -202,5 +202,6 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:SetScript("OnEvent", function()
     entered = true
+    if installed and geterrorhandler() ~= Handler then pcall(ListenToGrabber) end
     pcall(Flush)
 end)
