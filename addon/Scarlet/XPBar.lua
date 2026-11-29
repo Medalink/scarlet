@@ -30,6 +30,9 @@ local HOVER_CLOSE_DELAY = 0.25
 local PANEL_MIN_WIDTH = 640
 local DASH, DASH_GAP = 6, 4
 local QUEST_ORANGE = { 0xff / 255, 0x96 / 255, 0x3c / 255 }
+local RECENT_PINK = { 0xff / 255, 0xa3 / 255, 0xb8 / 255 }
+local SLICE_CUT_MIN = 4
+local LAND_SECS, POP_SECS, POP_IN, POP_HOLD, POP_RISE = 1.1, 1.3, 0.15, 0.9, 12
 
 local STYLES = {
     m = { "body", T.muted }, n = { "body", T.text }, f = { "strong", T.fg }, a = { "strong", T.accentSoft },
@@ -234,7 +237,6 @@ local function BottomGroups(m)
         right[#right + 1] = { { "+" .. K(m.questXP), "q" }, { count, "m" } }
     end
     if m.restedPct > 0 then right[#right + 1] = { { m.restedPct .. "%", "r" }, { "rested", "m" } } end
-    if m.lastGain then right[#right + 1] = { { "+" .. Num(m.lastGain), "m" } } end
     return left, right
 end
 
@@ -280,22 +282,55 @@ function XPBar.NewView(parent)
     local rested = Fill(track, T.s4, 0.45, "ARTWORK", 0)
     local fill = Fill(track, T.accent, 1, "ARTWORK", 1)
     local questFill = Fill(track, QUEST_ORANGE, 1, "ARTWORK", 1)
-    local gloss = Fill(track, T.fg, 0.08, "ARTWORK", 2)
+    local recentBand = Fill(track, RECENT_PINK, 1, "ARTWORK", 2)
+    local cuts = {}
+    local gloss = Fill(track, T.fg, 0.08, "ARTWORK", 4)
     gloss:SetPoint("TOPLEFT")
     gloss:SetPoint("TOPRIGHT")
     local ticks = {}
     local marker = Fill(track, T.fg, 1, "OVERLAY")
     marker:SetWidth(2)
-    local flash = marker:CreateAnimationGroup()
-    local fade = flash:CreateAnimation("Alpha")
-    fade:SetFromAlpha(0.15)
-    fade:SetToAlpha(1)
-    fade:SetDuration(0.5)
+    local fx = CreateFrame("Frame", nil, track)
+    fx:SetAllPoints()
+    fx:Hide()
+    local land = Fill(fx, T.fg, 1, "ARTWORK")
+    local pop = fx:CreateFontString(nil, "OVERLAY")
+    XPBar.SetFont(pop, "strong", XPBar.LIMITS.fontSize[4])
+    pop:SetTextColor(T.fg[1], T.fg[2], T.fg[3])
+    local edge = { x = 0, slice = 0, age = 0 }
 
-    --- Briefly dims the marker at the end of the fill and brings it back.
-    function v:Flash()
-        flash:Stop()
-        flash:Play()
+    local function PlaceLand()
+        local width = min(edge.x, max(2, edge.slice))
+        land:SetShown(width > 0)
+        land:ClearAllPoints()
+        land:SetPoint("TOPRIGHT", track, "TOPLEFT", edge.x, 0)
+        land:SetPoint("BOTTOMRIGHT", track, "BOTTOMLEFT", edge.x, 0)
+        land:SetWidth(max(0.01, width))
+    end
+
+    fx:SetScript("OnUpdate", function(self, dt)
+        local t = edge.age + dt
+        edge.age = t
+        if t >= POP_SECS then
+            self:Hide()
+            return
+        end
+        PlaceLand()
+        land:SetAlpha(max(0, 0.95 * (1 - t / LAND_SECS)))
+        local fadeOut = max(0, 1 - (t - POP_HOLD) / (POP_SECS - POP_HOLD))
+        pop:SetAlpha(t < POP_IN and t / POP_IN or t < POP_HOLD and 1 or fadeOut)
+        pop:ClearAllPoints()
+        pop:SetPoint("BOTTOM", track, "TOPLEFT", edge.x, 2 + POP_RISE * t / POP_SECS)
+    end)
+
+    --- Lights the newest slice at the end of the fill and lets "+amount" rise from it and fade.
+    function v:Flash(amount)
+        PlaceLand()
+        land:SetAlpha(0)
+        pop:SetText(amount and ("+" .. Num(amount)) or "")
+        pop:SetAlpha(0)
+        edge.age = 0
+        fx:Show()
     end
 
     local function DrawBar(m, opt, w)
@@ -321,12 +356,41 @@ function XPBar.NewView(parent)
             questFill:SetPoint("BOTTOMLEFT", w * frac, 0)
             questFill:SetWidth(w * ready)
         end
+        local recentXP = 0
+        for _, gain in ipairs(m.recent) do recentXP = recentXP + gain end
+        local scale = m.xpMax > 0 and w / m.xpMax or 0
+        local bandW = min(w * frac, recentXP * scale)
+        recentBand:SetShown(bandW > 0)
+        if bandW > 0 then
+            recentBand:ClearAllPoints()
+            recentBand:SetPoint("TOPLEFT", w * frac - bandW, 0)
+            recentBand:SetPoint("BOTTOMLEFT", w * frac - bandW, 0)
+            recentBand:SetWidth(bandW)
+        end
+        local at = w * frac - bandW
+        for i = 1, max(#m.recent, #cuts) do
+            local sliceW = (m.recent[i] or 0) * scale
+            local cut = cuts[i]
+            if i <= #m.recent and not cut then
+                cut = Fill(track, T.win, 0.55, "ARTWORK", 3)
+                cut:SetWidth(1)
+                cuts[i] = cut
+            end
+            if cut then
+                cut:SetShown(sliceW >= SLICE_CUT_MIN and floor(at) > 0)
+                cut:ClearAllPoints()
+                cut:SetPoint("TOPLEFT", floor(at), 0)
+                cut:SetPoint("BOTTOMLEFT", floor(at), 0)
+            end
+            at = at + sliceW
+        end
+        edge.x, edge.slice = w * frac, (m.recent[#m.recent] or 0) * scale
         gloss:SetHeight(max(2, floor(h * 0.36)))
         local n = opt.ticks
         for i = 1, max(n - 1, #ticks) do
             local t = ticks[i]
             if i < n and not t then
-                t = Fill(track, { 0, 0, 0 }, 0.45, "ARTWORK", 3)
+                t = Fill(track, { 0, 0, 0 }, 0.45, "ARTWORK", 5)
                 t:SetWidth(1)
                 ticks[i] = t
             end
@@ -351,6 +415,7 @@ function XPBar.NewView(parent)
         if opt.lines.bottom then Fit(botL, botR, bl, br, inner, small, sig) end
         local key = big .. sig
         if levelText.key ~= key then
+            XPBar.SetFont(pop, "strong", small)
             XPBar.SetFont(levelText, "display", big)
             XPBar.SetFont(pctText, "display", big)
             levelText.key = key
@@ -522,8 +587,10 @@ local function Draw()
     local w, h = view.frame:GetWidth(), view.frame:GetHeight()
     bar:SetSize(w, h)
     outline:Layout(w, h)
-    if not m.sample and bar.lastXP and (m.xp ~= bar.lastXP or m.level ~= bar.lastLevel) then view:Flash() end
-    bar.lastXP, bar.lastLevel = m.xp, m.level
+    if m.gainSeq then
+        if bar.gainSeq and m.gainSeq > bar.gainSeq then view:Flash(m.lastGain) end
+        bar.gainSeq = m.gainSeq
+    end
     if panel and panel:IsShown() then
         PlacePanel()
         panel:Apply(m)

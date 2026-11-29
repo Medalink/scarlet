@@ -91,7 +91,8 @@ reset` puts the layout back, and `/scarlet gather clear` ends the session.
 The XP bar is off until you turn on Show XP bar on its Settings tab. While you can still gain XP it shows a bar at
 the top of the screen with your level, your XP and how much is left, XP an hour, the time to the next level, the next
 multiple of 10 and the level cap, and the rested XP you have. XP waiting in quests you have completed but not
-turned in shows in orange, on the bar after your XP and as a number on the bottom line. Click it (or hover over it, if you set Open details on to
+turned in shows in orange, on the bar after your XP and as a number on the bottom line. The lighter end of the fill is your last 10 gains,
+and each new gain lights up there with its amount. Click it (or hover over it, if you set Open details on to
 Hover) for the details: XP an hour over 5, 15 and 60 minutes, this session, this level and every level Scarlet has
 recorded, a chart of the last hour, where the session's XP came from, and the levels and sessions so far. Times use
 the pace you pick: the last 15 minutes, the last hour or the session. A rate shows once 30 seconds of play are

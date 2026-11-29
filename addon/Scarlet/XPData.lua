@@ -19,6 +19,7 @@ local FALLBACK_CAP = 60
 local HISTORY = 6
 local CLOCK_SKEW = 60
 local QUEST_SCAN_DELAY = 1
+local RECENT_GAINS = 10
 
 local WINDOWS = {
     { key = "m5", label = "Last 5 min", secs = 300 },
@@ -53,6 +54,20 @@ end
 
 local function Reading(v)
     if Plain(v) and type(v) == "number" and v == v then return v end
+end
+
+local function RecentGains(gains, origin, xp)
+    local newestFirst, room = {}, xp
+    for i = #gains, 1, -1 do
+        local g = gains[i]
+        if #newestFirst >= RECENT_GAINS or room <= 0 or g.t < origin then break end
+        local part = min(g.x, room)
+        newestFirst[#newestFirst + 1] = part
+        room = room - part
+    end
+    local recent = {}
+    for i = #newestFirst, 1, -1 do recent[#recent + 1] = newestFirst[i] end
+    return recent
 end
 
 local function XPOf(row)
@@ -135,9 +150,12 @@ local function Gain(cur, cap, level)
     return cur - lastXP, lastLevel or level
 end
 
+local gainSeq = 0
+
 local function Record(gain)
     local x = Store()
     if not x then return end
+    gainSeq = gainSeq + 1
     local now = time()
     local gains = x.gains
     gains[#gains + 1] = { t = now, x = gain }
@@ -521,6 +539,8 @@ function XPData.Model(paceKey)
 
     local last = gains[#gains]
     m.lastGain = last and origin and last.t >= origin and last.x or nil
+    m.recent = origin and RecentGains(gains, origin, xp) or {}
+    m.gainSeq = gainSeq
     m.minutes, m.peak, m.peakAt = minutes, peak, peakAt
     m.avgPerMinute = byKey.m60.xph and byKey.m60.xph / 60
 
@@ -568,6 +588,7 @@ function XPData.Sample(paceKey)
     for i, def in ipairs(SOURCES) do m.sources[i] = { key = def[1], label = def[2], value = SAMPLE_SOURCES[i] } end
     m.biggest, m.gains, m.gainEvery = 4850, 412, 12
     m.deaths, m.restedUsed, m.combatPct, m.lastGain = 1, 8420, 38, 1850
+    m.recent = { 166, 181, 158, 3300, 172, 166, 181, 160, 175, 1850 }
     m.minutes, m.peak, m.peakAt, m.avgPerMinute = SAMPLE_MINUTES, 2410, now - 34 * 60 - 30, 793
     m.levels = {}
     for i, d in ipairs(SAMPLE_LEVELS) do
