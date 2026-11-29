@@ -33,7 +33,7 @@ local QUEST_ORANGE = { 0xff / 255, 0x96 / 255, 0x3c / 255 }
 
 local STYLES = {
     m = { "body", T.muted }, n = { "body", T.text }, f = { "strong", T.fg }, a = { "strong", T.accentSoft },
-    s = { "body", T.rest }, q = { "strong", QUEST_ORANGE },
+    s = { "body", T.rest }, q = { "strong", QUEST_ORANGE }, r = { "strong", T.s4 },
 }
 
 local fallbackOpt
@@ -184,7 +184,7 @@ end
 
 --- A line of text parts on host, font strings chained edge to edge so that a label and its value can use different
 --- faces. align is "LEFT", "RIGHT" or "CENTER" and is where the line sticks to host. :Set(groups, size, sig) takes
---- groups, each a list of { text, style } with style "m", "n", "f", "a" or "s", and puts a separator between groups.
+--- groups, each a list of { text, style } with a style from STYLES, and puts a separator between groups.
 function XPBar.Line(host, align)
     local line = { host = host, align = align, parts = {}, gaps = {}, width = 0 }
     function line:Set(groups, size, sig)
@@ -217,24 +217,24 @@ end
 
 local function TopGroups(m)
     local left, right = {}, {}
-    if m.levelSecs then left[#left + 1] = { { "This level", "m" }, { Span(m.levelSecs), "f" } } end
-    left[#left + 1] = { { "Session", "m" }, { Span(m.sessionSecs), "f" } }
-    right[1] = { { Pct(m.capFraction * 100), "f" }, { "of the way to " .. m.capLevel, "m" } }
+    if m.levelSecs then left[#left + 1] = { { Span(m.levelSecs), "f" }, { "this level", "m" } } end
+    left[#left + 1] = { { Span(m.sessionSecs), "f" }, { "session", "m" } }
+    right[1] = { { Pct(m.capFraction * 100), "f" }, { "to " .. m.capLevel, "m" } }
     return left, right
 end
 
 local function BottomGroups(m)
     local left, right = {}, {}
     for i, t in ipairs(m.targets) do
-        left[i] = { { i == 1 and ("Level " .. t.level .. " in") or (t.level .. " in"), "m" }, { Span(t.secs, true), "f" } }
+        left[i] = { { tostring(t.level), i == 1 and "a" or "m" }, { Span(t.secs, true), i == 1 and "f" or "n" } }
     end
-    right[1] = { { m.pace and K(m.pace) or "-", "a" }, { "XP/h", "m" } }
+    right[1] = { { m.pace and K(m.pace) or "-", "a" }, { "/h", "m" } }
     if m.questXP > 0 then
-        local label = m.questsReady == 1 and "1 quest to turn in" or (m.questsReady .. " quests to turn in")
-        right[#right + 1] = { { label, "m" }, { "+" .. K(m.questXP), "q" } }
+        local count = m.questsReady == 1 and "1 quest" or (m.questsReady .. " quests")
+        right[#right + 1] = { { "+" .. K(m.questXP), "q" }, { count, "m" } }
     end
-    if m.lastGain then right[#right + 1] = { { "+" .. Num(m.lastGain) .. " last", "m" } } end
-    right[#right + 1] = { { "Rested", "m" }, { m.restedPct .. "%", "f" } }
+    if m.restedPct > 0 then right[#right + 1] = { { m.restedPct .. "%", "r" }, { "rested", "m" } } end
+    if m.lastGain then right[#right + 1] = { { "+" .. Num(m.lastGain), "m" } } end
     return left, right
 end
 
@@ -358,7 +358,8 @@ function XPBar.NewView(parent)
         levelText:SetText("Level " .. m.level)
         pctText:SetText(Pct(m.percent))
         local room = inner - levelText:GetStringWidth() - pctText:GetStringWidth() - 40
-        local groups = { { { Num(m.xp), "f" }, { "/ " .. Num(m.xpMax), "m" } }, { { Num(m.toGo) .. " to go", "m" } } }
+        local groups = { { { Num(m.xp), "f" }, { "/ " .. Num(m.xpMax), "m" } },
+            { { Num(m.toGo), "n" }, { "left", "m" } } }
         mid:Set(groups, size, sig)
         if mid.width > room then
             groups[2] = nil
