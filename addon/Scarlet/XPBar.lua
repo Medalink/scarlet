@@ -349,15 +349,15 @@ function XPBar.NewView(parent)
         fill:SetPoint("TOPLEFT")
         fill:SetPoint("BOTTOMLEFT")
         fill:SetWidth(max(0.01, w * frac))
-        local over = m.xpMax > 0 and min(m.rested / m.xpMax, 1 - frac) or 0
+        local ready = m.xpMax > 0 and min(m.questXP / m.xpMax, 1 - frac) or 0
+        local over = m.xpMax > 0 and min(m.rested / m.xpMax, 1 - frac - ready) or 0
         rested:SetShown(over > 0.001)
         if over > 0.001 then
             rested:ClearAllPoints()
-            rested:SetPoint("TOPLEFT", w * frac, 0)
-            rested:SetPoint("BOTTOMLEFT", w * frac, 0)
+            rested:SetPoint("TOPLEFT", w * (frac + ready), 0)
+            rested:SetPoint("BOTTOMLEFT", w * (frac + ready), 0)
             rested:SetWidth(w * over)
         end
-        local ready = m.xpMax > 0 and min(m.questXP / m.xpMax, 1 - frac) or 0
         questFill:SetShown(ready > 0.001)
         if ready > 0.001 then
             questFill:ClearAllPoints()
