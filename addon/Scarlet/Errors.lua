@@ -121,9 +121,24 @@ local function Note(kind, message, stack)
     if IsPowerOfTwo(count) then Send(kind, where or "?", count, text, concat(frames, "<", 1, n)) end
 end
 
+local fromGrabber = false
+
 local function Capture(message)
+    if fromGrabber then return end
     local stack = debugstack(1, STACK_LINES, 0)
     if ScarletRaised(message, stack) then Note("e", message, stack) end
+end
+
+local function Grabbed(_, id)
+    if busy then return end
+    busy = true
+    pcall(function()
+        local found = _G.BugGrabber:GetErrorByID(id)
+        if type(found) == "table" and ScarletRaised(found.message, found.stack) then
+            Note("e", found.message, found.stack)
+        end
+    end)
+    busy = false
 end
 
 local function Handler(message, ...)
@@ -163,6 +178,16 @@ ns.Guarded = not installed and forwards
 
 --- Records an error that was caught or came from a coroutine, then hands it to the previous handler.
 ns.Report = Handler
+
+--- Where an error-collecting addon holds the error handler and announces each error it stores, Scarlet reads its own
+--- errors from that announcement, the ones raised in click scripts and other callbacks the client runs outside
+--- Scarlet's xpcall too. They are recorded from there alone, so one error is not recorded twice.
+if ns.Guarded then
+    local registry, grabber = _G.EventRegistry, _G.BugGrabber
+    if type(registry) == "table" and type(grabber) == "table" and type(grabber.GetErrorByID) == "function" then
+        fromGrabber = pcall(registry.RegisterCallback, registry, "BugGrabber.BugGrabbed", Grabbed, {})
+    end
+end
 
 --- fn, or a function that runs fn under xpcall with ns.Report as its message handler when the error handler is blocked.
 function ns.Guard(fn)
