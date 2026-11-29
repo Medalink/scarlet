@@ -32,7 +32,8 @@ local DASH, DASH_GAP = 6, 4
 local QUEST_ORANGE = { 0xff / 255, 0x96 / 255, 0x3c / 255 }
 local RECENT_PINK = { 0xff / 255, 0xa3 / 255, 0xb8 / 255 }
 local SLICE_CUT_MIN = 4
-local LAND_SECS, POP_SECS, POP_IN, POP_HOLD, POP_RISE = 1.1, 1.3, 0.15, 0.9, 12
+local LAND_SECS, LAND_MIN = 1.2, 8
+local POP_SECS, POP_IN, POP_HOLD, POP_SLIDE, POP_PAD = 2.4, 0.15, 1.8, 8, 5
 
 local STYLES = {
     m = { "body", T.muted }, n = { "body", T.text }, f = { "strong", T.fg }, a = { "strong", T.accentSoft },
@@ -297,10 +298,10 @@ function XPBar.NewView(parent)
     local pop = fx:CreateFontString(nil, "OVERLAY")
     XPBar.SetFont(pop, "strong", XPBar.LIMITS.fontSize[4])
     pop:SetTextColor(T.fg[1], T.fg[2], T.fg[3])
-    local edge = { x = 0, slice = 0, age = 0 }
+    local edge = { x = 0, slice = 0, age = 0, font = XPBar.LIMITS.fontSize[4] }
 
     local function PlaceLand()
-        local width = min(edge.x, max(2, edge.slice))
+        local width = min(edge.x, max(LAND_MIN, edge.slice))
         land:SetShown(width > 0)
         land:ClearAllPoints()
         land:SetPoint("TOPRIGHT", track, "TOPLEFT", edge.x, 0)
@@ -316,17 +317,25 @@ function XPBar.NewView(parent)
             return
         end
         PlaceLand()
-        land:SetAlpha(max(0, 0.95 * (1 - t / LAND_SECS)))
+        land:SetAlpha(max(0, 1 - t / LAND_SECS))
         local fadeOut = max(0, 1 - (t - POP_HOLD) / (POP_SECS - POP_HOLD))
         pop:SetAlpha(t < POP_IN and t / POP_IN or t < POP_HOLD and 1 or fadeOut)
+        local slide = POP_SLIDE * max(0, 1 - t / POP_IN)
         pop:ClearAllPoints()
-        pop:SetPoint("BOTTOM", track, "TOPLEFT", edge.x, 2 + POP_RISE * t / POP_SECS)
+        if edge.x >= pop:GetStringWidth() + 2 * POP_PAD then
+            pop:SetPoint("RIGHT", track, "LEFT", edge.x - POP_PAD - slide, 0)
+        else
+            pop:SetPoint("LEFT", track, "LEFT", edge.x + POP_PAD + slide, 0)
+        end
     end)
 
-    --- Lights the newest slice at the end of the fill and lets "+amount" rise from it and fade.
+    --- Lights the end of the fill and shows "+amount" inside the bar beside it, then fades both.
     function v:Flash(amount)
         PlaceLand()
-        land:SetAlpha(0)
+        land:SetAlpha(1)
+        XPBar.SetFont(pop, "strong", edge.font)
+        pop:SetShadowOffset(1, -1)
+        pop:SetShadowColor(0, 0, 0, 1)
         pop:SetText(amount and ("+" .. Num(amount)) or "")
         pop:SetAlpha(0)
         edge.age = 0
@@ -385,6 +394,7 @@ function XPBar.NewView(parent)
             at = at + sliceW
         end
         edge.x, edge.slice = w * frac, (m.recent[#m.recent] or 0) * scale
+        edge.font = max(8, min(opt.fontSize - 1, h - 1))
         gloss:SetHeight(max(2, floor(h * 0.36)))
         local n = opt.ticks
         for i = 1, max(n - 1, #ticks) do
@@ -415,7 +425,6 @@ function XPBar.NewView(parent)
         if opt.lines.bottom then Fit(botL, botR, bl, br, inner, small, sig) end
         local key = big .. sig
         if levelText.key ~= key then
-            XPBar.SetFont(pop, "strong", small)
             XPBar.SetFont(levelText, "display", big)
             XPBar.SetFont(pctText, "display", big)
             levelText.key = key
