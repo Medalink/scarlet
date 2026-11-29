@@ -1,0 +1,651 @@
+local _, ns = ...
+
+local floor, ceil, max, min, pi = math.floor, math.ceil, math.max, math.min, math.pi
+local format, type, tonumber = string.format, type, tonumber
+local ipairs = ipairs
+local UI, XPData = ns.UI, ns.XPData
+local T, Fill, Border, Num = UI.T, UI.Fill, UI.Border, UI.Num
+
+local XPBar = {}
+ns.XPBar = XPBar
+
+local DEFAULT_POS = { "TOP", "TOP", 0, -24 }
+local ANCHORS = { TOP = true, BOTTOM = true, LEFT = true, RIGHT = true, CENTER = true, TOPLEFT = true,
+    TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true }
+local OUTLINE_FLAGS = { none = "", outline = "OUTLINE", thick = "THICKOUTLINE" }
+local SHADOWS = { none = { 0, 0 }, soft = { 1, 0.8 }, heavy = { 2, 1 } }
+local PACES = { quarter = true, hour = true, session = true }
+
+XPBar.LIMITS = {
+    fontSize = { 9, 24, 1, 13 },
+    width = { 300, 1400, 20, 760 },
+    barHeight = { 6, 40, 1, 14 },
+    scale = { 50, 200, 5, 100 },
+}
+
+local PAD_X, PAD_TOP, PAD_BOTTOM, ROW_GAP, TRACK_GAP = 10, 7, 8, 5, 6
+local GAP, SEP_GAP, LINE_FIT_GAP = 4, 6, 16
+local HOVER_CLOSE_DELAY = 0.25
+local PANEL_MIN_WIDTH = 640
+local DASH, DASH_GAP = 6, 4
+
+local STYLES = {
+    m = { "body", T.muted }, n = { "body", T.text }, f = { "strong", T.fg }, a = { "strong", T.accentSoft },
+    s = { "body", T.rest },
+}
+
+local fallbackOpt
+local bar, view, panel, outline, ticker
+local state = { preview = false, dragging = false, dragged = false }
+
+local function Snap(v, limits)
+    local lo, hi, step, default = limits[1], limits[2], limits[3], limits[4]
+    v = tonumber(v) or default
+    return min(hi, max(lo, lo + floor((v - lo) / step + 0.5) * step))
+end
+
+--- The XP bar's options in ns.opt.xpbar, with every value brought into range. Safe before login.
+function XPBar.Opt()
+    local root = ns.opt
+    local o
+    if type(root) == "table" then
+        if type(root.xpbar) ~= "table" then root.xpbar = {} end
+        o = root.xpbar
+    else
+        fallbackOpt = fallbackOpt or {}
+        o = fallbackOpt
+    end
+    o.enabled = o.enabled == true
+    o.locked = o.locked == true
+    local pos = o.pos
+    if type(pos) ~= "table" or not ANCHORS[pos[1]] or not ANCHORS[pos[2]] or type(pos[3]) ~= "number"
+        or type(pos[4]) ~= "number" then
+        o.pos = nil
+    end
+    if type(o.font) ~= "string" or o.font == "" then o.font = nil end
+    local lim = XPBar.LIMITS
+    o.fontSize = Snap(o.fontSize, lim.fontSize)
+    o.width = Snap(o.width, lim.width)
+    o.barHeight = Snap(o.barHeight, lim.barHeight)
+    o.scale = Snap(o.scale, lim.scale)
+    if not OUTLINE_FLAGS[o.outline] then o.outline = "none" end
+    if not SHADOWS[o.shadow] then o.shadow = "soft" end
+    if o.ticks ~= 0 and o.ticks ~= 4 then o.ticks = 10 end
+    if o.open ~= "hover" then o.open = "click" end
+    if not PACES[o.pace] then o.pace = "hour" end
+    if type(o.lines) ~= "table" then o.lines = {} end
+    o.lines.top = o.lines.top ~= false
+    o.lines.bottom = o.lines.bottom ~= false
+    return o
+end
+local Opt = XPBar.Opt
+
+--- Sets a font string to a role ("body", "strong" or "display") at a size, in the font, outline and shadow of the options.
+function XPBar.SetFont(fs, role, size)
+    local opt = Opt()
+    local path, factor = UI.FaceOf(opt.font, role)
+    size = max(6, floor(size * factor + 0.5))
+    local flags = OUTLINE_FLAGS[opt.outline]
+    if not (path and fs:SetFont(path, size, flags)) then fs:SetFont((GameFontNormal:GetFont()), size, flags) end
+    local shadow = SHADOWS[opt.shadow]
+    fs:SetShadowOffset(shadow[1], -shadow[1])
+    fs:SetShadowColor(0, 0, 0, shadow[2])
+end
+
+--- A string that changes whenever a font setting or the font Scarlet follows changes.
+function XPBar.FontSig(opt)
+    return (opt.font or "") .. "|" .. opt.outline .. "|" .. opt.shadow .. "|" .. (UI.Face("body") or "") .. "|"
+        .. (UI.Face("display") or "")
+end
+
+local function K(n)
+    if n >= 1e6 then return format("%.2fM", n / 1e6) end
+    if n >= 99950 then return format("%dK", floor(n / 1000 + 0.5)) end
+    if n >= 1000 then return format("%.1fK", n / 1000) end
+    return format("%d", floor(n + 0.5))
+end
+
+local function Span(secs, minute)
+    if not secs then return "-" end
+    if secs < 60 then return minute and "<1m" or format("%ds", floor(secs)) end
+    local m = floor(secs / 60 + 0.5)
+    local h = floor(m / 60)
+    if h >= 100 then return format("%dd %dh", floor(h / 24), h % 24) end
+    if h > 0 then return format("%dh %02dm", h, m % 60) end
+    return format("%dm", m)
+end
+
+local function Pct(v)
+    return format("%.1f%%", v)
+end
+
+XPBar.Fmt = { K = K, Span = Span, Pct = Pct }
+
+local function Put(line, n, text, style, size, sig)
+    local p = line.parts[n]
+    if not p then
+        p = { fs = line.host:CreateFontString(nil, "OVERLAY") }
+        p.fs:SetWordWrap(false)
+        line.parts[n] = p
+    end
+    local def = STYLES[style]
+    local key = style .. size .. sig
+    if p.key ~= key then
+        XPBar.SetFont(p.fs, def[1], size)
+        p.fs:SetTextColor(def[2][1], def[2][2], def[2][3])
+        p.key = key
+    end
+    if p.text ~= text then
+        p.fs:SetText(text)
+        p.text = text
+    end
+    p.fs:Show()
+    p.sep = style == "s"
+    p.w = p.fs:GetStringWidth() or 0
+end
+
+local function Place(line, n)
+    local parts, host, align = line.parts, line.host, line.align
+    local total = 0
+    local gaps = line.gaps
+    for i = 1, n do
+        gaps[i] = i > 1 and ((parts[i].sep or parts[i - 1].sep) and SEP_GAP or GAP) or 0
+        total = total + parts[i].w + gaps[i]
+    end
+    if align == "RIGHT" then
+        for i = n, 1, -1 do
+            local fs = parts[i].fs
+            fs:ClearAllPoints()
+            if i == n then
+                fs:SetPoint("RIGHT", host, "RIGHT", 0, 0)
+            else
+                fs:SetPoint("RIGHT", parts[i + 1].fs, "LEFT", -gaps[i + 1], 0)
+            end
+        end
+    else
+        for i = 1, n do
+            local fs = parts[i].fs
+            fs:ClearAllPoints()
+            if i > 1 then
+                fs:SetPoint("LEFT", parts[i - 1].fs, "RIGHT", gaps[i], 0)
+            elseif align == "CENTER" then
+                fs:SetPoint("LEFT", host, "CENTER", -total / 2, 0)
+            else
+                fs:SetPoint("LEFT", host, "LEFT", 0, 0)
+            end
+        end
+    end
+    line.width = total
+end
+
+--- A line of text parts on host, font strings chained edge to edge so that a label and its value can use different
+--- faces. align is "LEFT", "RIGHT" or "CENTER" and is where the line sticks to host. :Set(groups, size, sig) takes
+--- groups, each a list of { text, style } with style "m", "n", "f", "a" or "s", and puts a separator between groups.
+function XPBar.Line(host, align)
+    local line = { host = host, align = align, parts = {}, gaps = {}, width = 0 }
+    function line:Set(groups, size, sig)
+        local n = 0
+        for gi = 1, #groups do
+            if gi > 1 then
+                n = n + 1
+                Put(self, n, "·", "s", size, sig)
+            end
+            for _, seg in ipairs(groups[gi]) do
+                n = n + 1
+                Put(self, n, seg[1], seg[2], size, sig)
+            end
+        end
+        for i = n + 1, #self.parts do self.parts[i].fs:Hide() end
+        Place(self, n)
+    end
+    return line
+end
+
+local function Fit(a, b, ga, gb, avail, size, sig)
+    a:Set(ga, size, sig)
+    b:Set(gb, size, sig)
+    while a.width + b.width + LINE_FIT_GAP > avail and (#ga > 1 or #gb > 1) do
+        if #gb > 1 and (b.width >= a.width or #ga <= 1) then gb[#gb] = nil else ga[#ga] = nil end
+        a:Set(ga, size, sig)
+        b:Set(gb, size, sig)
+    end
+end
+
+local function TopGroups(m)
+    local left, right = {}, {}
+    if m.levelSecs then left[#left + 1] = { { "This level", "m" }, { Span(m.levelSecs), "f" } } end
+    left[#left + 1] = { { "Session", "m" }, { Span(m.sessionSecs), "f" } }
+    right[1] = { { Pct(m.capFraction * 100), "f" }, { "of the way to " .. m.capLevel, "m" } }
+    return left, right
+end
+
+local function BottomGroups(m)
+    local left, right = {}, {}
+    for i, t in ipairs(m.targets) do
+        left[i] = { { i == 1 and ("Level " .. t.level .. " in") or (t.level .. " in"), "m" }, { Span(t.secs, true), "f" } }
+    end
+    right[1] = { { m.pace and K(m.pace) or "-", "a" }, { "XP/h", "m" } }
+    if m.lastGain then right[#right + 1] = { { "+" .. Num(m.lastGain) .. " last", "m" } } end
+    right[#right + 1] = { { "Rested", "m" }, { m.restedPct .. "%", "f" } }
+    return left, right
+end
+
+local function Holder(parent)
+    local h = CreateFrame("Frame", nil, parent)
+    return h
+end
+
+local function RowAt(h, y, height)
+    h:ClearAllPoints()
+    h:SetPoint("TOPLEFT", PAD_X, -y)
+    h:SetPoint("TOPRIGHT", -PAD_X, -y)
+    h:SetHeight(height)
+end
+
+--- The compact bar: a frame on parent, sized by :Apply(model, opt, width). It owns its frames and does not move
+--- itself. Used for the bar on screen and for the preview in the settings.
+function XPBar.NewView(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    Fill(f, T.win, 0.92):SetAllPoints()
+    Border(f, T.line2)
+    local v = { frame = f }
+
+    local topHost, mainHost, bottomHost = Holder(f), Holder(f), Holder(f)
+    local topL, topR = XPBar.Line(topHost, "LEFT"), XPBar.Line(topHost, "RIGHT")
+    local mid = XPBar.Line(mainHost, "CENTER")
+    local botL, botR = XPBar.Line(bottomHost, "LEFT"), XPBar.Line(bottomHost, "RIGHT")
+
+    local dia = Fill(mainHost, T.accent, 1, "ARTWORK")
+    dia:SetSize(8, 8)
+    dia:SetRotation(pi / 4)
+    dia:SetPoint("LEFT", 5, 0)
+    local levelText = mainHost:CreateFontString(nil, "OVERLAY")
+    levelText:SetTextColor(T.fg[1], T.fg[2], T.fg[3])
+    levelText:SetPoint("LEFT", dia, "RIGHT", 7, 0)
+    local pctText = mainHost:CreateFontString(nil, "OVERLAY")
+    pctText:SetTextColor(T.fg[1], T.fg[2], T.fg[3])
+    pctText:SetPoint("RIGHT", 0, 0)
+
+    local track = CreateFrame("Frame", nil, f)
+    Fill(track, T.fg, 0.07, "BACKGROUND"):SetAllPoints()
+    local rested = Fill(track, T.s4, 0.45, "ARTWORK", 0)
+    local fill = Fill(track, T.accent, 1, "ARTWORK", 1)
+    local gloss = Fill(track, T.fg, 0.08, "ARTWORK", 2)
+    gloss:SetPoint("TOPLEFT")
+    gloss:SetPoint("TOPRIGHT")
+    local ticks = {}
+    local marker = Fill(track, T.fg, 1, "OVERLAY")
+    marker:SetWidth(2)
+    local flash = marker:CreateAnimationGroup()
+    local fade = flash:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0.15)
+    fade:SetToAlpha(1)
+    fade:SetDuration(0.5)
+
+    --- Briefly dims the marker at the end of the fill and brings it back.
+    function v:Flash()
+        flash:Stop()
+        flash:Play()
+    end
+
+    local function DrawBar(m, opt, w)
+        local h = opt.barHeight
+        local frac = min(1, max(0, m.percent / 100))
+        fill:ClearAllPoints()
+        fill:SetPoint("TOPLEFT")
+        fill:SetPoint("BOTTOMLEFT")
+        fill:SetWidth(max(0.01, w * frac))
+        local over = m.xpMax > 0 and min(m.rested / m.xpMax, 1 - frac) or 0
+        rested:SetShown(over > 0.001)
+        if over > 0.001 then
+            rested:ClearAllPoints()
+            rested:SetPoint("TOPLEFT", w * frac, 0)
+            rested:SetPoint("BOTTOMLEFT", w * frac, 0)
+            rested:SetWidth(w * over)
+        end
+        gloss:SetHeight(max(2, floor(h * 0.36)))
+        local n = opt.ticks
+        for i = 1, max(n - 1, #ticks) do
+            local t = ticks[i]
+            if i < n and not t then
+                t = Fill(track, { 0, 0, 0 }, 0.45, "ARTWORK", 3)
+                t:SetWidth(1)
+                ticks[i] = t
+            end
+            if t then
+                t:SetShown(i < n)
+                if i < n then
+                    t:ClearAllPoints()
+                    t:SetPoint("TOPLEFT", floor(w * i / n), 0)
+                    t:SetPoint("BOTTOMLEFT", floor(w * i / n), 0)
+                end
+            end
+        end
+        marker:ClearAllPoints()
+        marker:SetPoint("CENTER", track, "LEFT", min(w - 1, max(1, w * frac)), 0)
+        marker:SetHeight(h + 2)
+    end
+
+    local function Texts(m, opt, size, big, small, inner, sig)
+        local tl, tr = TopGroups(m)
+        local bl, br = BottomGroups(m)
+        if opt.lines.top then Fit(topL, topR, tl, tr, inner, small, sig) end
+        if opt.lines.bottom then Fit(botL, botR, bl, br, inner, small, sig) end
+        local key = big .. sig
+        if levelText.key ~= key then
+            XPBar.SetFont(levelText, "display", big)
+            XPBar.SetFont(pctText, "display", big)
+            levelText.key = key
+        end
+        levelText:SetText("Level " .. m.level)
+        pctText:SetText(Pct(m.percent))
+        local room = inner - levelText:GetStringWidth() - pctText:GetStringWidth() - 40
+        local groups = { { { Num(m.xp), "f" }, { "/ " .. Num(m.xpMax), "m" } }, { { Num(m.toGo) .. " to go", "m" } } }
+        mid:Set(groups, size, sig)
+        if mid.width > room then
+            groups[2] = nil
+            mid:Set(groups, size, sig)
+        end
+        if mid.width > room then mid:Set({}, size, sig) end
+    end
+
+    function v:Apply(m, opt, width)
+        width = width or opt.width
+        local size = opt.fontSize
+        local small, big = max(8, size - 1), floor(size * 1.55 + 0.5)
+        local lineH = ceil(small * 1.35)
+        local inner = width - 2 * PAD_X
+        f:SetWidth(width)
+        local y = PAD_TOP
+        topHost:SetShown(opt.lines.top)
+        if opt.lines.top then
+            RowAt(topHost, y, lineH)
+            y = y + lineH + ROW_GAP
+        end
+        RowAt(mainHost, y, big)
+        y = y + big + TRACK_GAP
+        track:ClearAllPoints()
+        track:SetPoint("TOPLEFT", PAD_X, -y)
+        track:SetPoint("TOPRIGHT", -PAD_X, -y)
+        track:SetHeight(opt.barHeight)
+        y = y + opt.barHeight
+        bottomHost:SetShown(opt.lines.bottom)
+        if opt.lines.bottom then
+            y = y + TRACK_GAP
+            RowAt(bottomHost, y, lineH)
+            y = y + lineH
+        end
+        f:SetHeight(y + PAD_BOTTOM)
+        Texts(m, opt, size, big, small, inner, XPBar.FontSig(opt))
+        DrawBar(m, opt, inner)
+    end
+
+    return v
+end
+
+local function NewOutline(host)
+    local o = CreateFrame("Frame", nil, host)
+    o:SetPoint("TOPLEFT", -1, 1)
+    o:SetPoint("BOTTOMRIGHT", 1, -1)
+    o:SetFrameLevel(host:GetFrameLevel() + 8)
+    o.dashes = {}
+    local tag = CreateFrame("Frame", nil, o)
+    tag:SetPoint("TOPRIGHT", -6, 9)
+    Fill(tag, T.accent, 1, "BACKGROUND"):SetAllPoints()
+    local label = UI.Text(tag, 10.5, T.ink, "CENTER", "strong")
+    label:SetPoint("CENTER")
+    label:SetText("Drag to move")
+    tag:SetSize(max(70, (label:GetStringWidth() or 60) + 10), 15)
+
+    local function Dash(i)
+        local t = o.dashes[i]
+        if not t then
+            t = Fill(o, T.accent, 1, "OVERLAY")
+            o.dashes[i] = t
+        end
+        return t
+    end
+
+    --- Lays the dashes out along the four edges of a w by h box; nothing changes when the size has not.
+    function o:Layout(w, h)
+        local key = floor(w) .. ":" .. floor(h)
+        if key == self.key then return end
+        self.key = key
+        w, h = w + 2, h + 2
+        local n = 0
+        local function Run(x, y, horizontal, length)
+            local at = 0
+            while at < length do
+                n = n + 1
+                local t = Dash(n)
+                local len = min(DASH, length - at)
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT", self, "TOPLEFT", x + (horizontal and at or 0), -(y + (horizontal and 0 or at)))
+                t:SetSize(horizontal and len or 1, horizontal and 1 or len)
+                t:Show()
+                at = at + DASH + DASH_GAP
+            end
+        end
+        Run(0, 0, true, w)
+        Run(0, h - 1, true, w)
+        Run(0, 0, false, h)
+        Run(w - 1, 0, false, h)
+        for i = n + 1, #self.dashes do self.dashes[i]:Hide() end
+    end
+    o:Hide()
+    return o
+end
+
+local function PlaceBar()
+    local pos = Opt().pos or DEFAULT_POS
+    bar:ClearAllPoints()
+    bar:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+end
+
+local function ApplyScale(opt)
+    local s = opt.scale / 100
+    if bar.appliedScale == s then return end
+    local pos = opt.pos
+    if pos and bar.appliedScale then
+        pos[3], pos[4] = pos[3] * bar.appliedScale / s, pos[4] * bar.appliedScale / s
+    end
+    bar.appliedScale = s
+    bar:SetScale(s)
+    PlaceBar()
+end
+
+local function SavePos()
+    local x, top = bar:GetCenter(), bar:GetTop()
+    if not (x and top) then return end
+    Opt().pos = { "TOP", "BOTTOMLEFT", x, top }
+end
+
+local function UpdateOutline()
+    outline:SetShown(state.preview or state.dragging)
+end
+
+local function PlacePanel()
+    local opt = Opt()
+    local r = min(2, max(0.6, opt.fontSize / XPBar.LIMITS.fontSize[4]))
+    panel:SetScale(r)
+    panel:SetWidth(max(PANEL_MIN_WIDTH, floor(opt.width / r + 0.5)))
+    local _, cy = bar:GetCenter()
+    local high = cy and cy * bar:GetEffectiveScale() > UIParent:GetHeight() * UIParent:GetEffectiveScale() / 2
+    panel:ClearAllPoints()
+    if high then
+        panel:SetPoint("TOP", bar, "BOTTOM", 0, 1 / r)
+    else
+        panel:SetPoint("BOTTOM", bar, "TOP", 0, -1 / r)
+    end
+end
+
+local function HideBar()
+    if ticker then
+        ticker:Cancel()
+        ticker = nil
+    end
+    if panel then panel:Hide() end
+    if bar then bar:Hide() end
+end
+
+local function Draw()
+    local opt = Opt()
+    local m = XPData.Model(opt.pace)
+    if not m and state.preview then m = XPData.Sample(opt.pace) end
+    if not m then return false end
+    ApplyScale(opt)
+    view:Apply(m, opt)
+    local w, h = view.frame:GetWidth(), view.frame:GetHeight()
+    bar:SetSize(w, h)
+    outline:Layout(w, h)
+    if not m.sample and bar.lastXP and (m.xp ~= bar.lastXP or m.level ~= bar.lastLevel) then view:Flash() end
+    bar.lastXP, bar.lastLevel = m.xp, m.level
+    if panel and panel:IsShown() then
+        PlacePanel()
+        panel:Apply(m)
+    end
+    return true
+end
+
+local function Tick()
+    if not Draw() then HideBar() end
+end
+
+local function CloseSoon()
+    C_Timer.After(HOVER_CLOSE_DELAY, function()
+        if Opt().open == "hover" and panel and panel:IsShown() and not MouseIsOver(bar) and not MouseIsOver(panel) then
+            panel:Hide()
+        end
+    end)
+end
+
+local function OpenPanel()
+    if not (bar and bar:IsShown() and XPBar.NewPanel) then return end
+    if not panel then
+        panel = XPBar.NewPanel(bar)
+        panel:SetScript("OnLeave", CloseSoon)
+    end
+    PlacePanel()
+    panel:Show()
+    Draw()
+end
+
+local function BuildBar()
+    bar = CreateFrame("Button", "ScarletXPBar", UIParent)
+    bar:SetFrameStrata("MEDIUM")
+    bar:SetClampedToScreen(true)
+    bar:SetMovable(true)
+    if bar.SetDontSavePosition then bar:SetDontSavePosition(true) end
+    bar:RegisterForClicks("LeftButtonUp")
+    bar:RegisterForDrag("LeftButton")
+    view = XPBar.NewView(bar)
+    view.frame:SetPoint("TOPLEFT")
+    outline = NewOutline(bar)
+    PlaceBar()
+
+    bar:SetScript("OnDragStart", function(self)
+        state.dragged = true
+        if Opt().locked and not state.preview then return end
+        state.dragging = true
+        if panel then panel:Hide() end
+        UpdateOutline()
+        self:StartMoving()
+    end)
+    bar:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        if state.dragging then
+            state.dragging = false
+            SavePos()
+            PlaceBar()
+            UpdateOutline()
+        end
+        C_Timer.After(0, function() state.dragged = false end)
+    end)
+    bar:SetScript("OnClick", function()
+        if state.dragged or Opt().open ~= "click" then return end
+        if panel and panel:IsShown() then panel:Hide() else OpenPanel() end
+    end)
+    bar:SetScript("OnEnter", function()
+        if Opt().open == "hover" and not state.dragging then OpenPanel() end
+    end)
+    bar:SetScript("OnLeave", CloseSoon)
+    bar:Hide()
+end
+
+local function Sync()
+    local opt = Opt()
+    if not (state.preview or (opt.enabled and ns.Cap.Levelling())) then
+        HideBar()
+        return
+    end
+    if not bar then BuildBar() end
+    if not Draw() then
+        HideBar()
+        return
+    end
+    UpdateOutline()
+    if not bar:IsShown() then bar:Show() end
+    if not ticker then ticker = C_Timer.NewTicker(1, ns.Perf.Fn("XPBar:Refresh", Tick)) end
+end
+
+--- Builds nothing while the bar is off. Called once at login.
+function XPBar.Init()
+    Opt()
+    XPData.OnChange(Sync)
+    ns.Cap.OnChange(Sync)
+    Sync()
+end
+
+--- Redraws the bar after an option changed.
+function XPBar.Changed()
+    Sync()
+end
+
+function XPBar.OnFontChanged()
+    if panel then panel.fontSig = nil end
+    if bar and bar:IsShown() then Draw() end
+end
+
+--- Shows the bar on screen, unlocked and outlined, with sample numbers when the character is not levelling, until
+--- called again with false.
+function XPBar.SetPreview(on)
+    state.preview = on == true
+    Sync()
+    if outline then UpdateOutline() end
+end
+
+function XPBar.Previewing()
+    return state.preview
+end
+
+--- The model the bar would draw now, or the sample when the character is not levelling.
+function XPBar.PreviewModel()
+    local opt = Opt()
+    return XPData.Model(opt.pace) or XPData.Sample(opt.pace)
+end
+
+function XPBar.ResetPosition()
+    Opt().pos = nil
+    if bar then PlaceBar() end
+end
+
+function XPBar.Command(arg)
+    local opt = Opt()
+    if arg == "reset" then
+        XPBar.ResetPosition()
+        ns.Print("XP bar moved back to the top of the screen.")
+    elseif arg == "lock" then
+        opt.locked = not opt.locked
+        ns.Print(opt.locked and "XP bar locked." or "XP bar unlocked. Drag it to move it.")
+    else
+        opt.enabled = not opt.enabled
+        Sync()
+        if not opt.enabled then
+            ns.Print("XP bar off.")
+        elseif ns.Cap.Levelling() then
+            ns.Print("XP bar on.")
+        else
+            ns.Print("XP bar on. It shows while you can gain XP.")
+        end
+    end
+end

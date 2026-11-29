@@ -132,6 +132,7 @@ end
 local function ApplyFont()
     for fs, def in pairs(followers) do SetFontSafe(fs, FacePath(def[2]), FaceSize(def[2], def[1])) end
     if ns.Gather and ns.Gather.OnFontChanged then ns.Gather.OnFontChanged() end
+    if ns.XPBar and ns.XPBar.OnFontChanged then ns.XPBar.OnFontChanged() end
 end
 
 local function Relist()
@@ -301,6 +302,21 @@ end
 -- What Overview.lua draws with.
 ns.UI = { T = T, Fill = Fill, Dot = Dot, Border = Border, Hair = Hair, Text = Text, Num = Num, Money = Money,
     Duration = Duration, Distance = Distance, SetFont = SetFontSafe, Face = FacePath }
+
+--- The font names to choose from, sorted, and the file of each name.
+function ns.UI.FontList()
+    if not next(fontPaths) then ListFonts() end
+    return fontList, fontPaths
+end
+
+--- The file and the size factor that a role draws with in the font called name. A nil name, or one that is not
+--- registered, follows the chosen font. Sofia Sans keeps its own face for each role.
+function ns.UI.FaceOf(name, role)
+    if not next(fontPaths) then ListFonts() end
+    if not (name and fontPaths[name]) then return FacePath(role), FaceSize(role, 100) / 100 end
+    if name == DEFAULT_FONT then return FACES[role] or fontPaths[name], 1 end
+    return fontPaths[name], role == "display" and 0.68 or 1
+end
 
 local CARDS = {
     { "Kills", function(s) return Num(s.kills) end },
@@ -1138,6 +1154,7 @@ function ns.OnLogin()
     BuildIcon()
     RefreshIcon()
     if ns.Gather and ns.Gather.Init then ns.Gather.Init(ns.UI) end
+    if ns.XPBar then ns.XPBar.Init() end
     if ns.FeatToast then ns.FeatToast.Login() end
     if ns.opt.chat then
         ns.Print((ns.opt.paused and "is paused" or "is recording") .. ". |cffff6b8e/scarlet|r opens the window.")
@@ -1300,6 +1317,8 @@ SlashCmdList.SCARLET = function(msg)
         ns.UI.ToggleSheet()
     elseif PAGE_WORDS[cmd] then
         ns.UI.Open(PAGE_WORDS[cmd], arg ~= "" and arg or nil)
+    elseif cmd == "xp" then
+        if ns.XPBar then ns.XPBar.Command(arg) end
     elseif cmd == "gather" then
         if ns.Gather then
             if arg == "reset" then

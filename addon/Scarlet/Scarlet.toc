@@ -66,3 +66,5 @@ Summary.lua
 FeatToast.lua
 Nudge.lua
 XPData.lua
+XPBar.lua
+XPPanel.lua
