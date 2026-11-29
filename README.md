@@ -99,8 +99,8 @@ the pace you pick: the last 15 minutes, the last hour or the session. A rate sho
 behind it. Drag the bar to move it; the position is saved.
 
 The XP bar tab has a preview and four tabs: General (show, lock position, open details on click or hover, pace),
-Text (font, size, outline, shadow), Layout (width, bar height, scale, background opacity, ticks) and Lines (the top and bottom
-text lines). Below them, Show on screen puts the bar on screen with an outline, even when it is off, until you press Done
+Text (font, size, outline, shadow), Layout (width, bar height, scale, background opacity, ticks) and Lines (the pace line and
+the session line under the bar). Below them, Show on screen puts the bar on screen with an outline, even when it is off, until you press Done
 or leave the tab, and Reset position puts it back at the top. `/scarlet xp` turns the bar on or off, `/scarlet xp lock` locks or
 unlocks it and `/scarlet xp reset` does the same as Reset position.
 

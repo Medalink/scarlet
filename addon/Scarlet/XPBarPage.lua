@@ -257,9 +257,9 @@ function ns.XPBarPage(parent, ui)
     resetBtn:SetPoint("LEFT", previewBtn, "RIGHT", 8, 0)
 
     local lines = tabBodies.lines
-    Switch(lines, 0, "Top line", function() return XPBar.Opt().lines.top end,
+    Switch(lines, -44, "Session line", function() return XPBar.Opt().lines.top end,
         function(v) XPBar.Opt().lines.top = v end)
-    Switch(lines, -44, "Bottom line", function() return XPBar.Opt().lines.bottom end,
+    Switch(lines, 0, "Pace line", function() return XPBar.Opt().lines.bottom end,
         function(v) XPBar.Opt().lines.bottom = v end)
 
     local function RefreshPreview()

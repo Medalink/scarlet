@@ -454,11 +454,6 @@ function XPBar.NewView(parent)
         local line = T.line2
         for _, edge in ipairs(edges) do edge:SetVertexColor(line[1], line[2], line[3], line[4] * opacity) end
         local y = PAD_TOP
-        topHost:SetShown(opt.lines.top)
-        if opt.lines.top then
-            RowAt(topHost, y, lineH)
-            y = y + lineH + ROW_GAP
-        end
         RowAt(mainHost, y, big)
         y = y + big + TRACK_GAP
         track:ClearAllPoints()
@@ -470,6 +465,12 @@ function XPBar.NewView(parent)
         if opt.lines.bottom then
             y = y + TRACK_GAP
             RowAt(bottomHost, y, lineH)
+            y = y + lineH
+        end
+        topHost:SetShown(opt.lines.top)
+        if opt.lines.top then
+            y = y + (opt.lines.bottom and ROW_GAP or TRACK_GAP)
+            RowAt(topHost, y, lineH)
             y = y + lineH
         end
         f:SetHeight(y + PAD_BOTTOM)
