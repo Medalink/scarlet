@@ -285,9 +285,6 @@ function XPBar.NewView(parent)
     local questFill = Fill(track, QUEST_ORANGE, 1, "ARTWORK", 1)
     local recentBand = Fill(track, RECENT_PINK, 1, "ARTWORK", 2)
     local cuts = {}
-    local gloss = Fill(track, T.fg, 0.08, "ARTWORK", 4)
-    gloss:SetPoint("TOPLEFT")
-    gloss:SetPoint("TOPRIGHT")
     local ticks = {}
     local marker = Fill(track, T.fg, 1, "OVERLAY")
     marker:SetWidth(2)
@@ -395,7 +392,6 @@ function XPBar.NewView(parent)
         end
         edge.x, edge.slice = w * frac, (m.recent[#m.recent] or 0) * scale
         edge.font = max(8, min(opt.fontSize - 1, h - 1))
-        gloss:SetHeight(max(2, floor(h * 0.36)))
         local n = opt.ticks
         for i = 1, max(n - 1, #ticks) do
             local t = ticks[i]
