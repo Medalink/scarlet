@@ -846,9 +846,9 @@ local function AuraScan(initial)
     wipe(auraSeen)
     for _, filter in ipairs(AURA_FILTERS) do
         for i = 1, 255 do
-            local a = C_UnitAuras.GetAuraDataByIndex("player", i, filter)
-            if not a then break end
-            if not Plain(a) or not Plain(a.auraInstanceID) then
+            local readable, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, filter)
+            if readable and not a then break end
+            if not readable or not Plain(a) or not Plain(a.auraInstanceID) then
                 auraStale = true
                 return
             end
