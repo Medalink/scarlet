@@ -68,3 +68,4 @@ Nudge.lua
 XPData.lua
 XPBar.lua
 XPPanel.lua
+XPBarPage.lua

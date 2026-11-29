@@ -738,6 +738,7 @@ local SETTINGS_TABS = {
     { key = "general", label = "General" },
     { key = "website", label = "Website" },
     { key = "loothud", label = "Loot HUD" },
+    { key = "xpbar", label = "XP bar" },
     { key = "addons", label = "Addons" },
     { key = "fonts", label = "Fonts" },
 }
@@ -746,6 +747,7 @@ local TAB_BUILDERS = {
     general = SettingsPage,
     website = function(body) return ns.WebsitePage(body, ns.UI) end,
     loothud = function(body) return ns.Gather.Page(body, ns.UI) end,
+    xpbar = function(body) return ns.XPBarPage(body, ns.UI) end,
     addons = AddonsPage,
     fonts = FontsPage,
 }
