@@ -161,6 +161,11 @@ end
 function UI.Stack(parent, w, h)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(w, h + 24)
+    --- Changes the width the next :Set lays the stack out in.
+    function f:Resize(width)
+        w = width
+        self:SetWidth(width)
+    end
     local segs = Pool(Rect(f))
     local keys = Pool(function()
         local k = CreateFrame("Frame", nil, f)

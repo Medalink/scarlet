@@ -36,6 +36,7 @@ local STYLES = {
 
 local fallbackOpt
 local bar, view, panel, outline, ticker
+local fontGen = 0
 local state = { preview = false, dragging = false, dragged = false }
 
 local function Snap(v, limits)
@@ -59,7 +60,7 @@ function XPBar.Opt()
     o.locked = o.locked == true
     local pos = o.pos
     if type(pos) ~= "table" or not ANCHORS[pos[1]] or not ANCHORS[pos[2]] or type(pos[3]) ~= "number"
-        or type(pos[4]) ~= "number" then
+        or type(pos[4]) ~= "number" or (pos[5] ~= nil and (type(pos[5]) ~= "number" or pos[5] <= 0)) then
         o.pos = nil
     end
     if type(o.font) ~= "string" or o.font == "" then o.font = nil end
@@ -94,8 +95,8 @@ end
 
 --- A string that changes whenever a font setting or the font Scarlet follows changes.
 function XPBar.FontSig(opt)
-    return (opt.font or "") .. "|" .. opt.outline .. "|" .. opt.shadow .. "|" .. (UI.Face("body") or "") .. "|"
-        .. (UI.Face("display") or "")
+    return fontGen .. "|" .. opt.outline .. "|" .. opt.shadow .. "|" .. (UI.FaceOf(opt.font, "body") or "") .. "|"
+        .. (UI.FaceOf(opt.font, "strong") or "") .. "|" .. (UI.FaceOf(opt.font, "display") or "")
 end
 
 local function K(n)
@@ -437,18 +438,16 @@ local function NewOutline(host)
 end
 
 local function PlaceBar()
-    local pos = Opt().pos or DEFAULT_POS
+    local opt = Opt()
+    local pos = opt.pos or DEFAULT_POS
+    local k = (pos[5] or 1) / (opt.scale / 100)
     bar:ClearAllPoints()
-    bar:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+    bar:SetPoint(pos[1], UIParent, pos[2], pos[3] * k, pos[4] * k)
 end
 
 local function ApplyScale(opt)
     local s = opt.scale / 100
     if bar.appliedScale == s then return end
-    local pos = opt.pos
-    if pos and bar.appliedScale then
-        pos[3], pos[4] = pos[3] * bar.appliedScale / s, pos[4] * bar.appliedScale / s
-    end
     bar.appliedScale = s
     bar:SetScale(s)
     PlaceBar()
@@ -457,7 +456,7 @@ end
 local function SavePos()
     local x, top = bar:GetCenter(), bar:GetTop()
     if not (x and top) then return end
-    Opt().pos = { "TOP", "BOTTOMLEFT", x, top }
+    Opt().pos = { "TOP", "BOTTOMLEFT", x, top, bar:GetScale() }
 end
 
 local function UpdateOutline()
@@ -469,10 +468,13 @@ local function PlacePanel()
     local r = min(2, max(0.6, opt.fontSize / XPBar.LIMITS.fontSize[4]))
     panel:SetScale(r)
     panel:SetWidth(max(PANEL_MIN_WIDTH, floor(opt.width / r + 0.5)))
-    local _, cy = bar:GetCenter()
-    local high = cy and cy * bar:GetEffectiveScale() > UIParent:GetHeight() * UIParent:GetEffectiveScale() / 2
+    local top, bottom = bar:GetTop(), bar:GetBottom()
+    local s = bar:GetEffectiveScale()
+    local screen = UIParent:GetHeight() * UIParent:GetEffectiveScale()
+    local below = bottom and bottom * s or 0
+    local above = top and screen - top * s or 0
     panel:ClearAllPoints()
-    if high then
+    if below >= above then
         panel:SetPoint("TOP", bar, "BOTTOM", 0, 1 / r)
     else
         panel:SetPoint("BOTTOM", bar, "TOP", 0, -1 / r)
@@ -507,8 +509,17 @@ local function Draw()
     return true
 end
 
+local function ShouldShow()
+    return state.preview or (Opt().enabled and ns.Cap.Levelling())
+end
+
 local function Tick()
-    if not Draw() then HideBar() end
+    if not ShouldShow() then
+        HideBar()
+    elseif Draw() and not bar:IsShown() then
+        UpdateOutline()
+        bar:Show()
+    end
 end
 
 local function CloseSoon()
@@ -524,6 +535,10 @@ local function OpenPanel()
     if not panel then
         panel = XPBar.NewPanel(bar)
         panel:SetScript("OnLeave", CloseSoon)
+        panel:SetScript("OnMouseUp", function(self)
+            if Opt().open == "click" then self:Hide() end
+        end)
+        tinsert(UISpecialFrames, panel:GetName())
     end
     PlacePanel()
     panel:Show()
@@ -569,22 +584,26 @@ local function BuildBar()
         if Opt().open == "hover" and not state.dragging then OpenPanel() end
     end)
     bar:SetScript("OnLeave", CloseSoon)
+    bar:SetScript("OnHide", function(self)
+        if state.dragging then
+            self:StopMovingOrSizing()
+            state.dragging = false
+            SavePos()
+            PlaceBar()
+        end
+        state.dragged = false
+        UpdateOutline()
+    end)
     bar:Hide()
 end
 
 local function Sync()
-    local opt = Opt()
-    if not (state.preview or (opt.enabled and ns.Cap.Levelling())) then
+    if not ShouldShow() then
         HideBar()
         return
     end
     if not bar then BuildBar() end
-    if not Draw() then
-        HideBar()
-        return
-    end
-    UpdateOutline()
-    if not bar:IsShown() then bar:Show() end
+    Tick()
     if not ticker then ticker = C_Timer.NewTicker(1, ns.Perf.Fn("XPBar:Refresh", Tick)) end
 end
 
@@ -602,7 +621,7 @@ function XPBar.Changed()
 end
 
 function XPBar.OnFontChanged()
-    if panel then panel.fontSig = nil end
+    fontGen = fontGen + 1
     if bar and bar:IsShown() then Draw() end
 end
 

@@ -133,7 +133,7 @@ end
 --- The details panel under or over the bar: tiles, a chart of the last hour, the pace table, where the XP came from,
 --- the session numbers and the level and session history. :Apply(model) fills it; its width is the caller's.
 function XPBar.NewPanel(bar)
-    local p = CreateFrame("Frame", nil, bar)
+    local p = CreateFrame("Frame", "ScarletXPPanel", bar)
     p:SetFrameStrata("HIGH")
     p:SetClampedToScreen(true)
     p:EnableMouse(true)
@@ -314,12 +314,13 @@ function XPBar.NewPanel(bar)
         stackHost:ClearAllPoints()
         stackHost:SetPoint("TOPLEFT", colR, "TOPLEFT", 0, -TITLE_H)
         stackHost:SetSize(rw, 10)
-        if stackWidth ~= rw then
-            if stack then stack:Hide() end
+        if not stack then
             stack = UI.Stack(stackHost, rw, 10)
             stack:SetPoint("TOPLEFT")
-            stackWidth = rw
+        elseif stackWidth ~= rw then
+            stack:Resize(rw)
         end
+        stackWidth = rw
         numbersTitle:ClearAllPoints()
         numbersTitle:SetPoint("LEFT", colR, "TOPLEFT", 0, -(numbersTop + TITLE_H / 2))
         for i, r in ipairs(kv) do
@@ -459,7 +460,7 @@ function XPBar.NewPanel(bar)
         for _, r in ipairs(m.rates) do top = max(top, r.xph or 0) end
         local data = {}
         for i, r in ipairs(m.rates) do
-            data[i] = { r.label, { r.xph and K(r.xph) or "-", "v", bar = top > 0 and (r.xph or 0) / top or 0 },
+            data[i] = { r.label, { r.xph and K(r.xph) or "-", "v", bar = top > 0 and r.xph and r.xph > 0 and r.xph / top or nil },
                 r.pct and Pct(r.pct) or "-", Span(r.secs, true) }
         end
         pace:Set({ "Window", "XP/h", "% bar/h", "Level " .. (m.level + 1) .. " in" }, data)
@@ -479,7 +480,7 @@ function XPBar.NewPanel(bar)
         data = {}
         for i, s in ipairs(m.sessions) do
             data[i] = { When(s.start), Span(s.secs), K(s.xp),
-                { s.xph and K(s.xph) or "-", "v", bar = fastest > 0 and (s.xph or 0) / fastest or 0 } }
+                { s.xph and K(s.xph) or "-", "v", bar = fastest > 0 and s.xph and s.xph > 0 and s.xph / fastest or nil } }
         end
         sessions:Set({}, data)
     end

@@ -38,7 +38,7 @@ do
     end
 end
 
-local lastXP, lastMax
+local lastXP, lastMax, lastLevel
 local playedLevel, playedAt
 local ready = false
 local listeners = {}
@@ -118,10 +118,20 @@ local H = {}
 local function ReadBaseline()
     local cur, cap = Reading(UnitXP("player")), Reading(UnitXPMax("player"))
     if cur and cap and cap > 0 then
-        lastXP, lastMax = cur, cap
+        lastXP, lastMax, lastLevel = cur, cap, Reading(UnitLevel("player"))
     else
-        lastXP, lastMax = nil, nil
+        lastXP, lastMax, lastLevel = nil, nil, nil
     end
+end
+
+local function Gain(cur, cap, level)
+    if level and lastLevel and level > lastLevel then
+        local gain = (lastMax - lastXP) + cur
+        for n = lastLevel + 1, level - 1 do gain = gain + (NEED[n] or 0) end
+        return gain
+    end
+    if cur < lastXP or cap ~= lastMax then return (lastMax - lastXP) + cur end
+    return cur - lastXP
 end
 
 local function Record(gain)
@@ -144,11 +154,12 @@ function H.PLAYER_XP_UPDATE()
         lastXP, lastMax = nil, nil
         return
     end
+    local level = Reading(UnitLevel("player"))
     if lastXP then
-        local gain = cur >= lastXP and cur - lastXP or (lastMax - lastXP) + cur
+        local gain = Gain(cur, cap, level)
         if gain > 0 then Record(gain) end
     end
-    lastXP, lastMax = cur, cap
+    lastXP, lastMax, lastLevel = cur, cap, level or lastLevel
     Notify()
 end
 
@@ -183,7 +194,7 @@ ns.Listen(frame, H, "XPData", { PLAYER_XP_UPDATE = true, UPDATE_EXHAUSTION = tru
 ns.Cap.Watch(frame, { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION" })
 
 ns.Cap.OnChange(function(levelling)
-    if levelling then ReadBaseline() else lastXP, lastMax = nil, nil end
+    if levelling then ReadBaseline() else lastXP, lastMax, lastLevel = nil, nil, nil end
     Notify()
 end)
 
@@ -326,12 +337,13 @@ local function LevelHistory(m, level, ov, live, levelRate)
     for n = level, max(1, level - HISTORY + 1), -1 do
         local share = LevelShare(n, live)
         local secs, xph = share.p, PerHour(share.x, share.p)
+        local exact = n == level and m.levelExact
         if n == level and m.levelSecs then secs, xph = m.levelSecs, levelRate end
         if secs > 0 or n == level then
             local d = ding[n]
             local whole = ns.LevelFacts(ns.charKey, n)
             out[#out + 1] = { level = n, secs = secs, xph = xph, at = type(d) == "table" and N(d.t) > 0 and d.t or nil,
-                partial = not whole, current = n == level }
+                partial = not (whole or exact), current = n == level }
         end
     end
     return out
@@ -409,7 +421,7 @@ function XPData.Model(paceKey)
     elseif share.p > 0 then
         levelSecs, levelXP = share.p, share.x
     end
-    m.levelSecs = levelSecs
+    m.levelSecs, m.levelExact = levelSecs, playedLevel ~= nil
     local kills, killXP, quests, questXP = share.k, share.kx, share.q, share.qx
     local allRate, firstLevel = AllLevels(live)
 
@@ -443,12 +455,12 @@ function XPData.Model(paceKey)
         if perDay > 0 and capTarget.secs / perDay <= MAX_DAYS then m.capAt = now + capTarget.secs / perDay * 86400 end
     end
 
-    if N(row.k) > 0 then kills, killXP = N(row.k), N(row.xk) + N(row.xd) end
-    if N(row.q) > 0 then quests, questXP = N(row.q), N(row.xq) end
+    if N(row.k) > 0 and N(row.xk) + N(row.xd) > 0 then kills, killXP = N(row.k), N(row.xk) + N(row.xd) end
+    if N(row.q) > 0 and N(row.xq) > 0 then quests, questXP = N(row.q), N(row.xq) end
     m.kills, m.quests = N(row.k), N(row.q)
     m.killsPerHour = PerHour(m.kills, sessionSecs)
-    m.xpPerKill = kills > 0 and killXP / kills or nil
-    m.xpPerQuest = quests > 0 and questXP / quests or nil
+    m.xpPerKill = kills > 0 and killXP > 0 and killXP / kills or nil
+    m.xpPerQuest = quests > 0 and questXP > 0 and questXP / quests or nil
     local first = m.targets[1]
     m.killsToLevel = first and m.xpPerKill and ceil(first.xp / m.xpPerKill) or nil
 
