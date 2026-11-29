@@ -129,7 +129,7 @@ end
 
 XPBar.Fmt = { K = K, Span = Span, Pct = Pct }
 
-local function Put(line, n, text, style, size, sig)
+local function Put(line, n, text, style, size, sig, joined)
     local p = line.parts[n]
     if not p then
         p = { fs = line.host:CreateFontString(nil, "OVERLAY") }
@@ -149,6 +149,7 @@ local function Put(line, n, text, style, size, sig)
     end
     p.fs:Show()
     p.sep = style == "s"
+    p.joined = joined
     p.w = p.fs:GetStringWidth() or 0
 end
 
@@ -157,7 +158,8 @@ local function Place(line, n)
     local total = 0
     local gaps = line.gaps
     for i = 1, n do
-        gaps[i] = i > 1 and ((parts[i].sep or parts[i - 1].sep) and SEP_GAP or GAP) or 0
+        local p = parts[i]
+        gaps[i] = (i == 1 or p.joined) and 0 or (p.sep or parts[i - 1].sep) and SEP_GAP or GAP
         total = total + parts[i].w + gaps[i]
     end
     if align == "RIGHT" then
@@ -188,7 +190,8 @@ end
 
 --- A line of text parts on host, font strings chained edge to edge so that a label and its value can use different
 --- faces. align is "LEFT", "RIGHT" or "CENTER" and is where the line sticks to host. :Set(groups, size, sig) takes
---- groups, each a list of { text, style } with a style from STYLES, and puts a separator between groups.
+--- groups, each a list of { text, style, joined } with a style from STYLES, and puts a separator between groups. A
+--- part with joined set sits against the part before it with no gap.
 function XPBar.Line(host, align)
     local line = { host = host, align = align, parts = {}, gaps = {}, width = 0 }
     function line:Set(groups, size, sig)
@@ -200,7 +203,7 @@ function XPBar.Line(host, align)
             end
             for _, seg in ipairs(groups[gi]) do
                 n = n + 1
-                Put(self, n, seg[1], seg[2], size, sig)
+                Put(self, n, seg[1], seg[2], size, sig, seg[3])
             end
         end
         for i = n + 1, #self.parts do self.parts[i].fs:Hide() end
@@ -232,7 +235,7 @@ local function BottomGroups(m)
     for i, t in ipairs(m.targets) do
         left[i] = { { tostring(t.level), i == 1 and "a" or "m" }, { Span(t.secs, true), i == 1 and "f" or "n" } }
     end
-    right[1] = { { m.pace and K(m.pace) or "-", "a" }, { "/h", "m" } }
+    right[1] = { { m.pace and K(m.pace) or "-", "a" }, { "/h", "m", true } }
     if m.questXP > 0 then
         local count = m.questsReady == 1 and "1 quest" or (m.questsReady .. " quests")
         right[#right + 1] = { { "+" .. K(m.questXP), "q" }, { count, "m" } }
