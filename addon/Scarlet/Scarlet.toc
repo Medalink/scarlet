@@ -52,6 +52,7 @@ Overview.lua
 Characters.lua
 Addons.lua
 MapData.lua
+DungeonData.lua
 Map.lua
 Gather.lua
 UI.lua
