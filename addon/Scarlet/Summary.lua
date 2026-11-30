@@ -8,7 +8,7 @@ ns.Summary = Summary
 local CHIP_W, CHIP_H, CHIP_HOLD = 240, 36, 8
 local CHIP_MIN_PLAYED, CHIP_MIN_KILLS, CHIP_MIN_QUESTS = 1200, 5, 1
 local CARD_W, CARD_PAD, CARD_STRIP_H, CARD_MIN_PLAYED = 430, 19, 66, 600
-local CARD_CANCEL_HOLD = 2
+local CARD_CANCEL_HOLD, CARD_MAX_HOLD = 2, 25
 local LOGIN_MIN_PLAYED = 60
 
 local frame = CreateFrame("Frame")
@@ -84,7 +84,7 @@ end
 local function BuildChip()
     local ui = ns.UI
     local T = ui.T
-    local f = CreateFrame("Button", nil, UIParent)
+    local f = CreateFrame("Button", "ScarletSessionChip", UIParent)
     f:SetFrameStrata("HIGH")
     f:RegisterForClicks("LeftButtonUp")
     ui.Fill(f, T.bg, 0.94):SetAllPoints()
@@ -104,6 +104,7 @@ local function BuildChip()
         ns.UI.Open("recap")
     end)
     ns.Alerts.Fade(f, CHIP_HOLD - 1)
+    ns.Alerts.Closable(f)
     f:Hide()
     return f
 end
@@ -144,7 +145,7 @@ end
 local function BuildCard()
     local ui = ns.UI
     local T = ui.T
-    local f = CreateFrame("Frame", nil, UIParent)
+    local f = CreateFrame("Frame", "ScarletSessionCard", UIParent)
     f:SetFrameStrata("HIGH")
     f:SetWidth(CARD_W)
     f:SetPoint("TOP", UIParent, "TOP", 0, -120)
@@ -162,7 +163,8 @@ local function BuildCard()
     f.label:SetPoint("TOPLEFT", CARD_PAD + 14, -12)
     f.title = ui.Text(f, 25, T.fg, "LEFT", "display")
     f.title:SetPoint("TOPLEFT", CARD_PAD, -29)
-    f.title:SetWidth(CARD_W - CARD_PAD * 2)
+    f.title:SetWidth(CARD_W - CARD_PAD - 36)
+    ui.CloseButton(f, f):SetPoint("TOPRIGHT", -4, -4)
     f.totals = ui.Text(f, 13, T.fg)
     f.totals:SetPoint("TOPLEFT", CARD_PAD, -62)
     f.strip = ui.Strip(f, CARD_W - CARD_PAD - 16, CARD_STRIP_H, true)
@@ -172,8 +174,23 @@ local function BuildCard()
     f.feats = ui.Text(f, 12.5, T.text)
     f.feats:SetPoint("LEFT", f.crest, "RIGHT", 8, 0)
     f.feats:SetWidth(CARD_W - CARD_PAD - 16 - 30)
+    ns.Alerts.Closable(f)
     f:Hide()
     return f
+end
+
+local function HideCard()
+    if card then card:Hide() end
+end
+
+local cardShows = 0
+
+local function HideCardLater()
+    cardShows = cardShows + 1
+    local mine = cardShows
+    C_Timer.After(CARD_MAX_HOLD, function()
+        if mine == cardShows then HideCard() end
+    end)
 end
 
 function Summary.CardTotals(recap)
@@ -214,10 +231,7 @@ local function ShowCard()
     card:SetHeight(height)
     card:SetAlpha(1)
     card:Show()
-end
-
-local function HideCard()
-    if card then card:Hide() end
+    HideCardLater()
 end
 
 function H.PLAYER_UPDATE_RESTING()

@@ -65,6 +65,10 @@ where you died). Characters has the tabs Characters, Estimates and Imported, and
 character's bags and bank. `/scarlet character class` and `/scarlet characters imported` open a page on a tab.
 A minimap icon shows that it is recording.
 
+Escape or a right-click hides any card Scarlet shows: the login card, feat toasts and nudges, and the session chip
+and logout card. A left-click hides the login card, a nudge and the logout card, and opens the page behind a feat
+toast or the session chip. The logout card also has a close mark and goes away when you cancel the logout.
+
 ### Loot HUD
 
 The Loot HUD is off until you turn on Show Loot HUD on its page. While it is on and you herb, mine, skin, fish or disenchant, outlined text with no background appears around your character, in

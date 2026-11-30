@@ -146,6 +146,12 @@ local function Build()
         if self.featKey then ns.OpenFeat(self.featKey, self.featAccount) else ns.UI.Open("feats") end
     end)
     f:Hide()
+    ns.Alerts.Closable(f)
+    f:HookScript("OnHide", function(self)
+        token = token + 1
+        self.hide:Stop()
+        if active then Toast.Done() end
+    end)
     return f
 end
 

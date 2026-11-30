@@ -31,9 +31,8 @@ end
 local function Build()
     local ui = ns.UI
     local T = ui.T
-    local f = CreateFrame("Frame", nil, UIParent)
+    local f = CreateFrame("Frame", "ScarletNudge", UIParent)
     f:SetFrameStrata("HIGH")
-    f:EnableMouse(false)
     ui.Fill(f, T.bg, 0.94):SetAllPoints()
     ui.Border(f, T.line2)
     f.crest = ui.Crest(f, CREST)
@@ -52,6 +51,7 @@ local function Build()
     f.bar:SetPoint("BOTTOMLEFT", 42, 7)
     f.bar:SetHeight(3)
     ns.Alerts.Fade(f, HOLD - 1)
+    ns.Alerts.Closable(f)
     f:Hide()
     return f
 end

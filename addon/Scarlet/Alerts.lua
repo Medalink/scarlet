@@ -67,3 +67,17 @@ function Alerts.Dismiss(f)
     if f.fade then f.fade:Stop() end
     f:Hide()
 end
+
+--- Lets the player hide the named frame f at once: Escape and a right-click hide it, and so does a left-click unless
+--- f is a Button, whose left-click keeps its own action.
+function Alerts.Closable(f)
+    tinsert(UISpecialFrames, f:GetName())
+    f:EnableMouse(true)
+    local leftCloses = f:GetObjectType() ~= "Button"
+    f:HookScript("OnMouseUp", function(self, button)
+        if button == "RightButton" or (leftCloses and button == "LeftButton") then self:Hide() end
+    end)
+    f:HookScript("OnHide", function(self)
+        if self.fade then self.fade:Stop() end
+    end)
+end

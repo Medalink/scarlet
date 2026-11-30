@@ -1121,7 +1121,7 @@ end
 -- Login toast -------------------------------------------------------------------------
 
 local function Toast(last)
-    local f = CreateFrame("Frame", nil, UIParent)
+    local f = CreateFrame("Frame", "ScarletLoginToast", UIParent)
     f:SetSize(last and 340 or 300, last and 48 or 54)
     f:SetPoint("TOP", 0, -140)
     f:SetFrameStrata("HIGH")
@@ -1153,6 +1153,8 @@ local function Toast(last)
     alpha:SetStartDelay(6)
     alpha:SetDuration(1.2)
     fade:SetScript("OnFinished", function() f:Hide() end)
+    f.fade = fade
+    ns.Alerts.Closable(f)
     fade:Play()
 end
 
