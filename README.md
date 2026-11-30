@@ -9,7 +9,7 @@ group only, so every member's Scarlet knows what dropped. A switch on the Settin
 - **Travel:** the path you walk, ride, swim and fly on each map, flight paths, hearthstones, summons and other teleports, zones and
   subzones, the places you discover.
 - **Combat:** kills and who got them, deaths with the last three hits and the killing blow, time in combat, crowd
-  control taken, damage and healing meters, boss encounters, duels and PvP kills.
+  control taken, damage and healing meters, boss encounters, where in an instance each kill happened, duels and PvP kills.
 - **Progress:** experience by source (kills, quests, exploring) and level, levels and time per level, quests from
   accept to turn-in, reputation, skills, talents, achievements and Legacy points.
 - **Items and gold:** loot by corpse and by roll, what party members looted, gear changes, crafting, vendor and
@@ -58,7 +58,7 @@ the same rule. "Live" is a column that marks the APIs the client's UI calls; it 
 
 ## In game
 
-`/scarlet` opens the window. The rail groups the pages: Play (Session, Feats), Character (Character, Stats),
+`/scarlet` opens the window. The rail groups the pages: Play (Session, Feats, Dungeons), Character (Character, Stats),
 Account (Characters, Items) and System (Settings). Character has the tabs Overview (this week, closest feats,
 level estimates), Class (class and spec feats) and Levelling (your current level so far, who you played with,
 where you died). Characters has the tabs Characters, Estimates and Imported, and Items searches every
