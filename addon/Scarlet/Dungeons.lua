@@ -1,20 +1,31 @@
--- Dungeons.lua: what the character did in each dungeon and raid, kept in its SavedVariables for the Dungeons page.
--- ScarletDB.chars[key].dg[instanceMapID] = {
---   name   the instance's name as the client gave it
---   runs, secs   runs entered and seconds spent inside (a run is the same one when you come back within RUN_GAP)
---   best   fewest inside-seconds of a run that killed enough bosses to count as the dungeon done
---   last   epoch seconds of the last event inside
---   deaths   your deaths inside
---   bosses = { [encounterID] = { name, kills, wipes, best (seconds of the fastest kill) } }
---   npcs   = { [npcID] = kills }, nm = { [npcID] = name }
---   loot   = { [itemID] = count }, first reads of corpses and objects only
---   places = { npcID, x, y, z, npcID, ... }  four numbers a kill, oldest first, x y z are world yards times 10, z 0 when none
---   recent = { { t, s, b, d, u, k }, ... } newest first: start, inside seconds, bosses killed, deaths, last event, and for the
---            newest only the set of encounter ids killed
--- }
--- Caps, so the file stays small: INSTANCES records, BOSSES, NPCS and LOOT keys a record, PLACES kills a record (the oldest
--- go first), RECENT runs. A key past its cap is not added; a key already there keeps counting. Nothing runs on a timer;
--- Capture.lua and Metrics.lua call one function here per event.
+---@class DungeonBoss
+---@field name string?
+---@field kills integer
+---@field wipes integer
+---@field best number? seconds of the fastest kill
+
+---@class DungeonRun
+---@field t integer start, epoch seconds
+---@field s number seconds inside
+---@field b integer bosses killed
+---@field d integer deaths
+---@field u integer epoch seconds of the last event
+---@field k table<integer, true>? encounter ids killed, kept on the newest run only
+
+---@class DungeonRecord
+---@field name string? the instance's name as the client gave it
+---@field runs integer
+---@field secs number seconds inside
+---@field best number? fewest inside seconds of a run that killed Dg.Needed bosses
+---@field last integer? epoch seconds of the last event inside
+---@field deaths integer
+---@field bosses table<integer, DungeonBoss>? by encounter id
+---@field npcs table<integer, integer>? kills by npc id
+---@field nm table<integer, string>? names by npc id
+---@field loot table<integer, integer>? counts by item id, first reads of corpses and objects only
+---@field places integer[]? npc id, x, y, z for each kill, oldest first; x, y, z are world yards times 10, z 0 when none
+---@field recent DungeonRun[]? newest first
+
 local _, ns = ...
 
 local type, pairs, time, min, max = type, pairs, time, math.min, math.max
@@ -27,8 +38,11 @@ local FULL_SHARE = 0.75
 local Dg = {}
 ns.Dg = Dg
 Dg.RECENT = RECENT
+Dg.version = 0
 
 local inside, since, lastKill = nil, nil, {}
+
+local function Touch() Dg.version = Dg.version + 1 end
 
 local function Table(owner, key)
     local t = owner[key]
@@ -95,6 +109,7 @@ end
 --- Z: the area changed. name is the instance's name, kind its instanceType, inst its instanceMapID.
 function Dg.Zone(name, kind, inst)
     Bank()
+    Touch()
     inside, since = nil, nil
     if (kind ~= "party" and kind ~= "raid") or type(inst) ~= "number" then return end
     local rec = Record(inst, true)
@@ -111,6 +126,7 @@ function Dg.Kill(npcID, name)
     local rec = Current()
     if not rec or type(npcID) ~= "number" then return end
     Bank()
+    Touch()
     local npcs = Table(rec, "npcs")
     if npcs[npcID] or Count(npcs) < NPCS then npcs[npcID] = (npcs[npcID] or 0) + 1 end
     local names = Table(rec, "nm")
@@ -121,6 +137,7 @@ end
 function Dg.Place(npcID, x, y, z)
     local rec = Current()
     if not rec then return end
+    Touch()
     local places = Table(rec, "places")
     for _ = 1, 4 do
         if #places < PLACES * 4 then break end
@@ -134,6 +151,7 @@ function Dg.Boss(id, name, success, secs)
     local rec, run = Current()
     if not rec or type(id) ~= "number" then return end
     Bank()
+    Touch()
     local bosses = Table(rec, "bosses")
     local boss = bosses[id]
     if not boss then
@@ -168,6 +186,7 @@ function Dg.Death()
     local rec, run = Current()
     if not rec then return end
     Bank()
+    Touch()
     rec.deaths = rec.deaths + 1
     if run then run.d = run.d + 1 end
 end
@@ -176,6 +195,7 @@ end
 function Dg.Loot(items)
     local rec = Current()
     if not rec or type(items) ~= "string" then return end
+    Touch()
     local loot = Table(rec, "loot")
     for token in items:gmatch("[^,]+") do
         local id, n = token:match("^(%d+)x?(%d*)$")

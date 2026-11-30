@@ -62,6 +62,8 @@ Crest.lua
 SessionPage.lua
 FeatsPage.lua
 StatsPage.lua
+DungeonMap.lua
+DungeonsPage.lua
 WebsitePage.lua
 Alerts.lua
 Summary.lua

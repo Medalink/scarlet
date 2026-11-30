@@ -782,6 +782,7 @@ end
 local NAV = {
     { key = "recap", label = "Session", group = "Play" },
     { key = "feats", label = "Feats" },
+    { key = "dungeons", label = "Dungeons" },
     { key = "overview", label = "Character", group = "Character" },
     { key = "stats", label = "Stats" },
     { key = "characters", label = "Characters", group = "Account" },
@@ -797,6 +798,7 @@ local BUILDERS = {
     items = function(body) return ns.ItemsPage(body, ns.UI) end,
     stats = function(body) return ns.StatsPage(body, ns.UI) end,
     feats = function(body) return ns.FeatsPage(body, ns.UI) end,
+    dungeons = function(body) return ns.DungeonsPage(body, ns.UI) end,
     settings = SettingsTabs,
 }
 

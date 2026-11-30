@@ -45,6 +45,8 @@ local function Pool(make)
     return p
 end
 
+UI.Pool = Pool
+
 local function Rect(parent, layer, sub)
     return function() return Fill(parent, T.fg, 1, layer or "ARTWORK", sub) end
 end
