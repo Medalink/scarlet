@@ -389,6 +389,7 @@ local function NameNpc(id, guid)
         end
     end
     if name then
+        names[id] = name
         named[id] = true
         Emit("N", id, name)
     end

@@ -19,7 +19,7 @@ local TABS = {
 local function Call(fn, ...)
     if type(fn) ~= "function" then return nil end
     local ok, a = pcall(fn, ...)
-    if ok then return a end
+    if ok and ns.Plain(a) then return a end
     return nil
 end
 
@@ -170,7 +170,7 @@ function ns.DungeonsPage(parent, ui)
         tiles[1]:Set("Runs", Num(rec.runs), rec.last and ns.Ago(rec.last) or "")
         tiles[2]:Set("Time inside", Duration(rec.secs), Duration(rec.secs / rec.runs) .. " a run")
         tiles[3]:Set("Fastest run", rec.best and Duration(rec.best) or "None yet",
-            needed and format("with %d bosses killed", needed) or "")
+            needed and "with " .. Plural(needed, "boss", "bosses") .. " killed" or "")
         tiles[4]:Set("Bosses killed", total > 0 and format("%d of %d", kinds, total) or Num(kinds), Plural(kills, "kill"))
         tiles[5]:Set("Deaths", Num(rec.deaths), format("%.1f a run", rec.deaths / rec.runs))
         tiles[6]:Set("Creatures killed", Num(creatures), Plural(species, "kind"))
@@ -357,7 +357,7 @@ function ns.DungeonsPage(parent, ui)
             lootPending = false
             return 30
         end
-        ltHead:SetText(format("%s seen, %s picked up from corpses and objects", Plural(#list, "item"), Num(total)))
+        ltHead:SetText(format("%s, %s seen on corpses and objects", Plural(#list, "item"), Num(total)))
         local colors = _G.ITEM_QUALITY_COLORS
         local pending = false
         local y = 30

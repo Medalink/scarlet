@@ -115,7 +115,9 @@ function Dg.Zone(name, kind, inst)
     local rec = Record(inst, true)
     if not rec then return end
     local run = type(rec.recent) == "table" and rec.recent[1] or nil
-    if not (run and time() - (run.u or 0) < ns.Ov.RUN_GAP) then StartRun(rec, name) end
+    local same = run and ns.char.dgLast == inst and time() - (run.u or 0) < ns.Ov.RUN_GAP
+    if not same then StartRun(rec, name) end
+    ns.char.dgLast = inst
     if name and not rec.name then rec.name = name end
     inside, since = inst, GetTime()
     rec.last = time()
@@ -139,9 +141,8 @@ function Dg.Place(npcID, x, y, z)
     if not rec then return end
     Touch()
     local places = Table(rec, "places")
-    for _ = 1, 4 do
-        if #places < PLACES * 4 then break end
-        tremove(places, 1)
+    while #places > (PLACES - 1) * 4 do
+        for _ = 1, 4 do tremove(places, 1) end
     end
     places[#places + 1], places[#places + 2], places[#places + 3], places[#places + 4] = npcID, x, y, z or 0
 end
@@ -159,6 +160,7 @@ function Dg.Boss(id, name, success, secs)
         boss = { name = name, kills = 0, wipes = 0 }
         bosses[id] = boss
     end
+    if name and not boss.name then boss.name = name end
     if not success then
         boss.wipes = boss.wipes + 1
         return

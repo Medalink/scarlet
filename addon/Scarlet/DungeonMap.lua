@@ -12,9 +12,7 @@ local PIN, DOT = 17, 6
 local SHADE, TINT = 0.34, 0.62
 
 local function OpenMapLoaded()
-    local api = _G.OpenMapAPI
-    return type(api) == "table" and api.major == 1 and type(api.version) == "number" and api.version >= 2
-        and _G.OpenMap ~= nil
+    return C_AddOns.IsAddOnLoaded("OpenMap") and true or false
 end
 
 local function Drawable(fl)
@@ -298,10 +296,10 @@ function ns.DungeonMap(parent, ui, width)
         if count == 0 then
             info:SetText("No kill places recorded yet")
         elseif plotted then
-            info:SetText(format("%d kill places, drawn to scale in yards%s", count,
+            info:SetText(format("Kill places: %d, drawn to scale in yards%s", count,
                 fl and ", as this floor has no map position" or ""))
         else
-            info:SetText(format("%d of %d kill places are on this floor", onFloor, count))
+            info:SetText(format("Kill places on this floor: %d of %d", onFloor, count))
         end
         y = y + NOTE_H
         plot:SetShown(plotted)
