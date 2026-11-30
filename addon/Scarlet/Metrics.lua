@@ -476,6 +476,7 @@ local function LootSources(isFromItem)
             if kind == "c" then ns.NameNpc(tonumber(id), src.guid) end
             local again = ns.LootRead(src.guid)
             Emit("LO", kind, id, src.slots, items, again, ns.CorpseKey(src.guid))
+            if again == 0 then ns.Dg.Loot(items) end
             ns.PlaceGUID(src.guid, "l")
             if kind == "g" then NameObject(id, src.guid) end
             if ns.ShareLoot then ns.ShareLoot(src.guid, src.slots, items, again) end

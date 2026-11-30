@@ -287,7 +287,7 @@ local insideInstance
 local function Zone()
     if ns.PlaceMoved then ns.PlaceMoved() end
     local mapID = C_Map.GetBestMapForUnit("player")
-    local _, itype, diff, _, _, _, _, inst = GetInstanceInfo()
+    local instName, itype, diff, _, _, _, _, inst = GetInstanceInfo()
     local zone, sub = GetRealZoneText(), GetSubZoneText()
     -- At login the zone name is still empty and the map is the continent;
     -- wait for the world to finish loading instead of logging a blank zone.
@@ -309,6 +309,7 @@ local function Zone()
     szRetries = 0
     if Str(sub) then Subzone() else C_Timer.After(5, Subzone) end
     Ov.Zone(Str(zone), Str(itype), Num(inst))
+    ns.Dg.Zone(Str(instName), Str(itype), Num(inst))
     -- A position with every zone line, so events after a login, hearth or
     -- flight link to a place on this map, not the last one walked on.
     if ns.opt.path then
@@ -411,14 +412,17 @@ local function EmitKillPlace(id)
     if not insideInstance or type(id) ~= "number" then return end
     local x, y, _, z = WorldPos()
     if type(x) ~= "number" or type(y) ~= "number" then return end
-    Emit("KP", id, insideInstance, floor(x * 10 + 0.5), floor(y * 10 + 0.5),
-        type(z) == "number" and floor(z * 10 + 0.5) or "")
+    local px, py = floor(x * 10 + 0.5), floor(y * 10 + 0.5)
+    local pz = type(z) == "number" and floor(z * 10 + 0.5) or nil
+    Emit("KP", id, insideInstance, px, py, pz or "")
+    ns.Dg.Place(id, px, py, pz)
 end
 
 local function EmitKill(id, by, guid)
     local key = ns.CorpseKey(guid)
     if key then Emit("K", id, by, key) else Emit("K", id, by) end
     EmitKillPlace(id)
+    ns.Dg.Kill(id, names[id])
 end
 
 function H.PARTY_KILL(attacker, target)
@@ -1089,6 +1093,7 @@ function H.PLAYER_DEAD()
     dead, diedAt = true, now
     Emit("D")
     Ov.Death()
+    ns.Dg.Death()
     Add("deaths")
 end
 
@@ -1147,12 +1152,16 @@ function H.ENCOUNTER_START(id, name, difficulty, size)
 end
 
 function H.ENCOUNTER_END(id, name, _, _, success)
-    Emit("E", 0, id, success, encStart and Round1(GetTime() - encStart) or "")
+    local secs = encStart and Round1(GetTime() - encStart) or nil
+    Emit("E", 0, id, success, secs or "")
     encStart = nil
-    if success == 1 or success == true then BossKill(id, name) end
+    local won = success == 1 or success == true
+    ns.Dg.Boss(Num(id), Str(name), won, secs)
+    if won then BossKill(id, name) end
 end
 
 function H.BOSS_KILL(id, name)
+    ns.Dg.Boss(Num(id), Str(name), true)
     BossKill(id, name)
 end
 
@@ -1659,6 +1668,7 @@ function H.PLAYER_LOGOUT()
     if ns.Cap.Levelling() then xpNow, xpMaxNow = Num(UnitXP("player")), Num(UnitXPMax("player")) end
     local rowT, sessionStart = Ov.OpenKeys()
     local lastBefore = ns.char and ns.char.last
+    ns.Dg.Flush()
     Ov.End(xpNow, xpMaxNow)
     EndSegment()
     StopTicker()

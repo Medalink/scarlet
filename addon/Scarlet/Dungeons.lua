@@ -1,0 +1,211 @@
+-- Dungeons.lua: what the character did in each dungeon and raid, kept in its SavedVariables for the Dungeons page.
+-- ScarletDB.chars[key].dg[instanceMapID] = {
+--   name   the instance's name as the client gave it
+--   runs, secs   runs entered and seconds spent inside (a run is the same one when you come back within RUN_GAP)
+--   best   fewest inside-seconds of a run that killed enough bosses to count as the dungeon done
+--   last   epoch seconds of the last event inside
+--   deaths   your deaths inside
+--   bosses = { [encounterID] = { name, kills, wipes, best (seconds of the fastest kill) } }
+--   npcs   = { [npcID] = kills }, nm = { [npcID] = name }
+--   loot   = { [itemID] = count }, first reads of corpses and objects only
+--   places = { npcID, x, y, z, npcID, ... }  four numbers a kill, oldest first, x y z are world yards times 10, z 0 when none
+--   recent = { { t, s, b, d, u, k }, ... } newest first: start, inside seconds, bosses killed, deaths, last event, and for the
+--            newest only the set of encounter ids killed
+-- }
+-- Caps, so the file stays small: INSTANCES records, BOSSES, NPCS and LOOT keys a record, PLACES kills a record (the oldest
+-- go first), RECENT runs. A key past its cap is not added; a key already there keeps counting. Nothing runs on a timer;
+-- Capture.lua and Metrics.lua call one function here per event.
+local _, ns = ...
+
+local type, pairs, time, min, max = type, pairs, time, math.min, math.max
+local tinsert, tremove = table.insert, table.remove
+
+local INSTANCES, BOSSES, NPCS, LOOT, PLACES, RECENT = 80, 40, 300, 300, 400, 8
+local SAME_KILL_SECS = 5
+local FULL_SHARE = 0.75
+
+local Dg = {}
+ns.Dg = Dg
+Dg.RECENT = RECENT
+
+local inside, since, lastKill = nil, nil, {}
+
+local function Table(owner, key)
+    local t = owner[key]
+    if type(t) ~= "table" then t = {}; owner[key] = t end
+    return t
+end
+
+local function Count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+
+local function Records()
+    local ch = ns.char
+    if not ch or ns.opt.paused then return end
+    return Table(ch, "dg")
+end
+
+local function Record(inst, create)
+    local all = Records()
+    if not all or type(inst) ~= "number" then return end
+    local rec = all[inst]
+    if type(rec) ~= "table" then
+        if not create or Count(all) >= INSTANCES then return end
+        rec = { runs = 0, secs = 0, deaths = 0 }
+        all[inst] = rec
+    end
+    return rec
+end
+
+local function Current()
+    if not inside then return end
+    local rec = Record(inside)
+    return rec, rec and type(rec.recent) == "table" and rec.recent[1] or nil
+end
+
+--- Bosses a run must kill to count as the dungeon done: three quarters of the game's list, of one wing's share when the id holds several.
+function Dg.Needed(inst)
+    local data = ns.DUNGEONS and ns.DUNGEONS[inst]
+    if not data or #data.bosses == 0 then return nil end
+    local share = #data.bosses
+    if data.wings then share = math.ceil(share / #data.wings) end
+    return max(1, math.ceil(share * FULL_SHARE))
+end
+
+local function Bank()
+    local rec, run = Current()
+    if not rec or not since then return end
+    local now = GetTime()
+    local d = now - since
+    since = now
+    if d <= 0 then return end
+    rec.secs = rec.secs + d
+    rec.last = time()
+    if run then run.s, run.u = run.s + d, time() end
+end
+
+local function StartRun(rec, name)
+    rec.runs = rec.runs + 1
+    local recent = Table(rec, "recent")
+    if recent[1] then recent[1].k = nil end
+    tinsert(recent, 1, { t = time(), s = 0, b = 0, d = 0, u = time(), k = {} })
+    while #recent > RECENT do tremove(recent) end
+    if name then rec.name = name end
+end
+
+--- Z: the area changed. name is the instance's name, kind its instanceType, inst its instanceMapID.
+function Dg.Zone(name, kind, inst)
+    Bank()
+    inside, since = nil, nil
+    if (kind ~= "party" and kind ~= "raid") or type(inst) ~= "number" then return end
+    local rec = Record(inst, true)
+    if not rec then return end
+    local run = type(rec.recent) == "table" and rec.recent[1] or nil
+    if not (run and time() - (run.u or 0) < ns.Ov.RUN_GAP) then StartRun(rec, name) end
+    if name and not rec.name then rec.name = name end
+    inside, since = inst, GetTime()
+    rec.last = time()
+end
+
+--- K: a creature died while you were inside.
+function Dg.Kill(npcID, name)
+    local rec = Current()
+    if not rec or type(npcID) ~= "number" then return end
+    Bank()
+    local npcs = Table(rec, "npcs")
+    if npcs[npcID] or Count(npcs) < NPCS then npcs[npcID] = (npcs[npcID] or 0) + 1 end
+    local names = Table(rec, "nm")
+    if name and not names[npcID] and Count(names) < NPCS then names[npcID] = name end
+end
+
+--- KP: where you stood when it died.
+function Dg.Place(npcID, x, y, z)
+    local rec = Current()
+    if not rec then return end
+    local places = Table(rec, "places")
+    for _ = 1, 4 do
+        if #places < PLACES * 4 then break end
+        tremove(places, 1)
+    end
+    places[#places + 1], places[#places + 2], places[#places + 3], places[#places + 4] = npcID, x, y, z or 0
+end
+
+--- E 0 and BOSS_KILL: an encounter ended. secs is the fight's length when the client gave it.
+function Dg.Boss(id, name, success, secs)
+    local rec, run = Current()
+    if not rec or type(id) ~= "number" then return end
+    Bank()
+    local bosses = Table(rec, "bosses")
+    local boss = bosses[id]
+    if not boss then
+        if Count(bosses) >= BOSSES then return end
+        boss = { name = name, kills = 0, wipes = 0 }
+        bosses[id] = boss
+    end
+    if not success then
+        boss.wipes = boss.wipes + 1
+        return
+    end
+    local now = GetTime()
+    if lastKill[id] and now - lastKill[id] < SAME_KILL_SECS then
+        if type(secs) == "number" and (not boss.best or secs < boss.best) then boss.best = secs end
+        return
+    end
+    lastKill[id] = now
+    boss.kills = boss.kills + 1
+    if type(secs) == "number" and (not boss.best or secs < boss.best) then boss.best = secs end
+    if not run then return end
+    local killed = Table(run, "k")
+    if not killed[id] then
+        killed[id] = true
+        run.b = run.b + 1
+    end
+    local needed = Dg.Needed(inside)
+    if needed and run.b >= needed then rec.best = rec.best and min(rec.best, run.s) or run.s end
+end
+
+--- D: you died.
+function Dg.Death()
+    local rec, run = Current()
+    if not rec then return end
+    Bank()
+    rec.deaths = rec.deaths + 1
+    if run then run.d = run.d + 1 end
+end
+
+--- LO: items from a first read of a corpse or object. items is the line's list, "itemID" or "itemIDxcount" separated by commas.
+function Dg.Loot(items)
+    local rec = Current()
+    if not rec or type(items) ~= "string" then return end
+    local loot = Table(rec, "loot")
+    for token in items:gmatch("[^,]+") do
+        local id, n = token:match("^(%d+)x?(%d*)$")
+        id = tonumber(id)
+        if id and (loot[id] or Count(loot) < LOOT) then loot[id] = (loot[id] or 0) + (tonumber(n) or 1) end
+    end
+end
+
+--- The record of one instance, or nil. Banks the time up to now first, so the window shows a running visit.
+function Dg.Get(inst)
+    if inst == inside then Bank() end
+    local ch = ns.char
+    local all = ch and ch.dg
+    return type(all) == "table" and all[inst] or nil
+end
+
+--- The instance map ids with a record, as a list.
+function Dg.Ids(out)
+    local ch = ns.char
+    local all = ch and ch.dg
+    for i = #out, 1, -1 do out[i] = nil end
+    if type(all) == "table" then
+        for id, rec in pairs(all) do
+            if type(rec) == "table" then out[#out + 1] = id end
+        end
+    end
+    return out
+end
+
+--- PLAYER_LOGOUT: bank the time inside.
+function Dg.Flush()
+    Bank()
+end
