@@ -473,6 +473,7 @@ local function LootSources(isFromItem)
         local src = sources[order[i]]
         local items = table.concat(src.items, ",")
         if kind == "c" or kind == "g" then
+            if kind == "c" then ns.NameNpc(tonumber(id), src.guid) end
             local again = ns.LootRead(src.guid)
             Emit("LO", kind, id, src.slots, items, again, ns.CorpseKey(src.guid))
             ns.PlaceGUID(src.guid, "l")

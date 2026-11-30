@@ -380,7 +380,7 @@ local function NameNpc(id, guid)
     local name = names[id]
     if not name and UnitTokenFromGUID and Plain(guid) then
         local token = UnitTokenFromGUID(guid)
-        if token then
+        if Plain(token) then
             local n = UnitName(token)
             if Plain(n) then name = n end
         end
@@ -686,7 +686,7 @@ local function ItemName(id)
 end
 
 -- Shared with the domain files loaded after this one (Combat.lua).
-ns.SpellName, ns.ItemName, ns.Round1 = SpellName, ItemName, Round1
+ns.SpellName, ns.ItemName, ns.NameNpc, ns.Round1 = SpellName, ItemName, NameNpc, Round1
 
 -- Casts, death, combat, encounters ---------------------------------------------
 
