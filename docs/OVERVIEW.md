@@ -160,6 +160,9 @@ ScarletDigest = {
   v = 1, made = <epoch s>,
   groupByAccount = true,   -- only when the player turned on "Group characters by game account" in the app
   accounts = { ["<game account folder>"] = { "Name-Surname", ... } },   -- absent until the companion has seen the accounts
+  joined = { ["Name-Former"] = "Name-Surname" },   -- names the app shows as another character (a rename, combined automatically
+                                                  -- or by the player); chars holds no entry for them and the Characters
+                                                  -- page leaves them out unless you are playing that name; absent when none
   chars = {
     ["Name-Surname"] = {
       through = <t of the newest session included>,

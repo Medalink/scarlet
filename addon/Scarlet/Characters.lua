@@ -167,6 +167,10 @@ local function Collect()
     local names = {}
     for key in pairs(chars) do names[key] = true end
     for key in pairs(mine) do names[key] = true end
+    local joined = type(d) == "table" and type(d.joined) == "table" and d.joined or {}
+    for key, shown in pairs(joined) do
+        if type(shown) == "string" then names[key] = nil end
+    end
     if ns.charKey then names[ns.charKey] = true end
     local weekStart = ns.WeekStart()
     grouped = type(d) == "table" and d.groupByAccount == true
