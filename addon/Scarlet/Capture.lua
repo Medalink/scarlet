@@ -922,9 +922,12 @@ local bankScratch = {}
 local bagsReady = false
 local where, whereUntil
 
+local BAG_INDEX = _G.Enum and _G.Enum.BagIndex
+local LAST_BAG = math.max(NUM_BAG_SLOTS or 4, BAG_INDEX and BAG_INDEX.ReagentBag or 0)
+
 local function CountBags(out)
     wipe(out)
-    for bag = 0, NUM_BAG_SLOTS or 4 do
+    for bag = 0, LAST_BAG do
         local slots = C_Container.GetContainerNumSlots(bag) or 0
         for slot = 1, slots do
             local info = C_Container.GetContainerItemInfo(bag, slot)
