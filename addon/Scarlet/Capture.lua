@@ -104,8 +104,8 @@ local function MapPoint()
 end
 
 local function WorldPos()
-    local x, y, _, inst = UnitPosition("player")
-    if Plain(x) and Plain(y) and Plain(inst) then return x, y, inst end
+    local x, y, z, inst = UnitPosition("player")
+    if Plain(x) and Plain(y) and Plain(inst) then return x, y, inst, Plain(z) and z or nil end
 end
 
 local function Sample()
@@ -283,6 +283,7 @@ end
 
 local lastZone
 local zoneRetries = 0
+local insideInstance
 local function Zone()
     if ns.PlaceMoved then ns.PlaceMoved() end
     local mapID = C_Map.GetBestMapForUnit("player")
@@ -302,6 +303,7 @@ local function Zone()
     if key == lastZone then return end
     lastZone = key
     Emit("Z", mapID, inst, itype, diff, zone, sub)
+    insideInstance = Plain(itype) and Plain(inst) and itype ~= "none" and type(inst) == "number" and inst or nil
     -- A subzone with no name yet has nothing to record; one late look covers a
     -- name that trails the zone at login. Each entry gets its own retry budget.
     szRetries = 0
@@ -405,9 +407,18 @@ local function PlayerKill(guid, by)
         token and Str(UnitFactionGroup(token)) or "")
 end
 
+local function EmitKillPlace(id)
+    if not insideInstance or type(id) ~= "number" then return end
+    local x, y, _, z = WorldPos()
+    if type(x) ~= "number" or type(y) ~= "number" then return end
+    Emit("KP", id, insideInstance, floor(x * 10 + 0.5), floor(y * 10 + 0.5),
+        type(z) == "number" and floor(z * 10 + 0.5) or "")
+end
+
 local function EmitKill(id, by, guid)
     local key = ns.CorpseKey(guid)
     if key then Emit("K", id, by, key) else Emit("K", id, by) end
+    EmitKillPlace(id)
 end
 
 function H.PARTY_KILL(attacker, target)
