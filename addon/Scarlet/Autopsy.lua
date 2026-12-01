@@ -17,6 +17,7 @@ local LINES_TOP, LINE_H, MAX_LINES = BAR_TOP + BAR_H + 8, 16, 9
 local WINDOW, CC_WINDOW, CC_KEEP = 5, 10, 15
 local DEBOUNCE, RETRY = 0.3, 1
 local KB_TIMES, KB_NAMES = 30, 100
+local SAME_SESSION = 3
 
 local frame = CreateFrame("Frame")
 local H = {}
@@ -101,17 +102,27 @@ local function Remember(name)
     Trim(kb)
 end
 
+local function LastLength(rows, through)
+    if type(rows) == "table" then
+        for _, s in ipairs(rows) do
+            if type(s) == "table" and math.abs((tonumber(s.t) or 0) - through) <= SAME_SESSION then
+                return tonumber(s.p) or 0
+            end
+        end
+    end
+    return 0
+end
+
 local function DeathsTo(name)
     local n, through = 0, -1
     local d = _G.ScarletDigest
     local c = type(d) == "table" and type(d.chars) == "table" and ns.charKey and d.chars[ns.charKey]
     if type(c) == "table" then
         through = tonumber(c.through) or -1
-        if type(c.sessions) == "table" then
-            for _, s in ipairs(c.sessions) do
-                if type(s) == "table" and tonumber(s.t) == through then through = through + (tonumber(s.p) or 0) end
-            end
-        end
+        local ov = ns.char and ns.char.ov
+        local length = LastLength(c.sessions, through)
+        if length == 0 then length = LastLength(type(ov) == "table" and ov.sess, through) end
+        through = through + length + SAME_SESSION
         if type(c.killers) == "table" then
             for _, k in ipairs(c.killers) do
                 if type(k) == "table" and k.name == name then n = tonumber(k.n) or 0 end

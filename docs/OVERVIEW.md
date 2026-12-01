@@ -562,7 +562,8 @@ next run (Escape does not, since it stays up for the whole run); it can be dragg
   absorbed, resisted and blocked, when any; "Lost control N times in the last 10 seconds", when any; "<option> was
   ready" for each `SR` option, and "<option> was not used" once you release with one offered.
 - Your record against the killer: "3rd death to Name". The count is the digest's `killers` for that name plus the
-  addon's own deaths to it after the end of the digest's newest session (`through` plus that session's `p`), kept in
+  addon's own deaths to it after the end of the digest's newest session: `through` plus that session's `p` (from the
+  digest's `sessions`, else the addon's own row within 3 seconds of `through`) plus 3 seconds. The addon keeps them in
   `chars[key].kb[name]` as up to 30 epoch seconds (up to 100 names, the least recent dropped).
 
 ### Camp strip

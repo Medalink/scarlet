@@ -384,7 +384,11 @@ function Tick()
         Keep(false)
         return
     end
-    if ns.opt.paused then return end
+    if ns.opt.paused then
+        local _, kind = IsInInstance()
+        if frame and ns.Plain(kind) and kind ~= "party" and kind ~= "raid" then frame:Hide() end
+        return
+    end
     local inst, rec, run = Dg.Live()
     if inst and rec and run then
         if watch and watch.run ~= run then Leave(watch) end
