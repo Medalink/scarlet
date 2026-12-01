@@ -108,7 +108,7 @@ local function ValueLine(id)
         end
     end
     if #parts == 0 then return nil end
-    if source == "market" then
+    if source == "market" or sold then
         local market = Table(_G.ScarletMarket)
         local credit = market and Table(market.credit)
         local name = credit and Str(credit.name)

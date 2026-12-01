@@ -100,21 +100,19 @@ function ns.VendorPrice(itemID)
     return row and Positive(row[3]) or nil
 end
 
---- The value of one item in copper and where it came from, or nil when nothing prices it. The order is the app's:
---- the market value (`"market"`), the vendor sell price the website knows (`"site-vendor"`), the last auction price
---- this client saw (`"seen"`), then the vendor price the client reports (`"vendor"`).
+--- The value of one item in copper and where it came from, or nil when nothing prices it: the market value
+--- (`"market"`), the last auction price this client saw (`"seen"`), the vendor sell price in Market.lua
+--- (`"site-vendor"`), then the vendor price the client reports (`"vendor"`).
 function ns.ItemValue(itemID)
     itemID = Num(itemID)
     if not itemID then return nil end
     local row = MarketRow(itemID)
-    if row then
-        local p = Positive(row[1])
-        if p then return p, "market" end
-        p = Positive(row[3])
-        if p then return p, "site-vendor" end
-    end
+    local market = row and Positive(row[1])
+    if market then return market, "market" end
     local seen = Positive(ns.MarketPrice(itemID))
     if seen then return seen, "seen" end
+    local sell = row and Positive(row[3])
+    if sell then return sell, "site-vendor" end
     local own = OwnVendorPrice(itemID)
     if own then return own, "vendor" end
     return nil
