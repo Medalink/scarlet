@@ -14,12 +14,13 @@ local PAGE_W, TAB_ROW = 655, 40
 local ETA_TOP, ETA_H = 80, 44
 local TILE_TOP, TILE_H = 134, 62
 local CLOSE_TOP = 212
+local GOAL_ROW = 38
 local CLASS_TOP, PEOPLE_TOP = 38, 150
 local COL_W, COL_X = 318, 337
 local CREST, CREST_STEP, CREST_LABEL, CREST_ROW_PAD = 40, 52, 120, 16
 local CREST_PER_ROW = floor((PAGE_W - CREST_LABEL + (CREST_STEP - CREST)) / CREST_STEP)
 local TABS = { { key = "overview", label = "Overview" }, { key = "class", label = "Class" },
-    { key = "levelling", label = "Levelling" } }
+    { key = "levelling", label = "Levelling" }, { key = "goals", label = "Goals" } }
 
 -- Level estimates, see "Level estimates" in docs/OVERVIEW.md.
 local MIN_FIT_LEVELS = 5
@@ -116,6 +117,53 @@ function ns.FirstLevel(key)
     local ch = key == ns.charKey and ns.char or (type(chars) == "table" and chars[key]) or nil
     local o = type(ch) == "table" and ch.ov
     return type(o) == "table" and N(o.f0) > 0 and o.f0 or nil
+end
+
+local MAX_GOALS = 50
+local goalList = {}
+
+--- The goals to show for a character: its own and the ones with no `ch`. Reads ScarletGoals on each call.
+function ns.GoalsFor(key)
+    for i = #goalList, 1, -1 do goalList[i] = nil end
+    local g = _G.ScarletGoals
+    local all = type(g) == "table" and type(g.goals) == "table" and g.goals
+    if not all then return goalList end
+    for _, goal in ipairs(all) do
+        if #goalList >= MAX_GOALS then break end
+        if type(goal) == "table" and type(goal.title) == "string" and goal.title ~= ""
+            and (goal.ch == nil or goal.ch == key) then
+            goalList[#goalList + 1] = goal
+        end
+    end
+    return goalList
+end
+
+local function MinSec(secs)
+    secs = floor(N(secs))
+    return format("%d:%02d", floor(secs / 60), secs % 60)
+end
+
+--- The status text and the filled share (nil: no bar) of a goal, formatted with the page's helpers.
+function ns.GoalLine(goal, ui)
+    local cur, target = max(0, N(goal.current)), max(0, N(goal.target))
+    if goal.under == true then
+        if goal.done == true then return "Done", nil end
+        if cur <= 0 then return "No run yet", nil end
+        return format("Best %s of %s", MinSec(cur), MinSec(target)), nil
+    end
+    local frac = target > 0 and min(1, cur / target) or (goal.done == true and 1 or 0)
+    if goal.done == true then return "Done", 1 end
+    local unit = goal.unit
+    local a, b
+    if unit == "copper" then
+        a, b = ui.Money(cur), ui.Money(target)
+    elseif unit == "seconds" then
+        a, b = ui.Duration(cur), ui.Duration(target)
+    else
+        a, b = ui.Num(cur), ui.Num(target)
+        if unit == "xp" then b = b .. " XP" end
+    end
+    return a .. " / " .. b, frac
 end
 
 local function AddWeek(b, row)
@@ -504,6 +552,7 @@ function ns.OverviewPage(parent, ui)
         sheets[def.key] = f
     end
     local ovPage, classPage, levelPage = sheets.overview, sheets.class, sheets.levelling
+    tabs:SetTabShown("goals", false)
 
     local name = Text(ovPage, 40, T.fg, "LEFT", "display")
     name:SetPoint("TOPLEFT", 0, 2)
@@ -619,6 +668,57 @@ function ns.OverviewPage(parent, ui)
     end)
     lastBtn:SetScript("OnEnter", function() lastText:SetTextColor(T.fg[1], T.fg[2], T.fg[3]) end)
     lastBtn:SetScript("OnLeave", function() lastText:SetTextColor(T.text[1], T.text[2], T.text[3]) end)
+
+    local goalScroll, goalChild = ui.Scroll(sheets.goals, GOAL_ROW)
+    goalScroll:SetAllPoints()
+    local goalTitle = Text(goalChild, 19, T.fg, "LEFT", "display")
+    goalTitle:SetPoint("TOPLEFT", 0, 0)
+    goalTitle:SetText("Goals")
+    local goalRows = {}
+    local function GoalRow(i)
+        local row = goalRows[i]
+        if row then return row end
+        row = CreateFrame("Frame", nil, goalChild)
+        row:SetHeight(GOAL_ROW)
+        local y = -(CLASS_TOP + (i - 1) * GOAL_ROW)
+        row:SetPoint("TOPLEFT", 0, y)
+        row:SetPoint("TOPRIGHT", 0, y)
+        row.label = Text(row, 13, T.text)
+        row.label:SetPoint("TOPLEFT", 0, -3)
+        row.label:SetPoint("TOPRIGHT", -190, -3)
+        row.value = Text(row, 13, T.fg, "RIGHT", "strong")
+        row.value:SetPoint("TOPRIGHT", 0, -3)
+        row.track = Fill(row, T.fg, 0.07)
+        row.track:SetPoint("BOTTOMLEFT", 0, 7)
+        row.track:SetPoint("BOTTOMRIGHT", 0, 7)
+        row.track:SetHeight(4)
+        row.fill = Fill(row, T.accent, 1, "ARTWORK")
+        row.fill:SetPoint("BOTTOMLEFT", 0, 7)
+        row.fill:SetHeight(4)
+        goalRows[i] = row
+        return row
+    end
+
+    local drawnGoals, drawnGoalsKey
+    local function DrawGoals(key)
+        local src = _G.ScarletGoals
+        if src == drawnGoals and key == drawnGoalsKey then return end
+        drawnGoals, drawnGoalsKey = src, key
+        local list = ns.GoalsFor(key)
+        for i, goal in ipairs(list) do
+            local row = GoalRow(i)
+            local text, frac = ns.GoalLine(goal, ui)
+            row.label:SetText(goal.title)
+            row.value:SetText(text)
+            row.track:SetShown(frac ~= nil)
+            row.fill:SetShown(frac ~= nil)
+            local width = goalChild:GetWidth() or 0
+            if frac then row.fill:SetWidth(max(1, (width > 1 and width or PAGE_W) * frac)) end
+            row:Show()
+        end
+        for i = #list + 1, #goalRows do goalRows[i]:Hide() end
+        goalChild:SetHeight(CLASS_TOP + #list * GOAL_ROW + 8)
+    end
 
     local classScroll, classChild = ui.Scroll(classPage, CREST_STEP)
     classScroll:SetAllPoints()
@@ -1094,7 +1194,7 @@ function ns.OverviewPage(parent, ui)
         deathBars:Set(deathItems)
     end
 
-    --- Opens one of the tabs: overview, class or levelling.
+    --- Opens one of the tabs: overview, class, levelling or goals.
     function page:Open(key)
         if not sheets[key] then return end
         tab = key
@@ -1104,6 +1204,13 @@ function ns.OverviewPage(parent, ui)
     end
 
     function page:Refresh()
+        local hasGoals = #ns.GoalsFor(ns.charKey) > 0
+        tabs:SetTabShown("goals", hasGoals)
+        if tab == "goals" then
+            if not hasGoals then return self:Open("overview") end
+            DrawGoals(ns.charKey)
+            return
+        end
         if tab == "class" then
             DrawClass()
             return
@@ -1147,7 +1254,7 @@ function ns.OverviewPage(parent, ui)
     end
 
     page:SetScript("OnShow", function()
-        base, drawnClosest, drawnClass = nil, nil, nil
+        base, drawnClosest, drawnClass, drawnGoals, drawnGoalsKey = nil, nil, nil, nil, nil
     end)
     ovPage:Show()
     return page

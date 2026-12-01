@@ -416,6 +416,15 @@ function UI.Tabs(parent, defs, onSelect)
         end
         if onSelect and not silent then onSelect(key) end
     end
+    --- Shows or hides one tab. The others keep their places, so only a last tab hides without leaving a gap.
+    function f:SetTabShown(key, shown)
+        local w = 0
+        for _, b in ipairs(tabs) do
+            if b.key == key then b:SetShown(shown) end
+            if b:IsShown() then w = w + b:GetWidth() end
+        end
+        self:SetWidth(w)
+    end
     f:Select(defs[1].key, true)
     return f
 end

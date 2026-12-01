@@ -148,8 +148,8 @@ sessions hold and `firstLevel` the level of the first session. `played` is 0 whe
 Written by the companion after each export, to
 `<wow>\_forever_\Interface\AddOns\ScarletData\Digest.lua`, through a `.tmp` file and a rename
 (retried on the next export when the game holds the file). `ScarletData` is an addon folder the companion owns, in
-every WoW folder it manages. Its `ScarletData.toc` carries Scarlet's Interface number and lists `Digest.lua` and
-`Items.lua`, and is written once both exist. Scarlet's TOC names `ScarletData` in `## OptionalDeps` and lists neither
+every WoW folder it manages. Its `ScarletData.toc` carries Scarlet's Interface number and lists `Digest.lua`,
+`Items.lua`, `Market.lua`, `World.lua` and `Goals.lua`, and is written once they exist. Scarlet's TOC names `ScarletData` in `## OptionalDeps` and lists neither
 file, so a player without the app has no missing file for the client to warn about. The companion deletes the old
 `Digest.lua`, `Items.lua` and `.tmp` files from the `Scarlet` folder once Scarlet's TOC no longer lists them. Each character's rows come from
 `overview.json`, rebuilt from the payloads first when any payload is newer than it. It is generated and not in git; the addon reads
@@ -301,6 +301,35 @@ ScarletWorld = {
 
 Every string is escaped as in `Digest.lua`; no long brackets, no NaN or inf.
 
+## Goals.lua
+
+The app keeps the Ledger's custom goals (Settings `custom_goals`, `app/src/ledger_goals.rs` in scarlet-app) and writes
+their progress to `goals.json` in the output folder. The export turns that into `Goals.lua` in `ScarletData`, beside
+`Digest.lua`, `Market.lua` and `World.lua`, through the same `.tmp` file and rename. `ScarletData.toc` lists it, so it
+loads only after a full client restart the first time. The export always writes it, as an empty `goals` list when
+`goals.json` is missing. The addon reads `_G.ScarletGoals` only when the Character page is built or refreshed and works
+the same when it is missing.
+
+```lua
+ScarletGoals = {
+  v = 1, made = <epoch s>,
+  goals = {   -- in the app's order; only goals the app can show progress for
+    { title = "<what the player typed>",
+      ch = "<character key as in Digest.lua>",   -- absent for a goal that counts every character
+      unit = "count" | "copper" | "xp" | "damage" | "seconds",
+      current = <n>, target = <n>,
+      under = true,   -- only for a dungeon clear: current is the best complete run in seconds (0 = no run yet),
+                      -- target the time to beat; done once 0 < current <= target
+      done = true | false,
+      at = <epoch s the goal was reached> },   -- absent when not done or not known
+  },
+}
+```
+
+- A goal with `ch` shows only on that character; a goal without `ch` shows on every character, with every
+  character's totals.
+- Titles are free text: the writer escapes them as Lua strings.
+
 ## The page
 
 Header: name in class colour, `Level N Race Class · Faction · in Zone · played`, a bar to
@@ -312,8 +341,15 @@ with played, levels, quests, gold, zones. In game the page is shorter: header, T
 current level so far, Played with, Deaths by zone (the digest's top 10 plus newer sessions). It has no
 zones tile and no killer. The game's page has three tabs: Overview (header, level bar and estimates, This week,
 the three closest feats, the last session), Class (the class and spec feats) and Levelling (the level so far,
-Played with, Deaths by zone, or the max level cards at the cap). Empty cards say what is missing in plain words
-("No deaths recorded"), no slogans.
+Played with, Deaths by zone, or the max level cards at the cap), and a fourth, Goals, only while the character has
+goals. Empty cards say what is missing in plain words ("No deaths recorded"), no slogans.
+
+The Goals tab lists the goals in `ScarletGoals` (`Goals.lua`) whose `ch` is this character's key, plus every goal
+without `ch`, at most 50, in the file's order, and scrolls when they are taller than the window. Each row has the
+title, the status and a progress bar: `copper` as money, `xp` as "N XP", `seconds` as a duration, `count` and `damage`
+as numbers, as "current / target". A goal with `under` shows "Best m:ss of m:ss", or "No run yet" when `current` is 0,
+and has no bar. A done goal shows "Done". With no goals for the character the tab is hidden, and an open Goals tab
+switches to Overview.
 
 The old stat grids stay, renamed "Stats".
 
