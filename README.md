@@ -107,6 +107,24 @@ when you kill or gather again within 60 seconds of the last one. Items with no p
 by now, `1 - (1 - p)^kills`. p is the drops over corpses looted that your own lines record for the creature you killed;
 a creature with no record adds nothing and says "rate unknown". `/scarlet farm watch` alone clears it.
 
+### Full bags
+
+When your bags are full or have 2 slots free, a small chip appears beside the recording icon ("Bags are full"). It waits
+for the end of combat, boss fights and cinematics, shows once, and shows again after you have had 5 slots free or when an
+item does not fit. Click it, or type `/scarlet bags`, for a list of what is in your bags, worth least first. Each row
+has the item, how many, the vendor price and the market price of one, and a tag:
+
+- **vendor:** a vendor pays at least the market price, the item is grey, or the website records
+  no sales of it. An item with no sales figure is never tagged vendor on that account.
+- **auction:** a market price at least 1.5 times the vendor price, 1 or more sales a day, and not soulbound.
+- **keep:** a reagent of a recipe the website lists, an item ID above 270000, a quest item, or soulbound gear with no
+  value. Keep rows come last.
+
+An item with no known price has no tag. The list never sells, deletes or moves anything. At a mailbox or the auction
+house the same list appears as "Worth auctioning in your bags", with only the auction-tagged items, worth most first. Market
+prices are the companion app's, or auction prices Scarlet saw, and the list names the price source's credit when
+the app wrote one. "Offer to sort full bags" on the Settings page turns the chip and the list off.
+
 ### XP bar
 
 The XP bar is off until you turn on Show XP bar on its Settings tab. While you can still gain XP it shows a bar at

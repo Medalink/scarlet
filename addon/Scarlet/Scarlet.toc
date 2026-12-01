@@ -69,6 +69,7 @@ Alerts.lua
 Tooltips.lua
 Danger.lua
 Farm.lua
+Triage.lua
 Summary.lua
 FeatToast.lua
 Nudge.lua

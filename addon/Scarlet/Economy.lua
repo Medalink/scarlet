@@ -755,6 +755,7 @@ local function BagSpace(why)
     end
     bagFree, bagTotal = free, total
     if reason then Emit("BG", free, total, reason) end
+    if ns.Triage then ns.Triage.Space(free, reason) end
 end
 
 function H.BAG_UPDATE_DELAYED() BagSpace() end

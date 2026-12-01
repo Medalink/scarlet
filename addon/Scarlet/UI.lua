@@ -614,6 +614,8 @@ local function SettingsPage(parent)
             function(v) if ns.Map then ns.Map.SetLayer("deaths", v) end end),
         Toggle(right, -308, "Show the farm HUD", function() return ns.Farm and ns.Farm.Shown() or false end,
             function(v) if ns.Farm then ns.Farm.SetOn(v) end end),
+        Toggle(right, -352, "Offer to sort full bags", function() return opt.triage ~= false end,
+            function(v) opt.triage = v end),
     }
     local save = Button(left, "Save chunk now", 150, function()
         SlashCmdList.SCARLET("save")
@@ -1342,6 +1344,12 @@ SlashCmdList.SCARLET = function(msg)
             ns.Farm.Command(msg)
         else
             ns.Print("farm mode loads after a full client restart.")
+        end
+    elseif cmd == "bags" then
+        if ns.Triage then
+            ns.Triage.Open("bags")
+        else
+            ns.Print("the bag list loads after a full client restart.")
         end
     elseif cmd == "xp" then
         if ns.XPBar then ns.XPBar.Command(arg) end
