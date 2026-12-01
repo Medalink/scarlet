@@ -525,8 +525,9 @@ adds the addon's own rows and the open session.
 Four in-game panels built from lines the addon already writes. Each reads its lines as they are written
 (`ns.Tap(code, fn)` in Core.lua: fn gets the line's fields as the strings FORMAT.md describes) and keeps its state in
 `ScarletDB.chars[key]`, which the companion ignores. Nothing records while recording is paused, so they stand still
-too: the split timer freezes and its clock skips the paused time. Each has a switch in Settings. Every one waits while `Alerts.Quiet()` holds (combat, a boss encounter, a
-cinematic) before it pops up anything new, and hides on Escape or a click.
+too: the split timer freezes and its clock skips the paused time. Each has a switch in Settings > Panels. Every one
+waits while `Alerts.Quiet()` holds (combat, a boss encounter, a cinematic) before it pops up anything new, and hides on
+Escape or a click. Any file can read lines this way; Squad.lua does too.
 
 ### Dungeon split timer
 
