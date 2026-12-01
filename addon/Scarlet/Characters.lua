@@ -12,13 +12,16 @@ local ROW_H, HEAD_H, SECTION_GAP, STAT_H = 26, 20, 30, 62
 local TITLE_H = 36
 
 local CHARS = {
-    { x = 0, w = 180 }, { x = 184, w = 36, just = "RIGHT" }, { x = 232, w = 140 },
-    { x = 380, w = 78, just = "RIGHT" }, { x = 466, w = 78, just = "RIGHT" }, { x = 552, w = 103, just = "RIGHT" },
+    { x = 0, w = 160 }, { x = 164, w = 36, just = "RIGHT" }, { x = 208, w = 116 },
+    { x = 332, w = 70, just = "RIGHT" }, { x = 410, w = 70, just = "RIGHT" }, { x = 488, w = 50, just = "RIGHT" },
+    { x = 546, w = 109, just = "RIGHT" },
 }
 local CHARS_ACCOUNT = {
-    { x = 0, w = 150 }, { x = 154, w = 88 }, { x = 246, w = 32, just = "RIGHT" }, { x = 284, w = 110 },
-    { x = 398, w = 76, just = "RIGHT" }, { x = 480, w = 70, just = "RIGHT" }, { x = 556, w = 99, just = "RIGHT" },
+    { x = 0, w = 130 }, { x = 134, w = 80 }, { x = 218, w = 32, just = "RIGHT" }, { x = 256, w = 96 },
+    { x = 358, w = 66, just = "RIGHT" }, { x = 430, w = 66, just = "RIGHT" }, { x = 502, w = 50, just = "RIGHT" },
+    { x = 556, w = 99, just = "RIGHT" },
 }
+local RESTED_FULL, RESTED_REGEN_S = 1.5, 28800
 local WEEK = {
     { x = 0, w = 180 }, { x = 190, w = 90, just = "RIGHT" }, { x = 290, w = 70, just = "RIGHT" },
     { x = 370, w = 140, just = "RIGHT" }, { x = 520, w = 80, just = "RIGHT" },
@@ -76,6 +79,23 @@ local function Span(secs)
     return format("%dm", m)
 end
 
+ns.Tap("RO", function(x, m, resting)
+    local ch = ns.char
+    x, m = tonumber(x), tonumber(m)
+    if not (ch and x and m and m > 0) then return end
+    ch.ro = { x = x, m = m, r = resting == "1", t = time() }
+end)
+
+local function RestedOf(digest, own)
+    local best
+    for _, v in ipairs({ digest or false, own or false }) do
+        if type(v) == "table" and N(v.m) > 0 and N(v.t) > 0 and (not best or N(v.t) > best.t) then
+            best = { x = N(v.x), m = N(v.m), r = v.r == true or v.r == 1, t = N(v.t) }
+        end
+    end
+    return best
+end
+
 local function AddWeek(r, row)
     r.wp, r.wq, r.wg = r.wp + N(row.p), r.wq + N(row.q), r.wg + N(row.g) - N(row.s)
     r.wr = r.wr + N(row.r)
@@ -86,7 +106,9 @@ local function Gather(key, c, ch, weekStart, folderOf, here)
     r.account = folderOf[key]
     r.here = type(ch) == "table" or (here ~= nil and folderOf[key] == here)
     local through = -1
+    r.rested = RestedOf(type(c) == "table" and c.rested, type(ch) == "table" and ch.ro)
     if type(c) == "table" then
+        r.cap = type(c.cap) == "table" and N(c.cap.level) > 0 and c.cap.level or nil
         r.class, r.level, r.zone, r.played = c.class, N(c.level), c.zone, N(c.played)
         r.known = r.played > 0
         r.money = type(c.money) == "number" and c.money or nil
@@ -123,6 +145,23 @@ local function Gather(key, c, ch, weekStart, folderOf, here)
         r.played, r.known, r.counter, r.readAt = ch.played, true, true, N(ch.playedAt)
     end
     return r
+end
+
+local function RestedCell(r, level, now)
+    if r.live then
+        if not ns.Cap.Levelling() then return end
+        local m, x = CNum(UnitXPMax("player")), GetXPExhaustion()
+        if issecretvalue(x) or not m or m <= 0 then return end
+        if x == nil then x = 0 end
+        if type(x) ~= "number" then return end
+        return min(RESTED_FULL, x / m), x >= m * RESTED_FULL - 0.5
+    end
+    local v = r.rested
+    local cap = r.cap or ns.Cap.level
+    if not v or (level and cap and level >= cap) then return end
+    local pace = v.m * 0.05 / RESTED_REGEN_S * (v.r and 1 or 0.25)
+    local est = min(v.m * RESTED_FULL, v.x + max(0, now - v.t) * pace)
+    return est / v.m, est >= v.m * RESTED_FULL
 end
 
 local function ByOrder(a, b)
@@ -429,9 +468,10 @@ function ns.CharactersPage(parent, ui)
         cells[i] = cell
     end
 
-    local charSec = Section("Character list", CHARS, { "Character", "Level", "Zone", "Played", "Last played", "Gold" })
+    local charSec = Section("Character list", CHARS,
+        { "Character", "Level", "Zone", "Played", "Last played", "Rested", "Gold" })
     local charAccountSec = Section("Character list", CHARS_ACCOUNT,
-        { "Character", "Game account", "Level", "Zone", "Played", "Last played", "Gold" })
+        { "Character", "Game account", "Level", "Zone", "Played", "Last played", "Rested", "Gold" })
     local weekSec = Section("This week", WEEK, { "Character", "Played", "Quests", "Gold", "Dungeons" })
     local etaSec = Section("Level estimates", ETA, { "Character", "Level", "Time", "Date" })
     local togetherSec = Section("Played together", TOGETHER,
@@ -473,6 +513,7 @@ function ns.CharactersPage(parent, ui)
         else
             s.class = r.class
         end
+        s.rested, s.restedFull = RestedCell(r, s.level, time())
         return s
     end
 
@@ -526,7 +567,11 @@ function ns.CharactersPage(parent, ui)
             c[at + 1]:SetText(s.zone or "")
             c[at + 2]:SetText(s.known and Duration(s.played) or "")
             c[at + 3]:SetText(Ago(r.last, now, r.live))
-            c[at + 4]:SetText(s.money and Money(s.money) or "")
+            if s.rested then
+                c[at + 4]:SetText(s.restedFull and "150%" or format(r.live and "%d%%" or "~%d%%", floor(s.rested * 100)))
+                if s.restedFull then c[at + 4]:SetTextColor(T.accent[1], T.accent[2], T.accent[3]) end
+            end
+            c[at + 5]:SetText(s.money and Money(s.money) or "")
             line.wash:SetShown(r.live)
             if not r.live and r.last > 0 then line.tipAt = r.last end
         end
