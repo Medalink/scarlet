@@ -401,7 +401,7 @@ local WORDS = {
     DL = "deathspot", RZ = "rezoffer", SH = "spirithealer", DU = "duelask", DW = "duel", EX = "discover",
     XR = "restedxp", MT = "timer", DB = "durability", RE = "repair", NI = "npc", QN = "questname",
     LS = "learned", LR = "recipe", TL = "talents", HB = "hearth", HK = "hk", HN = "honor", PV = "pvp",
-    PT = "pet", SS = "screenshot", TP = "played", RL = "roll", ST = "stats", GR = "rules", RU = "rulesignals",
+    PT = "pet", SS = "screenshot", PN = "pin", TP = "played", RL = "roll", ST = "stats", GR = "rules", RU = "rulesignals",
     DR = "deathhit", CU = "currency", CN = "currencyname", CR = "crafted", CC = "cc", NC = "collected",
 }
 
@@ -1322,6 +1322,9 @@ SlashCmdList.SCARLET = function(msg)
         local n, bytes = ns.StoredChunks()
         ns.Print(format("%d chunks stored (%.1f KB), %d lines pending, %s.", n, bytes / 1024, ns.Pending(),
             ns.opt.paused and "paused" or "recording"))
+    elseif cmd == "pin" then
+        local note = ns.Pin((msg or ""):match("^%s*%S+%s*(.-)%s*$"))
+        ns.Print(note ~= "" and format("pinned: %s", note) or "pinned this moment.")
     elseif cmd == "sheet" then
         ns.UI.ToggleSheet()
     elseif PAGE_WORDS[cmd] then

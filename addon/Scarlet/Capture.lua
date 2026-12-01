@@ -702,7 +702,7 @@ local function ItemName(id)
 end
 
 -- Shared with the domain files loaded after this one (Combat.lua).
-ns.SpellName, ns.ItemName, ns.NameNpc, ns.Round1 = SpellName, ItemName, NameNpc, Round1
+ns.SpellName, ns.ItemName, ns.NameNpc, ns.Round1, ns.CleanTip = SpellName, ItemName, NameNpc, Round1, CleanTip
 
 -- Casts, death, combat, encounters ---------------------------------------------
 

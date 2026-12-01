@@ -30,3 +30,43 @@ function ns.AutoShot(trigger)
     ns.shooting = false
     if not ok then ns.shotTrigger = nil end
 end
+
+local NOTE_BYTES = 80
+
+local function HealthPercent(unit)
+    local hp, max = UnitHealth(unit), UnitHealthMax(unit)
+    if not ns.Plain(hp) or not ns.Plain(max) or type(hp) ~= "number" or type(max) ~= "number" or max <= 0 then
+        return ""
+    end
+    return math.floor(hp / max * 100 + 0.5)
+end
+
+local function ShortNote(note)
+    note = ns.CleanTip(note or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if #note <= NOTE_BYTES then return note end
+    local cut = NOTE_BYTES
+    while cut > 0 and (note:byte(cut + 1) or 0) >= 128 and note:byte(cut + 1) < 192 do cut = cut - 1 end
+    return note:sub(1, cut)
+end
+
+local function Target()
+    if not UnitExists("target") then return "", "" end
+    local guid = UnitGUID("target")
+    local id = ns.NpcID(guid)
+    if type(id) == "number" then
+        ns.NameNpc(id, guid)
+        return id, HealthPercent("target")
+    end
+    return id == "p" and id or "", HealthPercent("target")
+end
+
+--- Writes a PN line for /scarlet pin (docs/FORMAT.md) and takes a screenshot when the setting allows; returns the
+--- note as kept.
+function ns.Pin(note)
+    local map, x, y = ns.MapPoint()
+    local npc, targetHealth = Target()
+    note = ShortNote(note)
+    ns.Emit("PN", map, x, y, HealthPercent("player"), npc, targetHealth, note)
+    ns.AutoShot("pn")
+    return note
+end

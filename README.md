@@ -65,6 +65,10 @@ where you died). Characters has the tabs Characters, Estimates and Imported, and
 character's bags and bank. `/scarlet character class` and `/scarlet characters imported` open a page on a tab.
 A minimap icon shows that it is recording.
 
+`/scarlet pin` pins the moment: where you stand, your health and your target's. Text after it is kept as a note of up
+to 80 bytes, as in `/scarlet pin first Fire Ruby`. A macro with that line on a key makes a pin key. With "Take
+screenshots at key moments" on, a pin also takes a screenshot. The desktop app shows pins and their screenshots.
+
 Escape or a right-click hides any card Scarlet shows: the login card, feat toasts and nudges, and the session chip
 and logout card. A left-click hides the login card, a nudge and the logout card, and opens the page behind a feat
 toast or the session chip. The logout card also has a close mark and goes away when you cancel the logout.
