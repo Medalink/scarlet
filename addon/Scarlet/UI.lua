@@ -606,6 +606,8 @@ local function SettingsPage(parent)
             function(v) opt.featSound = v end),
         Toggle(right, -132, "Animate feats", function() return opt.featAnim ~= false end,
             function(v) opt.featAnim = v end),
+        Toggle(right, -176, "Show market and kill lines in tooltips", function() return opt.tooltips ~= false end,
+            function(v) opt.tooltips = v end),
     }
     local save = Button(left, "Save chunk now", 150, function()
         SlashCmdList.SCARLET("save")

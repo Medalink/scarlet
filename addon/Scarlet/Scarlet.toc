@@ -66,6 +66,7 @@ DungeonMap.lua
 DungeonsPage.lua
 WebsitePage.lua
 Alerts.lua
+Tooltips.lua
 Summary.lua
 FeatToast.lua
 Nudge.lua

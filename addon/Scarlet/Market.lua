@@ -89,6 +89,17 @@ local function OwnVendorPrice(itemID)
     return Positive(r[12])
 end
 
+--- What a vendor pays for one item, in copper: the price this client reports, else the one the website knows. nil when
+--- neither is known.
+function ns.VendorPrice(itemID)
+    itemID = Num(itemID)
+    if not itemID then return nil end
+    local own = OwnVendorPrice(itemID)
+    if own then return own end
+    local row = MarketRow(itemID)
+    return row and Positive(row[3]) or nil
+end
+
 --- The value of one item in copper and where it came from, or nil when nothing prices it. The order is the app's:
 --- the market value (`"market"`), the vendor sell price the website knows (`"site-vendor"`), the last auction price
 --- this client saw (`"seen"`), then the vendor price the client reports (`"vendor"`).
