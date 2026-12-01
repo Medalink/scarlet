@@ -3,6 +3,12 @@
 ---@field kills integer
 ---@field wipes integer
 ---@field best number? seconds of the fastest kill
+---@field split number? fewest seconds into any run at its kill
+
+---@class DungeonBest
+---@field s number inside seconds of the run that set DungeonRecord.best
+---@field at table<integer, number> seconds into that run at each boss kill, by encounter id
+---@field t integer the start of that run, DungeonRun.t
 
 ---@class DungeonRun
 ---@field t integer start, epoch seconds
@@ -11,12 +17,18 @@
 ---@field d integer deaths
 ---@field u integer epoch seconds of the last event
 ---@field k table<integer, true>? encounter ids killed, kept on the newest run only
+---@field at table<integer, number>? seconds into the run at each boss kill, by encounter id
+---@field x number? experience gained inside
+---@field g number? copper earned inside
+---@field ref DungeonBest? the record's pb when the run began, kept on the newest run only
+---@field sm true? the summary card was shown for this run
 
 ---@class DungeonRecord
 ---@field name string? the instance's name as the client gave it
 ---@field runs integer
 ---@field secs number seconds inside
 ---@field best number? fewest inside seconds of a run that killed Dg.Needed bosses
+---@field pb DungeonBest? the run that set best
 ---@field last integer? epoch seconds of the last event inside
 ---@field deaths integer
 ---@field bosses table<integer, DungeonBoss>? by encounter id
@@ -51,6 +63,12 @@ local function Table(owner, key)
 end
 
 local function Count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+
+local function Copy(t)
+    local c = {}
+    for k, v in pairs(t) do c[k] = v end
+    return c
+end
 
 local function Records()
     local ch = ns.char
@@ -105,8 +123,8 @@ end
 local function StartRun(rec, name)
     rec.runs = rec.runs + 1
     local recent = Table(rec, "recent")
-    if recent[1] then recent[1].k = nil end
-    tinsert(recent, 1, { t = time(), s = 0, b = 0, d = 0, u = time(), k = {} })
+    if recent[1] then recent[1].k, recent[1].ref = nil, nil end
+    tinsert(recent, 1, { t = time(), s = 0, b = 0, d = 0, u = time(), k = {}, ref = rec.pb })
     while #recent > RECENT do tremove(recent) end
     if name then rec.name = name end
 end
@@ -179,18 +197,21 @@ function Dg.Boss(id, name, success, secs)
     boss.kills = boss.kills + 1
     if type(secs) == "number" and (not boss.best or secs < boss.best) then boss.best = secs end
     if not run then return end
-    local killed = Table(run, "k")
+    local killed, at = Table(run, "k"), Table(run, "at")
     if not killed[id] then
         killed[id] = true
         run.b = run.b + 1
+        at[id] = run.s
+        boss.split = boss.split and min(boss.split, run.s) or run.s
     end
     local needed = Dg.Needed(inside)
-    if needed and run.b >= needed then
-        local before = rec.best
-        rec.best = before and min(before, run.s) or run.s
-        if rec.best ~= before then
-            for i = 1, #bestHooks do bestHooks[i](inside, rec.best) end
-        end
+    if not (needed and run.b >= needed) then return end
+    if not rec.best or run.s < rec.best then
+        rec.best = run.s
+        rec.pb = { s = run.s, at = Copy(at), t = run.t }
+        for i = 1, #bestHooks do bestHooks[i](inside, rec.best) end
+    elseif rec.pb and rec.pb.t == run.t then
+        rec.pb.at = Copy(at)
     end
 end
 
@@ -225,6 +246,14 @@ function Dg.Get(inst)
     return type(all) == "table" and all[inst] or nil
 end
 
+--- The instance you are in, its record and its newest run, with the time inside banked up to now. Nothing outside one.
+function Dg.Live()
+    local rec, run = Current()
+    if not (rec and run) then return end
+    Bank()
+    return inside, rec, run
+end
+
 --- The instance map ids with a record, as a list.
 function Dg.Ids(out)
     local ch = ns.char
@@ -242,3 +271,17 @@ end
 function Dg.Flush()
     Bank()
 end
+
+ns.Tap("X", function(amount)
+    local gained = tonumber(amount)
+    local _, run = Current()
+    if gained and gained > 0 and run then run.x = (run.x or 0) + gained end
+end)
+
+ns.Tap("M", function(copper, transfer)
+    local change = tonumber(copper)
+    local _, run = Current()
+    if not (change and run) then return end
+    local earned = change - (tonumber(transfer) or 0)
+    if earned > 0 then run.g = (run.g or 0) + earned end
+end)
