@@ -94,6 +94,19 @@ around your character, and Reset layout) and Professions. While the page is open
 drag a part to move it, Shift-drag to scale all three. `/scarlet gather` does the same from chat, `/scarlet gather
 reset` puts the layout back, and `/scarlet gather clear` ends the session.
 
+### Farm mode
+
+Farm mode is off until `/scarlet farm` or "Show the farm HUD" on the Settings page turns it on. It shows one small pill
+you can drag: gold an hour since the run started (coin looted plus the value of the items you loot and gather, from the
+website's prices when the companion app has written them), the total and the time, your kills and gathers, and a streak
+when you kill or gather again within 60 seconds of the last one. Items with no price are counted as "unpriced", not as
+0. Reset on the pill restarts the run, like `/scarlet farm reset`; x turns farm mode off.
+
+`/scarlet farm watch` followed by an item link or an item ID pins one item (shift-click the item into the chat box after
+`watch`). The pill then shows the kills since it last dropped, the longest dry run and the chance you should have seen it
+by now, `1 - (1 - p)^kills`. p is the drops over corpses looted that your own lines record for the creature you killed;
+a creature with no record adds nothing and says "rate unknown". `/scarlet farm watch` alone clears it.
+
 ### XP bar
 
 The XP bar is off until you turn on Show XP bar on its Settings tab. While you can still gain XP it shows a bar at

@@ -68,6 +68,7 @@ WebsitePage.lua
 Alerts.lua
 Tooltips.lua
 Danger.lua
+Farm.lua
 Summary.lua
 FeatToast.lua
 Nudge.lua

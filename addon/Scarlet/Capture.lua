@@ -424,6 +424,7 @@ local function EmitKill(id, by, guid)
     if key then Emit("K", id, by, key) else Emit("K", id, by) end
     EmitKillPlace(id)
     ns.Dg.Kill(id, names[id])
+    if ns.Farm then ns.Farm.Kill(id, by) end
 end
 
 function H.PARTY_KILL(attacker, target)

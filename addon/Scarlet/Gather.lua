@@ -1080,6 +1080,7 @@ local function OnLootOpen()
         if capture.phase ~= "looting" then
             local store = TouchSession()
             if store then store.nodes[resolved] = (tonumber(store.nodes[resolved]) or 0) + 1 end
+            if ns.Farm then ns.Farm.Gather() end
         end
         capture.phase = "looting"
         capture.prof = resolved
