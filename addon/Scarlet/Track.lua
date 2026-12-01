@@ -82,9 +82,10 @@ local function TopSpells(letter, current, meterType, guid)
         SpellName(sp.spellID)
         local over = Plain(sp.overkillAmount) and type(sp.overkillAmount) == "number" and sp.overkillAmount > 0
             and floor(sp.overkillAmount) or ""
+        local pet = Str(sp.creatureName)
         local targetName, targetKind, targetClass = TargetFields(sp.combatSpellDetails)
         Emit("DS", letter, sp.spellID, floor(sp.totalAmount), over, SpellFlags(sp.isAvoidable, sp.isDeadly),
-            Str(sp.creatureName) or "", targetName, targetKind, targetClass)
+            pet and Dashed(pet) or "", targetName, targetKind, targetClass)
     end
 end
 
