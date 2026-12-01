@@ -558,7 +558,7 @@ adds the addon's own rows and the open session.
 
 ## Live HUDs
 
-Four in-game panels built from lines the addon already writes. Each reads its lines as they are written
+Three in-game panels built from lines the addon already writes. Each reads its lines as they are written
 (`ns.Tap(code, fn)` in Core.lua: fn gets the line's fields as the strings FORMAT.md describes) and keeps its state in
 `ScarletDB.chars[key]`, which the companion ignores. Nothing records while recording is paused, so they stand still
 too: the split timer freezes and its clock skips the paused time. Each has a switch in Settings > Panels. Every one
@@ -602,17 +602,6 @@ next run (Escape does not, since it stays up for the whole run); it can be dragg
   addon's own deaths to it after the end of the digest's newest session: `through` plus that session's `p` (from the
   digest's `sessions`, else the addon's own row within 3 seconds of `through`) plus 3 seconds. The addon keeps them in
   `chars[key].kb[name]` as up to 30 epoch seconds (up to 100 names, the least recent dropped).
-
-### Camp strip
-
-`CampStrip.lua`. On by default ("Show the camp strip at a campfire"). Shows while a camp visit is open (from `CP 1` to
-`CP 0`), below the XP bar; nothing at the level cap or with experience off.
-
-- Rested XP as a share of the level, `87% of a level`, on a bar that ends at 150%.
-- The rate it is banking, measured from the client's rested XP every 10 seconds of the visit (shown after 60
-  seconds), `+1.2% an hour`, and the time to 150% at that rate, or "Full" at 150%.
-- Camp Benefits (1229741), Warmth (1289378) and Cozy Fire (1232234): lit with the time left when on, muted when
-  missing.
 
 ### Rested across characters
 

@@ -656,9 +656,7 @@ local function PanelsPage(parent)
             function(v) opt.splitHud = v ns.SplitHUD.Apply() end),
         Toggle(left, -44, "Show a death autopsy while dead", function() return opt.autopsy ~= false end,
             function(v) opt.autopsy = v ns.Autopsy.Apply() end),
-        Toggle(right, 0, "Show the camp strip at a campfire", function() return opt.campStrip ~= false end,
-            function(v) opt.campStrip = v ns.CampStrip.Apply() end),
-        Toggle(right, -44, "Warn about oils, durability and interrupts", function() return opt.leaks == true end,
+        Toggle(right, 0, "Warn about oils, durability and interrupts", function() return opt.leaks == true end,
             function(v) opt.leaks = v end),
     }
     function page:Refresh()
