@@ -143,16 +143,23 @@ for _, key in ipairs({ "YOU_LOOT_MONEY", "LOOT_MONEY_SPLIT" }) do
     MONEY_PREFIXES[#MONEY_PREFIXES + 1] = PrefixOf(key)
 end
 
-local function Unit(key, fallback)
-    local fmt = _G[key]
-    if type(fmt) ~= "string" then fmt = fallback end
-    local word = fmt:gsub("|T.-|t", ""):gsub("%%[ds]%s*", ""):match("^%s*(.-)%s*$")
+local function Escaped(word)
+    word = word:match("^%s*(.-)%s*$")
     if word == "" then return nil end
     return "(%d[%d,%.]*)%s*" .. word:gsub("%p", "%%%0")
 end
 
-local UNITS = { { Unit("GOLD_AMOUNT", "%d Gold"), 10000 }, { Unit("SILVER_AMOUNT", "%d Silver"), 100 },
-    { Unit("COPPER_AMOUNT", "%d Copper"), 1 } }
+local function CoinPatterns(key, fallback)
+    local fmt = _G[key]
+    if type(fmt) ~= "string" then fmt = fallback end
+    local word = fmt:gsub("|T.-|t", ""):gsub("%%[ds]%s*", "")
+    local head, one, many, tail = word:match("^(.-)|4([^:;]*):([^;]*);(.*)$")
+    if not head then return { Escaped(word) } end
+    return { Escaped(head .. many .. tail), Escaped(head .. one .. tail) }
+end
+
+local UNITS = { { CoinPatterns("GOLD_AMOUNT", "%d Gold"), 10000 }, { CoinPatterns("SILVER_AMOUNT", "%d Silver"), 100 },
+    { CoinPatterns("COPPER_AMOUNT", "%d Copper"), 1 } }
 
 --- Copper in a loot-money message, nil when it is not one of yours. A guild bank's "(... deposited)" part is left out.
 function Farm.MoneyIn(text)
@@ -169,8 +176,10 @@ function Farm.MoneyIn(text)
     rest = rest:match("^[^%(]*")
     local total = 0
     for i = 1, #UNITS do
-        local pattern = UNITS[i][1]
-        local digits = pattern and rest:match(pattern)
+        local patterns, digits = UNITS[i][1], nil
+        for j = 1, #patterns do
+            digits = digits or rest:match(patterns[j])
+        end
         local n = digits and tonumber((digits:gsub("%D", "")))
         if n then total = total + n * UNITS[i][2] end
     end
