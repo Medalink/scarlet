@@ -3,8 +3,8 @@ local _, ns = ...
 local ci = _G.C_ChatInfo
 if not ci or not ci.SendAddonMessage or not ci.RegisterAddonMessagePrefix then return end
 
-local floor, type, pcall = math.floor, type, pcall
-local remove, wipe = table.remove, wipe
+local floor, type, pcall, pairs = math.floor, type, pcall, pairs
+local remove, wipe, concat = table.remove, wipe, table.concat
 local GetTime = GetTime
 local Emit, Plain = ns.Emit, ns.Plain
 
@@ -18,6 +18,7 @@ local PER_MINUTE = 20
 local PER_SESSION = 1500
 local MESSAGE_MAX = 255
 local INSTANCE = LE_PARTY_CATEGORY_INSTANCE
+local GROUP_CHANNELS = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
 
 local frame = CreateFrame("Frame")
 local H = {}
@@ -26,19 +27,29 @@ local function Str(v)
     if Plain(v) and type(v) == "string" and v ~= "" then return v end
 end
 
-local function On()
-    local opt = ns.opt
-    return opt ~= nil and opt.shareLoot ~= false and not opt.paused
-end
-
 local function Yes(v)
     return Plain(v) and v == true
+end
+
+local Share = {}
+ns.Share = Share
+local KINDS = {}
+
+--- Registers a message kind. spec holds n (fields after the version and kind), on(opt) (true while the kind goes to the
+--- group), guild(opt) (true while it also goes to the guild; absent for group-only kinds), parse(fields) (the
+--- message's values in a table, or nil when a field has the wrong shape; fields[3] is the first) and apply(who, parsed).
+function Share.Kind(kind, spec)
+    KINDS[kind] = spec
 end
 
 local function Channel()
     if INSTANCE and Yes(IsInGroup(INSTANCE)) then return "INSTANCE_CHAT" end
     if Yes(IsInRaid()) then return "RAID" end
     if Yes(IsInGroup()) then return "PARTY" end
+end
+
+local function ToGuild(spec, opt)
+    return spec.guild ~= nil and spec.guild(opt) and Yes(IsInGuild())
 end
 
 local function Locked()
@@ -53,20 +64,33 @@ end
 local queue = {}
 local draining = false
 
+local function Route(entry)
+    local opt = ns.opt
+    local spec = KINDS[entry.kind]
+    if not spec or not opt or opt.paused then return end
+    if entry.guild then
+        if ToGuild(spec, opt) then return "GUILD" end
+    elseif spec.on(opt) then
+        return Channel()
+    end
+end
+
 local function Drain()
     draining = false
-    local channel = Channel()
-    if not On() or not channel then
-        wipe(queue)
-        return
-    end
-    if Locked() then return end
     local now = GetTime()
-    while queue[1] and now - queue[1].at > STALE do remove(queue, 1) end
-    local entry = queue[1]
-    if not entry then return end
-    local message = VERSION .. ";L;" .. entry.guid .. ";" .. entry.slots .. ";" .. entry.items .. ";"
-        .. entry.again .. ";" .. floor(now - entry.at)
+    local entry, channel
+    while queue[1] do
+        local first = queue[1]
+        channel = now - first.at <= STALE and Route(first) or nil
+        if channel then
+            entry = first
+            break
+        end
+        remove(queue, 1)
+    end
+    if not entry or Locked() then return end
+    local message = VERSION .. ";" .. entry.kind .. ";" .. entry.body
+    if entry.late then message = message .. ";" .. floor(now - entry.at) end
     if #message > MESSAGE_MAX then
         remove(queue, 1)
     else
@@ -87,21 +111,51 @@ local function Drain()
     end
 end
 
-function ns.ShareLoot(guid, slots, items, again)
-    if not On() or not Channel() then return end
-    queue[#queue + 1] = { guid = guid, slots = slots, items = items, again = again, at = GetTime() }
+local function Push(kind, body, late, guild)
+    queue[#queue + 1] = { kind = kind, body = body, late = late, guild = guild, at = GetTime() }
     while #queue > QUEUE_MAX do remove(queue, 1) end
-    if not draining then
+end
+
+--- Queues one message: fields are strings. late adds the whole seconds the message waited as a last field. It goes to
+--- the group while the kind is on, and to the guild too when the kind allows it and its guild setting is on.
+function Share.Send(kind, fields, late)
+    local spec, opt = KINDS[kind], ns.opt
+    if not spec or not opt or opt.paused then return end
+    local body = concat(fields, ";")
+    local queued = false
+    if spec.on(opt) and Channel() then
+        Push(kind, body, late, false)
+        queued = true
+    end
+    if ToGuild(spec, opt) then
+        Push(kind, body, late, true)
+        queued = true
+    end
+    if queued and not draining then
         draining = true
         Drain()
     end
 end
 
+function ns.ShareLoot(guid, slots, items, again)
+    Share.Send("L", { guid, slots, items, again }, true)
+end
+
 local listening = false
 local prefixRegistered = false
 
+local function Wanted()
+    local opt = ns.opt
+    if not opt or opt.paused then return false end
+    local grouped = Channel() ~= nil
+    for _, spec in pairs(KINDS) do
+        if (grouped and spec.on(opt)) or ToGuild(spec, opt) then return true end
+    end
+    return false
+end
+
 function ns.ShareApply()
-    local want = On() and Channel() ~= nil
+    local want = Wanted()
     if want and not prefixRegistered then
         prefixRegistered = true
         pcall(ci.RegisterAddonMessagePrefix, PREFIX)
@@ -115,6 +169,7 @@ function ns.ShareApply()
         end
     end
     if not want then wipe(queue) end
+    if ns.Squad then ns.Squad.Join() end
 end
 
 local windows = {}
@@ -133,38 +188,67 @@ local function Rate(who, now)
     return true
 end
 
-local FAMILIES = { Creature = "c", Vehicle = "c", GameObject = "g" }
+local function IsMe(sender)
+    return sender == ns.charKey or Ambiguate(sender, "none") == UnitName("player")
+end
 
-function H.CHAT_MSG_ADDON(prefix, text, channel, sender)
-    if Str(prefix) ~= PREFIX or not On() then return end
-    channel = Str(channel)
-    if not channel or not (channel == "PARTY" or channel == "RAID" or channel == "INSTANCE_CHAT") then
-        return
-    end
-    if not Str(text) or #text > MESSAGE_MAX or not Str(sender) then return end
-    local who = ns.SenderKey(sender)
-    if not who then return end
-    local fields = {}
-    local n = 0
+local function Split(text)
+    local fields, n = {}, 0
     for field in (text .. ";"):gmatch("(.-);") do
         n = n + 1
-        if n > 7 then return end
+        if n > 8 then return end
         fields[n] = field
     end
-    if n ~= 7 then return end
-    if fields[1] ~= VERSION or fields[2] ~= "L" then return end
-    local guid = fields[3]
-    if #guid > 80 then return end
-    local family, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-%x+$")
-    local kind = family and FAMILIES[family]
-    if not kind or not fields[4]:match("^%d%d?%d?$") then return end
-    if not fields[5]:match("^[%dxmc,]*$") then return end
-    if not fields[6]:match("^[01]$") or not fields[7]:match("^%d%d?%d?$") then return end
-    if not Rate(who, GetTime()) then return end
-    local seen = ns.LootRead(guid)
-    Emit("LW", who, kind, id, tonumber(fields[4]), fields[5], (fields[6] == "1" or seen == 1) and 1 or 0,
-        tonumber(fields[7]), ns.CorpseKey(guid))
+    return fields, n
 end
+
+function H.CHAT_MSG_ADDON(prefix, text, channel, sender)
+    if Str(prefix) ~= PREFIX then return end
+    local opt = ns.opt
+    if not opt or opt.paused then return end
+    channel = Str(channel)
+    local guild = channel == "GUILD"
+    if not channel or not (guild or GROUP_CHANNELS[channel]) then return end
+    if not Str(text) or #text > MESSAGE_MAX or not Str(sender) then return end
+    local fields, n = Split(text)
+    if not fields or fields[1] ~= VERSION then return end
+    local spec = KINDS[fields[2]]
+    if not spec or n ~= spec.n + 2 then return end
+    local who
+    if guild then
+        if not ToGuild(spec, opt) or IsMe(sender) then return end
+        who = ns.SenderKey(sender) or Ambiguate(sender, "none")
+    else
+        if not spec.on(opt) then return end
+        who = ns.SenderKey(sender)
+    end
+    if not who then return end
+    local parsed = spec.parse(fields)
+    if not parsed or not Rate(who, GetTime()) then return end
+    spec.apply(who, parsed)
+end
+
+local FAMILIES = { Creature = "c", Vehicle = "c", GameObject = "g" }
+
+Share.Kind("L", {
+    n = 5,
+    on = function(opt) return opt.shareLoot ~= false end,
+    parse = function(fields)
+        local guid = fields[3]
+        if #guid > 80 then return end
+        local family, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-%x+$")
+        local kind = family and FAMILIES[family]
+        if not kind or not fields[4]:match("^%d%d?%d?$") then return end
+        if not fields[5]:match("^[%dxmc,]*$") then return end
+        if not fields[6]:match("^[01]$") or not fields[7]:match("^%d%d?%d?$") then return end
+        return { guid = guid, kind = kind, id = id, slots = tonumber(fields[4]), items = fields[5],
+            again = fields[6] == "1", late = tonumber(fields[7]) }
+    end,
+    apply = function(who, p)
+        local seen = ns.LootRead(p.guid)
+        Emit("LW", who, p.kind, p.id, p.slots, p.items, (p.again or seen == 1) and 1 or 0, p.late, ns.CorpseKey(p.guid))
+    end,
+})
 
 local function Restart()
     if #queue > 0 and not draining then
@@ -176,6 +260,7 @@ end
 function H.PLAYER_REGEN_ENABLED() Restart() end
 function H.ADDON_RESTRICTION_STATE_CHANGED() Restart() end
 function H.GROUP_ROSTER_UPDATE() ns.ShareApply() end
+function H.PLAYER_GUILD_UPDATE() ns.ShareApply() end
 function H.PLAYER_ENTERING_WORLD() ns.ShareApply() end
 
 ns.Listen(frame, H, "Share", { CHAT_MSG_ADDON = true })

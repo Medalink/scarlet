@@ -32,7 +32,7 @@ ns.STAT_KEYS = { "kills", "blows", "casts", "deaths", "foot", "mount", "swim", "
     "npcTalks", "abandoned", "spellsLearned", "recipes", "honorKills", "honor", "pvpTime", "screenshots", "rolls", "crafted", "ccTaken",
     "collected", "avoidableDamage" }
 
-local DEFAULT_OPT = { path = true, combatLog = true, chat = true, paused = false, shots = false, shareLoot = true, featAlerts = "off" }
+local DEFAULT_OPT = { path = true, combatLog = true, chat = true, paused = false, shots = false, shareLoot = true, shareSquad = false, shareGuild = false, featAlerts = "off" }
 
 -- The open buffer lives in SavedVariables (db.buf) rather than a local, so
 -- whatever the client writes on reload, logout or disconnect includes it,
@@ -267,6 +267,9 @@ function ns.SealIfPending()
     if pendingSeal then ns.Seal() end
 end
 
+local taps = {}
+ns.Taps = taps
+
 function ns.Emit(code, ...)
     if not db or db.opt.paused then return end
     local now = GetTime()
@@ -287,6 +290,11 @@ function ns.Emit(code, ...)
     liveHead = liveHead % LIVE_LINES + 1
     live[liveHead] = line
     if bufN >= CHUNK_LINES then ns.Seal() end
+    local tap = taps[code]
+    if tap then
+        local ok, err = pcall(tap, ...)
+        if not ok then ns.Report(err) end
+    end
 end
 
 -- Newest first, for the Live page.
