@@ -428,7 +428,7 @@ local function BuildSwitch(map)
     sw:SetFrameLevel(anchor:GetFrameLevel() + 80)
     local fs = sw:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     fs:SetPoint("LEFT", sw, "RIGHT", 0, 1)
-    fs:SetText("Scarlet")
+    fs:SetText(ns.TitleLabel())
     sw:SetScript("OnClick", function(self) SetMaster(self:GetChecked() and true or false) end)
 end
 

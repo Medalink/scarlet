@@ -18,6 +18,11 @@ local LIVE_LINES = 40
 
 ns.VERSION = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "?"
 
+local BETA_LABEL = ns.VERSION:find("-beta", 1, true) and " |cff7cc4ffBeta|r" or ""
+function ns.TitleLabel()
+    return "Scarlet" .. BETA_LABEL
+end
+
 ns.STAT_KEYS = { "kills", "blows", "casts", "deaths", "foot", "mount", "swim", "fly", "jumps", "xp",
     "earned", "spent", "loot", "quests", "dungeons", "bosses", "combat", "flights", "levels", "achievements",
     "tracked", "camps", "camptime", "buffs", "sold", "walk", "footTime", "walkTime", "mountTime", "swimTime",
