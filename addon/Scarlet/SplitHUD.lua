@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local floor, abs, format = math.floor, math.abs, string.format
-local ipairs, pairs, type, wipe, sort = ipairs, pairs, type, wipe, table.sort
+local ipairs, pairs, type, wipe, sort, tremove = ipairs, pairs, type, wipe, table.sort, table.remove
 local UI, Dg, Alerts = ns.UI, ns.Dg, ns.Alerts
 local T, Fill, Border, Hair, Text, Num, Money = UI.T, UI.Fill, UI.Border, UI.Hair, UI.Text, UI.Num, UI.Money
 
@@ -19,7 +19,8 @@ local frame, card, ticker
 local rows = {}
 local entries, count = {}, 0
 local seen, byName, extra, scratch = {}, {}, {}, {}
-local watch, pending, dismissed, folded, dragged
+local watch, folded, dragged
+local pending = {}
 local drawn = { height = 0 }
 local complete = false
 
@@ -163,8 +164,8 @@ local function DrawRow(row, e, rec, run)
     row.delta:Show()
 end
 
-local function Foot(rec, run)
-    local best = run.ref and run.ref.s or rec.best
+local function Foot(run)
+    local best = run.ref and run.ref.s
     local rates = ""
     if run.s >= RATE_AFTER then
         local hours = run.s / 3600
@@ -192,7 +193,7 @@ local function Draw(inst, rec, run)
         end
     end
     if shown then
-        Foot(rec, run)
+        Foot(run)
         height = TITLE_H + count * ROW_H + FOOT_H
     end
     frame.foot:SetShown(shown)
@@ -263,7 +264,7 @@ local function Make()
         if dragged then return end
         if button == "RightButton" then
             local _, _, run = Dg.Live()
-            dismissed = run and run.t
+            if run then run.hid = true end
         else
             folded = not folded
         end
@@ -319,7 +320,7 @@ local function ShowCard(w)
     local data = ns.DUNGEONS and ns.DUNGEONS[inst]
     local needed = Dg.Needed(inst)
     local qualifying = Cleared(run, needed)
-    local best = run.ref and run.ref.s or rec.best
+    local best = run.ref and run.ref.s
     card.name:SetText(rec.name or data and data.name or "Instance")
     card.time:SetText(Clock(qualifying or run.s))
     if qualifying and rec.pb and rec.pb.t == run.t then
@@ -346,8 +347,10 @@ end
 
 local function Offer(w)
     if w.run.sm then return end
-    pending = pending or {}
-    pending.inst, pending.rec, pending.run = w.inst, w.rec, w.run
+    for _, p in ipairs(pending) do
+        if p.run == w.run then return end
+    end
+    pending[#pending + 1] = { inst = w.inst, rec = w.rec, run = w.run }
 end
 
 local function Leave(w)
@@ -355,15 +358,12 @@ local function Leave(w)
 end
 
 local function Release()
-    if not pending then return end
-    local run = pending.run
-    if run.sm then
-        pending = nil
-    elseif not Alerts.Quiet() then
-        run.sm = true
-        ShowCard(pending)
-        pending = nil
-    end
+    while pending[1] and pending[1].run.sm do tremove(pending, 1) end
+    local w = pending[1]
+    if not w or Alerts.Quiet() or (card and card:IsShown()) then return end
+    tremove(pending, 1)
+    w.run.sm = true
+    ShowCard(w)
 end
 
 local function Keep(active)
@@ -377,19 +377,21 @@ end
 
 function Tick()
     if not Enabled() then
-        watch, pending = nil, nil
+        watch = nil
+        wipe(pending)
         if frame then frame:Hide() end
         if card then Alerts.Dismiss(card) end
         Keep(false)
         return
     end
+    if ns.opt.paused then return end
     local inst, rec, run = Dg.Live()
     if inst and rec and run then
         if watch and watch.run ~= run then Leave(watch) end
         Remember(inst, rec, run)
         Order(inst, rec, run)
         if complete then Offer(watch) end
-        if dismissed ~= run.t then
+        if not run.hid then
             if not frame then Make() end
             Draw(inst, rec, run)
             frame:Show()
@@ -402,7 +404,7 @@ function Tick()
         watch = nil
     end
     Release()
-    Keep(inst ~= nil or pending ~= nil)
+    Keep(inst ~= nil or pending[1] ~= nil)
 end
 
 --- The settings switch changed: show or hide the timer for the run in progress.

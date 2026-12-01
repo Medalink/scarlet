@@ -592,7 +592,8 @@ local function SettingsPage(parent)
         Toggle(left, -44, "Turn on combat logging at login", function() return opt.combatLog end,
             function(v) opt.combatLog = v end),
         Toggle(left, -88, "Show login message", function() return opt.chat end, function(v) opt.chat = v end),
-        Toggle(left, -132, "Pause recording", function() return opt.paused end, function(v) opt.paused = v end),
+        Toggle(left, -132, "Pause recording", function() return opt.paused end,
+            function(v) ns.Dg.Pause(v) opt.paused = v end),
         Toggle(left, -176, "Show recording icon", function() return opt.icon ~= false end,
             function(v) opt.icon = v end),
         Toggle(left, -220, "Take screenshots at key moments", function() return opt.shots end,
@@ -1362,6 +1363,7 @@ SlashCmdList.SCARLET = function(msg)
     elseif cmd == "perf" then
         Perf(arg)
     elseif cmd == "pause" then
+        ns.Dg.Pause(not ns.opt.paused)
         ns.opt.paused = not ns.opt.paused
         ns.Print(ns.opt.paused and "paused." or "recording.")
         ns.RefreshStatus()

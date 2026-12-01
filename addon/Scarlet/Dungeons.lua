@@ -22,6 +22,7 @@
 ---@field g number? copper earned inside
 ---@field ref DungeonBest? the record's pb when the run began, kept on the newest run only
 ---@field sm true? the summary card was shown for this run
+---@field hid true? the player hid the split timer for this run
 
 ---@class DungeonRecord
 ---@field name string? the instance's name as the client gave it
@@ -124,7 +125,8 @@ local function StartRun(rec, name)
     rec.runs = rec.runs + 1
     local recent = Table(rec, "recent")
     if recent[1] then recent[1].k, recent[1].ref = nil, nil end
-    tinsert(recent, 1, { t = time(), s = 0, b = 0, d = 0, u = time(), k = {}, ref = rec.pb })
+    local ref = rec.pb or (rec.best and { s = rec.best, at = {} }) or nil
+    tinsert(recent, 1, { t = time(), s = 0, b = 0, d = 0, u = time(), k = {}, ref = ref })
     while #recent > RECENT do tremove(recent) end
     if name then rec.name = name end
 end
@@ -244,6 +246,15 @@ function Dg.Get(inst)
     local ch = ns.char
     local all = ch and ch.dg
     return type(all) == "table" and all[inst] or nil
+end
+
+--- Recording pauses (on) or resumes: the time inside is banked up to the pause, and the paused time is never counted.
+function Dg.Pause(on)
+    if on then
+        Bank()
+    elseif since then
+        since = GetTime()
+    end
 end
 
 --- The instance you are in, its record and its newest run, with the time inside banked up to now. Nothing outside one.
