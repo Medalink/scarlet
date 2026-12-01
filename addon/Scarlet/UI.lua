@@ -610,6 +610,8 @@ local function SettingsPage(parent)
             function(v) opt.tooltips = v end),
         Toggle(right, -220, "Warn about deadly places and creatures", function() return opt.danger ~= false end,
             function(v) opt.danger = v end),
+        Toggle(right, -264, "Show death places on the world map", function() return not ns.Map or ns.Map.Shown("deaths") end,
+            function(v) if ns.Map then ns.Map.SetLayer("deaths", v) end end),
     }
     local save = Button(left, "Save chunk now", 150, function()
         SlashCmdList.SCARLET("save")

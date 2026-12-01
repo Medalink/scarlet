@@ -168,7 +168,27 @@ end
 
 local recapWritten
 
-local function DeathRecap()
+local sessionDeaths = {}
+local SESSION_DEATHS_KEPT = 50
+local SESSION_HITS_KEPT = 5
+ns.SessionDeaths = sessionDeaths
+
+local function Whole(v)
+    return Plain(v) and type(v) == "number" and v == v and v >= 0 and v or 0
+end
+
+local function Remember(died, i, e, spell, who, k)
+    local id, amount = Whole(spell), Whole(e.amount)
+    if i == 1 then
+        died.spell, died.amount = id, amount
+        if k and k[1] == "c" and who then
+            died.killer, died.npc = who, Whole(k[6])
+        end
+    end
+    if i <= SESSION_HITS_KEPT then table.insert(died.hits, 1, { id, amount }) end
+end
+
+local function DeathRecap(died)
     local recap = C_DeathRecap
     if not recap or not recap.GetRecapEvents then return end
     local ok, events = pcall(recap.GetRecapEvents)
@@ -193,6 +213,7 @@ local function DeathRecap()
             local t = N(e.timestamp)
             local who = Str(src)
             local k = i == 1 and who and killers[who]
+            if died then Remember(died, i, e, spell, who, k) end
             local when = (t ~= "" and last > 0) and ns.Round1(last - t) or ""
             local event = Str(e.event) or ""
             local environmental = event == ENVIRONMENT_EVENT or IsTrue(e.isEnvironmental)
@@ -214,10 +235,17 @@ function H.PLAYER_DEAD()
     diedAt = now
     local m, x, y = MapPoint()
     Emit("DL", m, x, y)
+    local died
+    if m then
+        died = { t = time(), char = ns.charKey, level = Whole(UnitLevel("player")), map = m, x = x, y = y,
+            npc = 0, killer = "", spell = 0, amount = 0, hits = {} }
+        table.insert(sessionDeaths, 1, died)
+        sessionDeaths[SESSION_DEATHS_KEPT + 1] = nil
+    end
     LookAround()
     ns.AutoShot("de")
     C_Timer.After(1, function()
-        pcall(DeathRecap)
+        pcall(DeathRecap, died)
         wipe(killers)
     end)
 end

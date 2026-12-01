@@ -20,6 +20,7 @@ ns.Map = M
 -- Layers, in the order of the app's Survey look. `on` is the default.
 local LAYERS = {
     { id = "trail", label = "Trail walked", on = true },
+    { id = "deaths", label = "Death places", on = true },
 }
 local DEFAULT = {}
 for _, L in ipairs(LAYERS) do DEFAULT[L.id] = L.on end
@@ -59,6 +60,12 @@ local function AnyOn()
         if On(LAYERS[i].id) then return true end
     end
     return false
+end
+
+local function PinsWanted() return Drawing() and On("deaths") end
+
+local function TrailWanted(mode)
+    return Drawing() and On("trail") and (mode == "openmap" or On("blizzard"))
 end
 
 -- OpenMap -----------------------------------------------------------------------------------
@@ -221,6 +228,150 @@ local function TrailOf(arr, a)
     end
 end
 
+local PIN_SIZE, MAX_PINS = 14, 260
+local SAME_DEATH_SECONDS = 120
+local TIP_HITS = 5
+local TIP_DIM = 0.62
+local pins, nPins, shownPins = {}, 0, 0
+
+local function SpellOf(id)
+    if type(id) ~= "number" or id <= 0 then return nil end
+    local api = _G.C_Spell
+    local get = (api and api.GetSpellName) or _G.GetSpellInfo
+    if type(get) ~= "function" then return nil end
+    local ok, name = pcall(get, id)
+    if ok and type(name) == "string" and name ~= "" then return name end
+end
+
+local function Blow(spell, amount)
+    local text = SpellOf(spell)
+    if type(amount) == "number" and amount > 0 then
+        local n = ns.UI and ns.UI.Num(amount) or tostring(amount)
+        text = text and (text .. " " .. n) or n
+    end
+    return text
+end
+
+local function ShowPin(pin)
+    local d = pin.rec
+    if type(d) ~= "table" then return end
+    local tip = _G.GameTooltip
+    tip:SetOwner(pin, "ANCHOR_RIGHT")
+    tip:AddLine("Died " .. ns.Ago(d.t), 1, 1, 1)
+    local who = type(d.char) == "string" and ns.DisplayName(d.char) or nil
+    local level = type(d.level) == "number" and d.level > 0 and ("level " .. d.level) or nil
+    if who or level then
+        tip:AddLine((who and level) and (who .. " · " .. level) or who or level, TIP_DIM, TIP_DIM, TIP_DIM)
+    end
+    if type(d.killer) == "string" and d.killer ~= "" then
+        tip:AddLine("Killed by " .. d.killer, TIP_DIM, TIP_DIM, TIP_DIM)
+    end
+    local blow = Blow(d.spell, d.amount)
+    if blow then tip:AddLine("Killing blow: " .. blow, TIP_DIM, TIP_DIM, TIP_DIM) end
+    local hits = type(d.hits) == "table" and d.hits or nil
+    if hits and #hits > 0 then
+        local shown = {}
+        for i = math.max(1, #hits - TIP_HITS + 1), #hits do
+            local h = hits[i]
+            local text = type(h) == "table" and Blow(h[1], h[2])
+            if text then shown[#shown + 1] = text end
+        end
+        if #shown > 0 then tip:AddLine("Last hits: " .. table.concat(shown, ", "), TIP_DIM, TIP_DIM, TIP_DIM) end
+    end
+    tip:Show()
+end
+
+local function PinLine(pin, layer, sub, thickness, r, g, b, a, from, to, dx, dy)
+    local ln = pin:CreateLine(nil, layer, nil, sub)
+    ln:SetThickness(thickness)
+    ln:SetColorTexture(r, g, b, a)
+    ln:SetStartPoint(from, pin, dx, dy)
+    ln:SetEndPoint(to, pin, -dx, -dy)
+    return ln
+end
+
+local function NewPin()
+    local pin = CreateFrame("Button", nil, ov)
+    pin:SetSize(PIN_SIZE, PIN_SIZE)
+    pin:EnableMouse(true)
+    local mark = LINE.trail
+    PinLine(pin, "OVERLAY", 0, 4, 0, 0, 0, 0.6, "TOPLEFT", "BOTTOMRIGHT", 3, -3)
+    PinLine(pin, "OVERLAY", 0, 4, 0, 0, 0, 0.6, "TOPRIGHT", "BOTTOMLEFT", -3, -3)
+    pin.a = PinLine(pin, "OVERLAY", 1, 2, mark.r, mark.g, mark.b, 1, "TOPLEFT", "BOTTOMRIGHT", 3, -3)
+    pin.b = PinLine(pin, "OVERLAY", 1, 2, mark.r, mark.g, mark.b, 1, "TOPRIGHT", "BOTTOMLEFT", -3, -3)
+    pin:SetScript("OnEnter", function(self)
+        self.a:SetColorTexture(1, 1, 1, 1)
+        self.b:SetColorTexture(1, 1, 1, 1)
+        local ok, err = pcall(ShowPin, self)
+        if not ok then M.error = err end
+    end)
+    pin:SetScript("OnLeave", function(self)
+        self.a:SetColorTexture(mark.r, mark.g, mark.b, 1)
+        self.b:SetColorTexture(mark.r, mark.g, mark.b, 1)
+        _G.GameTooltip:Hide()
+    end)
+    pin:SetScript("OnHide", function(self)
+        if _G.GameTooltip:GetOwner() == self then _G.GameTooltip:Hide() end
+    end)
+    return pin
+end
+
+local function PinAt(cx, cy, rec)
+    if nPins >= MAX_PINS then return end
+    nPins = nPins + 1
+    if nPins > shownPins then shownPins = nPins end
+    local pin = pins[nPins]
+    if not pin then
+        pin = NewPin()
+        pins[nPins] = pin
+    end
+    pin.rec = rec
+    pin:ClearAllPoints()
+    pin:SetPoint("CENTER", ov, "TOPLEFT", cx, -cy)
+    if not pin:IsShown() then pin:Show() end
+end
+
+local function HideRestPins()
+    for i = nPins + 1, shownPins do
+        pins[i]:Hide()
+        pins[i].rec = nil
+    end
+    shownPins = nPins
+end
+
+local function Recorded(mine, d)
+    if not mine or type(d.t) ~= "number" then return false end
+    for i = 1, #mine do
+        local m = mine[i]
+        if type(m) == "table" and type(m.t) == "number" then
+            if m.t < d.t - SAME_DEATH_SECONDS then return false end
+            if m.char == d.char and m.map == d.map and math.abs(m.t - d.t) <= SAME_DEATH_SECONDS then return true end
+        end
+    end
+    return false
+end
+
+local function PlacePin(d, mode, api, host)
+    if type(d) ~= "table" or type(d.map) ~= "number" or type(d.x) ~= "number" or type(d.y) ~= "number" then return end
+    local a = Affine(mode, api, host, d.map)
+    if not a then return end
+    PinAt((a[1] + d.x / 10000 * a[3]) * PW, (a[2] + d.y / 10000 * a[4]) * PH, d)
+end
+
+local function PinsOf(mode, api, host)
+    local world = _G.ScarletWorld
+    local mine = type(world) == "table" and type(world.mine) == "table" and world.mine or nil
+    local live = ns.SessionDeaths
+    if type(live) == "table" then
+        for i = 1, #live do
+            if not Recorded(mine, live[i]) then PlacePin(live[i], mode, api, host) end
+        end
+    end
+    if mine then
+        for i = 1, #mine do PlacePin(mine[i], mode, api, host) end
+    end
+end
+
 local function Hide()
     if ov then ov:Hide() end
 end
@@ -238,7 +389,8 @@ local function Draw()
     if not (map and map:IsShown() and AnyOn()) then return Hide() end
     local mode, api = ModeNow()
     M.mode = mode
-    if mode == "blizzard" and not On("blizzard") then return Hide() end
+    local trailOn, pinsOn = TrailWanted(mode), PinsWanted()
+    if not (trailOn or pinsOn) then return Hide() end
     local canvas = map:GetCanvas()
     local host = map:GetMapID()
     if not canvas or not host then return Hide() end
@@ -282,18 +434,23 @@ local function Draw()
     X0, Y0, X1, Y1 = vx0 * PW, vy0 * PH, vx1 * PW, vy1 * PH
     nLines = 0
 
-    local stores = ns.MapData.stores
-    nowT = time()
-    for s = #stores, 1, -1 do
-        for mapID, ms in pairs(stores[s].maps) do
-            local a = Affine(mode, api, host, mapID)
-            if a and ms.trail and a[1] + a[3] >= vx0 and a[1] <= vx1 and a[2] + a[4] >= vy0 and a[2] <= vy1 then
-                TrailOf(ms.trail, a)
+    if trailOn then
+        local stores = ns.MapData.stores
+        nowT = time()
+        for s = #stores, 1, -1 do
+            for mapID, ms in pairs(stores[s].maps) do
+                local a = Affine(mode, api, host, mapID)
+                if a and ms.trail and a[1] + a[3] >= vx0 and a[1] <= vx1 and a[2] + a[4] >= vy0 and a[2] <= vy1 then
+                    TrailOf(ms.trail, a)
+                end
             end
         end
     end
     trailDrawn = nLines
     HideRest()
+    nPins = 0
+    if pinsOn then PinsOf(mode, api, host) end
+    HideRestPins()
 end
 M.Draw = Draw
 
@@ -319,6 +476,15 @@ local function Moved()
     return true
 end
 
+local function DrawNow()
+    local ok, err = pcall(Draw)
+    if not ok then
+        M.error = err
+        Hide()
+        if ns.Print then ns.Print("the map layers stopped: " .. tostring(err)) end
+    end
+end
+
 local function Tick(_, elapsed)
     acc = acc + elapsed
     if M.mode == "blizzard" then
@@ -334,7 +500,7 @@ local function Tick(_, elapsed)
         if changed and (not more or GetTime() - lastDraw >= BUILD_REDRAW) then dirty = true end
     elseif acc >= STALE_CHECK then
         acc = 0
-        if ns.MapData.Stale() then
+        if TrailWanted(M.mode) and ns.MapData.Stale() then
             local changed, more = ns.MapData.Pump(4)
             busy = more
             if changed then dirty = true end
@@ -360,7 +526,7 @@ function M.Stop()
 end
 
 local function Start()
-    dirty, busy, acc = true, true, 0
+    dirty, busy, acc = true, TrailWanted((ModeNow())), 0
     if not running then
         running = true
         driver:SetScript("OnUpdate", ns.Perf.Fn("Map:Update", Tick))
@@ -370,6 +536,7 @@ end
 -- Callbacks from OpenMap, registered the first time the map opens with a layer on.
 function M:OnView()
     dirty = true
+    if not running then DrawNow() end
 end
 
 local Refresh
@@ -416,9 +583,11 @@ end
 
 local function SetMaster(v) Set("blizzard", v) end
 local function SetLayer(id, v) Set(id, v) end
+M.SetLayer = SetLayer
 
 -- What a layer's switch shows: off while drawing is off.
 local function Shown(id) return Drawing() and On(id) end
+M.Shown = Shown
 
 local function BuildSwitch(map)
     local anchor = map.ScrollContainer or map
@@ -435,7 +604,7 @@ end
 local function UpdateSwitch(map, mode)
     if mode == "blizzard" and map and map:IsShown() then
         if not sw then BuildSwitch(map) end
-        sw:SetChecked(AnyOn() and On("blizzard"))
+        sw:SetChecked(TrailWanted("blizzard"))
         sw:Show()
     elseif sw then
         sw:Hide()
@@ -454,8 +623,14 @@ Refresh = function()
     Arm()
     local mode = ModeNow()
     UpdateSwitch(map, mode)
-    if AnyOn() and (mode == "openmap" or On("blizzard")) and ns.db and ns.charKey then
-        Start()
+    local trail = TrailWanted(mode)
+    if (trail or PinsWanted()) and ns.db and ns.charKey then
+        if trail then
+            Start()
+        else
+            M.Stop()
+            DrawNow()
+        end
     else
         M.Stop()
         Hide()
@@ -468,7 +643,10 @@ local function OnHide()
     M.Stop()
     Hide()
 end
-local function OnMapChanged() dirty = true end
+local function OnMapChanged()
+    dirty = true
+    if not running then DrawNow() end
+end
 
 local hooked = false
 local function HookMap()
