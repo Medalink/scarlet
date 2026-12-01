@@ -133,10 +133,37 @@ local function GearEntry(slot, link)
     return slot .. ":" .. id .. ":" .. (tonumber(enchant) or 0) .. ":" .. (tonumber(suffix) or 0)
 end
 
+local honorWritten = {}
+
+local function WriteHonor(who)
+    if not who.ready or not who.honor or honorWritten[who.name] then return end
+    honorWritten[who.name] = true
+    local h = who.honor
+    local ok, achPoints, members = false, nil, nil
+    local info = C_PaperDollInfo
+    if info and info.GetInspectGuildInfo then ok, achPoints, members = pcall(info.GetInspectGuildInfo, who.unit) end
+    if not ok then achPoints, members = nil, nil end
+    Emit("IH", who.name, h[5] or "", h[1] or "", h[7] or "", h[8] or "", h[9] or "", Num(members) or "",
+        Num(achPoints) or "")
+end
+
+function H.INSPECT_HONOR_UPDATE()
+    local who = inspected
+    if not who or not who.guid or not _G.GetInspectHonorData or honorWritten[who.name] then return end
+    if Call(UnitGUID, who.unit) ~= who.guid then return end
+    local ok, t1, _, _, _, t5, _, t7, t8, t9 = pcall(_G.GetInspectHonorData)
+    if not ok then return end
+    who.honor = { Num(t1), nil, nil, nil, Num(t5), nil, Num(t7), Num(t8), Num(t9) }
+    WriteHonor(who)
+end
+
 function H.INSPECT_READY(guid)
     local who = inspected
-    if not who or not who.guid or not Plain(guid) or guid ~= who.guid or gearWritten[who.name] then return end
+    if not who or not who.guid or not Plain(guid) or guid ~= who.guid then return end
     if Call(UnitGUID, who.unit) ~= who.guid then return end
+    who.ready = true
+    WriteHonor(who)
+    if gearWritten[who.name] then return end
     local items = {}
     for slot = GEAR_FIRST_SLOT, GEAR_LAST_SLOT do
         local entry = GearEntry(slot, Call(_G.GetInventoryItemLink, who.unit, slot))

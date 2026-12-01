@@ -30,7 +30,7 @@ ns.STAT_KEYS = { "kills", "blows", "casts", "deaths", "foot", "mount", "swim", "
     "soloTime", "emotes", "saidLol", "saidRip", "damage", "healing", "damageTaken", "absorbs", "interrupts",
     "dispels", "rezzes", "spiritRez", "duelsWon", "duelsLost", "discoveries", "restedXP", "breathTime", "repairs",
     "npcTalks", "abandoned", "spellsLearned", "recipes", "honorKills", "honor", "pvpTime", "screenshots", "rolls", "crafted", "ccTaken",
-    "collected" }
+    "collected", "avoidableDamage" }
 
 local DEFAULT_OPT = { path = true, combatLog = true, chat = true, paused = false, shots = false, shareLoot = true, featAlerts = "off" }
 
@@ -898,6 +898,8 @@ local UNIT_EVENTS = {
     LOSS_OF_CONTROL_ADDED = true, UNIT_STATS = true, UNIT_RESISTANCES = true, UNIT_ATTACK_POWER = true,
     UNIT_RANGED_ATTACK_POWER = true, UNIT_MAXHEALTH = true, UNIT_MAXPOWER = true, UNIT_ATTACK_SPEED = true,
     UNIT_SPELL_HASTE = true, UNIT_DEFENSE = true, PLAYER_DAMAGE_DONE_MODS = true,
+    UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_DELAYED = true, UNIT_SPELLCAST_FAILED = true,
+    UNIT_SPELLCAST_STOP = true,
 }
 
 -- Profiler -----------------------------------------------------------------------

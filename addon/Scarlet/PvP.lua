@@ -330,6 +330,43 @@ H.ZONE_CHANGED = ZonePvP
 H.ZONE_CHANGED_INDOORS = ZonePvP
 H.ZONE_CHANGED_NEW_AREA = ZonePvP
 
+local PVP_RENOWN_FACTION = 2800
+local RENOWN_DEBOUNCE = 2
+local lastPRK
+local prkQueued = false
+
+local function RenownRank(why)
+    local MF = C_MajorFactions
+    local info = MF and Call(MF.GetMajorFactionProgressionInfo, PVP_RENOWN_FACTION)
+    if type(info) ~= "table" then return end
+    local rank = Num(info.renownLevel)
+    if not rank then return end
+    local points, threshold = Num(info.renownReputationEarned) or "", Num(info.renownLevelThreshold) or ""
+    local week, prev, season = Num(info.currentWeekProgressiveMaxLevel) or "", Num(info.previousWeekProgressiveMaxLevel) or "",
+        Num(info.maxLevel) or ""
+    local key = table.concat({ rank, points, threshold, week, prev, season }, ":")
+    if key == lastPRK then return end
+    lastPRK = key
+    local total = Num(Call(MF.GetTotalReputationForRenownLevel, PVP_RENOWN_FACTION, rank)) or ""
+    local left = C_SeasonInfo and Num(Call(C_SeasonInfo.GetTimeUntilCurrentPVPSeasonEnd)) or ""
+    Emit("PRK", rank, points, threshold, week, prev, season, total, Num(Call(_G.GetCurrentArenaSeason)) or "", left, why)
+end
+
+local function RenownSoon()
+    if not seen or prkQueued then return end
+    prkQueued = true
+    C_Timer.After(RENOWN_DEBOUNCE, function()
+        prkQueued = false
+        RenownRank("c")
+    end)
+end
+
+function H.MAJOR_FACTION_RENOWN_LEVEL_CHANGED(factionID)
+    if Num(factionID) == PVP_RENOWN_FACTION then RenownSoon() end
+end
+
+H.UPDATE_FACTION = RenownSoon
+
 -- Lifecycle ----------------------------------------------------------------------------
 -- PLAYER_ENTERING_WORLD fires at every loading screen, so it also notices you left a match.
 
@@ -345,6 +382,7 @@ function H.PLAYER_ENTERING_WORLD()
         C_Timer.After(5, function()
             ScanQueues(true)
             Baseline("s")
+            RenownRank("s")
             seen = true
         end)
     end

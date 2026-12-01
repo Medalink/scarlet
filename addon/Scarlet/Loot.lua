@@ -368,6 +368,24 @@ function H.ENCOUNTER_LOOT_RECEIVED(encounterID, itemID, _, quantity, playerName,
     Emit("EL", encounterID, itemID, Num(quantity) or 1, who, Str(className) or "")
 end
 
+local hundreds, hundredCount = {}, 0
+
+function H.LOOT_HISTORY_ONE_HUNDRED_ROLL(encounterID, lootListKey)
+    if not Num(encounterID) or not Num(lootListKey) then return end
+    local key = encounterID .. ":" .. lootListKey
+    if hundreds[key] then return end
+    if hundredCount > 200 then hundreds, hundredCount = {}, 0 end
+    hundreds[key], hundredCount = true, hundredCount + 1
+    Emit("LU", "h", encounterID, lootListKey)
+end
+
+function H.SHOW_LOOT_TOAST_UPGRADE(itemLink, quantity, _, _, baseQuality)
+    local id = ItemID(itemLink)
+    if not id then return end
+    ItemName(id)
+    Emit("LU", "u", id, Num(baseQuality) or "", Num(quantity) or 1)
+end
+
 -- API probe ----------------------------------------------------------------------------
 -- PR <name> <1 or 0>, once per client build and day, for the APIs and the client format
 -- strings this file reads, so a missing one is visible in the data.

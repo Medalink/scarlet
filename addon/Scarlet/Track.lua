@@ -14,23 +14,58 @@ local H = {}
 
 local function Str(v) return Plain(v) and type(v) == "string" and v ~= "" and v or nil end
 
+local function IsTrue(v)
+    return Plain(v) and v == true
+end
+
 -- Damage meter ---------------------------------------------------------------------
--- The client's own meter replaces the combat log, which Forever blocks. After
--- each fight, out of combat (its values are secret in combat): your totals per
--- meter type (DM), your top spells for damage and healing (DS), and each other
--- group member's total (DP).
 
 local DM = C_DamageMeter
 local METERS = { -- letter, Enum.DamageMeterType field, stat key, top spells
     { "d", "DamageDone", "damage", true },
     { "h", "HealingDone", "healing", true },
-    { "t", "DamageTaken", "damageTaken", false },
-    { "a", "Absorbs", "absorbs", false },
-    { "i", "Interrupts", "interrupts", false },
-    { "x", "Dispels", "dispels", false },
+    { "t", "DamageTaken", "damageTaken", true },
+    { "a", "Absorbs", "absorbs", true },
+    { "i", "Interrupts", "interrupts", true },
+    { "x", "Dispels", "dispels", true },
+    { "v", "AvoidableDamageTaken", "avoidableDamage", true },
+    { "e", "EnemyDamageTaken", nil, false },
 }
-local TOP_SPELLS, TOP_SOURCES = 5, 10
+local TOP_SPELLS, TOP_SOURCES, TOP_ENEMIES, TOP_DEATHS = 5, 10, 5, 10
+local DISPLAY_TYPE = Enum.DamageMeterSourceDisplayType
+local ENEMY_DISPLAY = DISPLAY_TYPE and Plain(DISPLAY_TYPE.Enemy) and DISPLAY_TYPE.Enemy or 2
 local spellRows = {}
+local deathsWritten = {}
+
+local function Dashed(name)
+    return (name:gsub("[%s,:]", "-"))
+end
+
+local function SpellFlags(avoidable, deadly)
+    return (IsTrue(avoidable) and "a" or "") .. (IsTrue(deadly) and "d" or "")
+end
+
+local HIT_FLAGS = {
+    { "avoidable", "a" }, { "deadly", "d" }, { "hideCaster", "h" },
+    { "critical", "c" }, { "crushing", "r" }, { "glancing", "g" }, { "isOffHand", "o" },
+}
+
+local function HitFlags(e)
+    local out = ""
+    for _, f in ipairs(HIT_FLAGS) do
+        if IsTrue(e[f[1]]) then out = out .. f[2] end
+    end
+    return out
+end
+
+local function TargetFields(det)
+    if type(det) ~= "table" then return "", "", "" end
+    local name = Str(det.unitName)
+    if not name then return "", "", "" end
+    local class = Str(det.unitClassFilename)
+    local player = class and not IsTrue(det.isMob) and not IsTrue(det.isPet)
+    return Dashed(name), player and "p" or "c", class or ""
+end
 
 local function TopSpells(letter, current, meterType, guid)
     local ok, src = pcall(DM.GetCombatSessionSourceFromType, current, meterType, guid)
@@ -45,7 +80,69 @@ local function TopSpells(letter, current, meterType, guid)
     for i = 1, math.min(TOP_SPELLS, #spellRows) do
         local sp = spellRows[i]
         SpellName(sp.spellID)
-        Emit("DS", letter, sp.spellID, floor(sp.totalAmount))
+        local over = Plain(sp.overkillAmount) and type(sp.overkillAmount) == "number" and sp.overkillAmount > 0
+            and floor(sp.overkillAmount) or ""
+        local targetName, targetKind, targetClass = TargetFields(sp.combatSpellDetails)
+        Emit("DS", letter, sp.spellID, floor(sp.totalAmount), over, SpellFlags(sp.isAvoidable, sp.isDeadly),
+            Str(sp.creatureName) or "", targetName, targetKind, targetClass)
+    end
+end
+
+local function SegmentName()
+    local ok, list = pcall(DM.GetAvailableCombatSessions)
+    if not ok or type(list) ~= "table" then return "" end
+    local newest, id = nil, -1
+    for _, entry in ipairs(list) do
+        if type(entry) == "table" and Plain(entry.sessionID) and type(entry.sessionID) == "number" and entry.sessionID > id then
+            newest, id = entry, entry.sessionID
+        end
+    end
+    local name = newest and Str(newest.name)
+    return name and Dashed(name) or ""
+end
+
+local function EnemyBreakdown(sources)
+    local rows = {}
+    for _, src in ipairs(sources) do
+        local amount = src.totalAmount
+        if Plain(amount) and type(amount) == "number" and amount > 0 then rows[#rows + 1] = src end
+    end
+    table.sort(rows, function(a, b) return a.totalAmount > b.totalAmount end)
+    local out = {}
+    for i = 1, math.min(TOP_ENEMIES, #rows) do
+        local src = rows[i]
+        local npc = Plain(src.sourceCreatureID) and type(src.sourceCreatureID) == "number" and src.sourceCreatureID > 0
+            and src.sourceCreatureID
+        local who = npc or Str(src.classFilename) or "p"
+        out[#out + 1] = who .. ":" .. floor(src.totalAmount)
+    end
+    return table.concat(out, ",")
+end
+
+local function DeathMeter(current)
+    local deaths = Enum.DamageMeterType.Deaths
+    local recap = C_DeathRecap
+    if not deaths or not recap or not recap.GetRecapEvents then return end
+    local ok, s = pcall(DM.GetCombatSessionFromType, current, deaths)
+    if not ok or type(s) ~= "table" or type(s.combatSources) ~= "table" then return end
+    local written = 0
+    for _, src in ipairs(s.combatSources) do
+        local id = src.deathRecapID
+        local name = Str(src.name)
+        if written < TOP_DEATHS and not IsTrue(src.isLocalPlayer) and name and Plain(id) and type(id) == "number"
+            and id > 0 and not deathsWritten[id] then
+            deathsWritten[id] = true
+            written = written + 1
+            local okE, events = pcall(recap.GetRecapEvents, id)
+            local e = okE and Plain(events) and type(events) == "table" and events[1]
+            local blow = Plain(e) and type(e) == "table" and e or {}
+            local spell = blow.spellId or blow.spellID
+            if Plain(spell) and type(spell) == "number" then SpellName(spell) end
+            local function N(v) return Plain(v) and type(v) == "number" and v or "" end
+            Emit("DX", Dashed(name), Str(src.classFilename) or "", Plain(src.deathTimeSeconds) and Round1(src.deathTimeSeconds) or "",
+                N(spell), N(blow.amount), N(blow.overkill), Str(blow.sourceName) and Dashed(Str(blow.sourceName)) or "",
+                HitFlags(blow))
+        end
     end
 end
 
@@ -58,6 +155,12 @@ local function MeterSnapshot(fightSecs)
     local guid = UnitGUID("player")
     local grouped = IsInGroup()
     grouped = Plain(grouped) and grouped or false
+    local segmentSent = false
+    local function Segment()
+        if segmentSent then return "" end
+        segmentSent = true
+        return SegmentName()
+    end
     for _, m in ipairs(METERS) do
         local letter, typeName, stat, top = m[1], m[2], m[3], m[4]
         local meterType = Enum.DamageMeterType[typeName]
@@ -66,27 +169,36 @@ local function MeterSnapshot(fightSecs)
         if ok and type(s) == "table" and type(s.combatSources) == "table" then
             local secs = fightSecs or (Plain(s.durationSeconds) and s.durationSeconds) or 0
             local others = 0
-            for _, src in ipairs(s.combatSources) do
-                local total = src.totalAmount
-                if Plain(total) and total and total > 0 then
-                    if src.isLocalPlayer then
-                        local per = fightSecs and total / math.max(fightSecs, 1)
-                            or (Plain(src.amountPerSecond) and src.amountPerSecond) or 0
-                        Emit("DM", letter, floor(total), Round1(per), Round1(secs))
-                        Add(stat, total)
-                        if top then TopSpells(letter, current, meterType, guid) end
-                    elseif grouped and others < TOP_SOURCES and Plain(src.sourceDisplayType)
-                        and src.sourceDisplayType ~= 2 then -- 2 is Enum.DamageMeterSourceDisplayType.Enemy
-                        local name = Str(src.name)
-                        if name then
-                            others = others + 1
-                            Emit("DP", letter, name, Str(src.classFilename) or "", floor(total))
+            if letter == "e" then
+                local total = s.totalAmount
+                if Plain(total) and type(total) == "number" and total > 0 then
+                    Emit("DM", letter, floor(total), Round1(total / math.max(secs, 1)), Round1(secs), Segment(),
+                        EnemyBreakdown(s.combatSources))
+                end
+            else
+                for _, src in ipairs(s.combatSources) do
+                    local total = src.totalAmount
+                    if Plain(total) and total and total > 0 then
+                        if src.isLocalPlayer then
+                            local per = fightSecs and total / math.max(fightSecs, 1)
+                                or (Plain(src.amountPerSecond) and src.amountPerSecond) or 0
+                            Emit("DM", letter, floor(total), Round1(per), Round1(secs), Segment())
+                            if stat then Add(stat, total) end
+                            if top then TopSpells(letter, current, meterType, guid) end
+                        elseif grouped and others < TOP_SOURCES and Plain(src.sourceDisplayType)
+                            and src.sourceDisplayType ~= ENEMY_DISPLAY then
+                            local name = Str(src.name)
+                            if name then
+                                others = others + 1
+                                Emit("DP", letter, name, Str(src.classFilename) or "", floor(total))
+                            end
                         end
                     end
                 end
             end
         end
     end
+    DeathMeter(current)
 end
 
 local combatStart
@@ -142,14 +254,6 @@ end
 local function LookAround()
     wipe(killers)
     for i = 1, #KILLER_UNITS do Look(KILLER_UNITS[i]) end
-end
-
-local function IsTrue(v)
-    return Plain(v) and v == true
-end
-
-local function HitFlags(e)
-    return (IsTrue(e.avoidable) and "a" or "") .. (IsTrue(e.deadly) and "d" or "") .. (IsTrue(e.hideCaster) and "h" or "")
 end
 
 local function RecapFieldsProbe(e)
@@ -214,15 +318,19 @@ local function DeathRecap(died)
             local who = Str(src)
             local k = i == 1 and who and killers[who]
             if died then Remember(died, i, e, spell, who, k) end
+            local guid = i == 1 and Str(e.sourceGUID)
+            local fromGuid = guid and (guid:find("^Creature%-") or guid:find("^Vehicle%-")) and "c"
+                or guid and guid:find("^Player%-") and "p" or nil
+            local killerKey = fromGuid == "c" and ns.CorpseKey(guid) or ""
             local when = (t ~= "" and last > 0) and ns.Round1(last - t) or ""
             local event = Str(e.event) or ""
             local environmental = event == ENVIRONMENT_EVENT or IsTrue(e.isEnvironmental)
             Emit("DR", Plain(spell) and spell or "?", Plain(amount) and amount or "?",
                 who or "", environmental and 1 or 0,
                 i, N(e.overkill), N(e.currentHP), maxHP, when, N(e.school),
-                k and k[1] or "", k and k[2] or "", k and k[3] or "", k and k[4] or "", k and k[5] or "",
+                k and k[1] or fromGuid or "", k and k[2] or "", k and k[3] or "", k and k[4] or "", k and k[5] or "",
                 i == 1 and #events or "", event, Str(e.environmentalType) or "", N(e.absorbed), N(e.resisted),
-                N(e.blocked), HitFlags(e), k and k[6] or "")
+                N(e.blocked), HitFlags(e), k and k[6] or (fromGuid == "c" and NpcID(guid)) or "", killerKey)
         end
     end
 end
@@ -654,17 +762,30 @@ end
 
 -- PvP: honor, honorable kills, flagged time ---------------------------------------
 
-local lastHK
-local function HonorKills()
-    local hk = GetPVPLifetimeStats()
+local lastHK, lastDK, lastRank
+
+local function LifetimeNumbers()
+    local n, hk, second, third = select("#", GetPVPLifetimeStats()), GetPVPLifetimeStats()
     if not Plain(hk) or type(hk) ~= "number" then return end
-    if lastHK and hk > lastHK then
-        Emit("HK", hk, hk - lastHK)
-        Add("honorKills", hk - lastHK)
-    end
-    lastHK = hk
+    local dk, rank = "", second
+    if n >= 3 then dk, rank = second, third end
+    dk = Plain(dk) and type(dk) == "number" and dk or ""
+    rank = Plain(rank) and type(rank) == "number" and rank or ""
+    return hk, dk, rank
 end
-H.PLAYER_PVP_KILLS_CHANGED = HonorKills
+
+local function HonorKills(baseline)
+    local hk, dk, rank = LifetimeNumbers()
+    if not hk then return end
+    local gained = lastHK and hk > lastHK and hk - lastHK or 0
+    local function Above0(v) return type(v) == "number" and v > 0 end
+    local changed = gained > 0 or (lastHK ~= nil and (dk ~= lastDK or rank ~= lastRank))
+        or (baseline == true and lastHK == nil and (Above0(hk) or Above0(dk) or Above0(rank)))
+    if changed then Emit("HK", hk, gained, dk, rank) end
+    if gained > 0 then Add("honorKills", gained) end
+    lastHK, lastDK, lastRank = hk, dk, rank
+end
+H.PLAYER_PVP_KILLS_CHANGED = function() HonorKills() end
 
 -- The honorable kill messages name the victim and, with a rank system, the victim's rank:
 -- "<name> dies, honorable kill Rank: <rank> (Estimated Honor Points: <n>)".
@@ -867,8 +988,7 @@ function H.PLAYER_ENTERING_WORLD()
         local okH, hardcore = pcall(rules.IsHardcoreActive)
         Emit("GR", okP and preset or "", okH and (hardcore and 1 or 0) or "")
     end
-    local hk = GetPVPLifetimeStats()
-    if Plain(hk) then lastHK = hk end
+    HonorKills(true)
     PvPFlag()
     H.UNIT_PET()
     Durability()

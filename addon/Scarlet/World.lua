@@ -571,6 +571,25 @@ function H.SCENARIO_CRITERIA_UPDATE(criteriaID)
     end
 end
 
+local lastDay
+
+local function DayNight(why, isDay)
+    if why == "s" then isDay = Call(C_DateAndTime and C_DateAndTime.IsDayTime) end
+    if not Plain(isDay) or type(isDay) ~= "boolean" then return end
+    local day = isDay and 1 or 0
+    if day == lastDay then return end
+    lastDay = day
+    Emit("DLN", day, why)
+end
+
+function H.DIEL_CYCLE_CHANGED(isDay)
+    DayNight("c", isDay)
+end
+
+function H.SHARD_TRANSFER_IMMINENT() Emit("SHD", "i") end
+function H.SHARD_TRANSFER() Emit("SHD", "t") end
+function H.SHARD_TRANSFER_CANCELLED() Emit("SHD", "x") end
+
 -- Lifecycle -------------------------------------------------------------------------------------
 
 local entered = false
@@ -587,6 +606,7 @@ function H.PLAYER_ENTERING_WORLD()
         Scenario()
         Vignettes()
         Pois()
+        DayNight("s")
     end)
 end
 

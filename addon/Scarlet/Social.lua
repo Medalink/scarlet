@@ -921,9 +921,116 @@ for event, kind in pairs(CHAT) do
     end
 end
 
+local GPX = { loot = 0, achievements = 0, channels = nil, voice = nil }
+local GPX_BUILTIN = {
+    General = true, Trade = true, LocalDefense = true, WorldDefense = true, LookingForGroup = true,
+    GuildRecruitment = true, Services = true, HardcoreDeaths = true,
+}
+local GPX_WINDOW = 300
+
+function GPX.Flush()
+    if GPX.loot + GPX.achievements == 0 then return end
+    local now = GetTime()
+    Emit("GPX", "g", GPX.loot, GPX.achievements, GPX.start and math.floor(now - GPX.start + 0.5) or "")
+    GPX.loot, GPX.achievements, GPX.start = 0, 0, nil
+    lastAt.GPX = now
+end
+
+function GPX.Count(key)
+    GPX[key] = GPX[key] + 1
+    if not GPX.start then GPX.start = GetTime() end
+    if not lastAt.GPX then lastAt.GPX = GPX.start end
+    if GetTime() - lastAt.GPX >= GPX_WINDOW then GPX.Flush() end
+end
+
+function H.CHAT_MSG_GUILD_ITEM_LOOTED() GPX.Count("loot") end
+function H.CHAT_MSG_GUILD_ACHIEVEMENT() GPX.Count("achievements") end
+
+function GPX.Muted()
+    local VC = C_VoiceChat
+    return Flag(Call(VC and VC.IsMuted))
+end
+
+function GPX.Left(channelID)
+    local v = GPX.voice
+    if not v then return end
+    if channelID ~= nil and v.id ~= Num(channelID) then return end
+    GPX.voice = nil
+    Emit("GPX", "v", 0, v.kind, GPX.Muted(), math.floor(GetTime() - v.t0 + 0.5))
+end
+
+function GPX.Joined(channelID, channelType)
+    local id = Num(channelID)
+    if GPX.voice then
+        if id and GPX.voice.id == id then return end
+        GPX.Left()
+    end
+    GPX.voice = { id = id, kind = Num(channelType) or "", t0 = GetTime() }
+    Emit("GPX", "v", 1, GPX.voice.kind, GPX.Muted(), "")
+end
+
+function H.VOICE_CHAT_CHANNEL_JOINED(_, channelID, channelType)
+    GPX.Joined(channelID, channelType)
+end
+
+function H.VOICE_CHAT_CHANNEL_ACTIVATED(channelID)
+    local VC = C_VoiceChat
+    GPX.Joined(channelID, VC and Call(VC.GetActiveChannelType))
+end
+
+function H.VOICE_CHAT_CHANNEL_DEACTIVATED(channelID)
+    GPX.Left(channelID)
+end
+
+function H.VOICE_CHAT_MUTED_CHANGED(isMuted)
+    Emit("GPX", "v", "m", GPX.voice and GPX.voice.kind or "", Flag(isMuted), "")
+end
+
+function GPX.VoiceBaseline()
+    local VC = C_VoiceChat
+    if GPX.voice or not VC then return end
+    local id = Num(Call(VC.GetActiveChannelID))
+    if id then GPX.Joined(id, Call(VC.GetActiveChannelType)) end
+end
+
+--- Flushes pending guild pulse counts and closes any active voice channel before ES at logout.
+function ns.WriteLogoutSocial()
+    GPX.Flush()
+    GPX.Left()
+end
+
+function H.INSTANCE_LEAVER_STATUS_CHANGED(isLeaver)
+    Emit("GPX", "l", Flag(isLeaver))
+end
+
+function GPX.ReadChannels()
+    local r = { pcall(_G.GetChannelList) }
+    if not r[1] then return end
+    local set = {}
+    for i = 2, #r, 3 do
+        local name = Str(r[i + 1])
+        if name then
+            local base = name:match("^(.-) %- ") or name
+            set[GPX_BUILTIN[base] and base or "custom"] = true
+        end
+    end
+    local names = {}
+    for name in pairs(set) do names[#names + 1] = name end
+    table.sort(names)
+    local list = concat(names, ",")
+    if list == GPX.channels then return end
+    GPX.channels = list
+    Emit("GPX", "c", list)
+end
+
+function H.CHANNEL_UI_UPDATE()
+    Later("channels", 3, GPX.ReadChannels)
+end
+
 -- Written before ES, which Capture writes at PLAYER_LOGOUT.
 function H.PLAYER_LEAVING_WORLD()
     Flush()
+    GPX.Flush()
 end
 
 -- Duels ---------------------------------------------------------------------------------
@@ -1158,6 +1265,8 @@ function H.PLAYER_ENTERING_WORLD()
         AlliesRead()
         Baseline("s")
         if clubsLoaded then ClubBaseline() end
+        GPX.VoiceBaseline()
+        Later("channels", 2, GPX.ReadChannels)
     end)
 end
 

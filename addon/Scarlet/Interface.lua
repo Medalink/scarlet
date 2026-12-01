@@ -702,6 +702,199 @@ end
 H.ADDON_ACTION_BLOCKED = Blocked("b")
 H.ADDON_ACTION_FORBIDDEN = Blocked("f")
 
+local Sys = {
+    last = {}, queued = {}, zoneAt = nil, padActive = "",
+    clicks = { l = 0, r = 0, o = 0, m = 0 }, inputAt = GetTime(),
+}
+
+local SYS_CVARS = { "autoLootDefault", "showSwingTimer", "cameraDistanceMaxZoomFactor", "SpellQueueWindow", "graphicsQuality" }
+local PF_OVER = { "CountTimeOver10Ms", "CountTimeOver50Ms", "CountTimeOver100Ms", "CountTimeOver500Ms", "CountTimeOver1000Ms" }
+local PF_TOP_ADDONS, INPUT_WINDOW, ZONE_GAP = 3, 300, 60
+local CUSTOM_LAYOUT = { [1] = "account", [2] = "character", [3] = "override" }
+local MOUSE_KIND = { LeftButton = "l", RightButton = "r" }
+
+local function Changed(slot, ...)
+    local key = concat({ ... }, ":")
+    if Sys.last[slot] == key then return false end
+    Sys.last[slot] = key
+    return true
+end
+
+local function Soon(key, delay, fn)
+    if Sys.queued[key] then return end
+    Sys.queued[key] = true
+    C_Timer.After(delay, function()
+        Sys.queued[key] = nil
+        fn()
+    end)
+end
+
+local function Metric(fn, name)
+    local enum = _G.Enum and _G.Enum.AddOnProfilerMetric
+    if type(fn) ~= "function" or not enum or enum[name] == nil then return "" end
+    local v = Num(Call(fn, enum[name]))
+    return v and Round1(v) or ""
+end
+
+local function Perf(why)
+    local P = C_AddOnProfiler
+    local net = Pack(_G.GetNetStats)
+    local fps = Num(Call(_G.GetFramerate))
+    local line = { "PF", "s", why, fps and Round1(fps) or "", net and Num(net[4]) or "", net and Num(net[5]) or "",
+        net and Num(net[2]) or "", net and Num(net[3]) or "", Flag(Call(_G.IsCpuBound)) }
+    local on = P and Call(P.IsEnabled) == true
+    if on then
+        line[#line + 1] = Metric(P.GetApplicationMetric, "SessionAverageTime")
+        line[#line + 1] = Metric(P.GetOverallMetric, "SessionAverageTime")
+        line[#line + 1] = Metric(P.GetOverallMetric, "PeakTime")
+        for i = 1, #PF_OVER do line[#line + 1] = Metric(P.GetOverallMetric, PF_OVER[i]) end
+        line[#line + 1] = Metric(P.GetOverallMetric, "EncounterAverageTime")
+    end
+    Emit(unpack(line))
+end
+
+local function TopAddons(why)
+    local P, enum = C_AddOnProfiler, _G.Enum and _G.Enum.AddOnProfilerMetric
+    if not P or not enum or Call(P.IsEnabled) ~= true then return end
+    local rows = Call(P.GetTopKAddOnsForMetric, enum.SessionAverageTime, PF_TOP_ADDONS)
+    if type(rows) ~= "table" then return end
+    local out = {}
+    for i = 1, min(#rows, PF_TOP_ADDONS) do
+        local r = rows[i]
+        local name, ms = type(r) == "table" and Str(r.addOnName), type(r) == "table" and Num(r.metricValue)
+        if name and ms then out[#out + 1] = name .. ":" .. Round1(ms) end
+    end
+    if #out > 0 then Emit("PF", "t", why, concat(out, ",")) end
+end
+
+local function Display(why)
+    local size = Pack(_G.GetPhysicalScreenSize)
+    local w, h = size and Num(size[2]) or "", size and Num(size[3]) or ""
+    local dpi = Num(Call(_G.GetScreenDPIScale))
+    local ui = UIParent and Num(Call(UIParent.GetEffectiveScale, UIParent))
+    local offset = Num(Call(_G.GetServerTime))
+    dpi, ui = dpi and Round1(dpi * 100) / 100 or "", ui and Round1(ui * 100) / 100 or ""
+    offset = offset and offset - time() or ""
+    local mac, handheld = Flag(Call(_G.IsMacClient)), Flag(Call(_G.PlatformIsHandheld))
+    if Changed("hwd", w, h, dpi, ui, mac, handheld, offset) then Emit("HW", "d", w, h, dpi, ui, mac, handheld, offset, why) end
+end
+
+local function InputDevice(why)
+    local pad = C_GamePad and Flag(Call(C_GamePad.IsEnabled)) or ""
+    local style = C_InputInterfaceStyle and Num(Call(C_InputInterfaceStyle.GetCurrentStyle)) or ""
+    if Changed("hwi", pad, Sys.padActive, style) then Emit("HW", "i", pad, Sys.padActive, style, why) end
+end
+
+local function Setup(why)
+    local globalN, charN = "", ""
+    local macros = Pack(_G.GetNumMacros)
+    if macros then globalN, charN = Num(macros[2]) or "", Num(macros[3]) or "" end
+    local bindings = Num(Call(_G.GetNumBindings)) or ""
+    local layout = ""
+    local mgr = _G.EditModeManagerFrame
+    local active = type(mgr) == "table" and type(mgr.GetActiveLayoutInfo) == "function"
+        and Call(mgr.GetActiveLayoutInfo, mgr)
+    if type(active) ~= "table" then
+        local info = C_EditMode and Call(C_EditMode.GetLayouts)
+        local presets = _G.EditModePresetLayoutManager
+        local list = type(presets) == "table" and type(presets.GetCopyOfPresetLayouts) == "function"
+            and Call(presets.GetCopyOfPresetLayouts, presets)
+        if type(info) == "table" and type(info.layouts) == "table" and Num(info.activeLayout) and type(list) == "table" then
+            local idx = info.activeLayout
+            active = idx <= #list and list[idx] or info.layouts[idx - #list]
+        end
+    end
+    if type(active) == "table" then
+        local kind = Num(active.layoutType)
+        layout = kind == 0 and Clean(active.layoutName) or CUSTOM_LAYOUT[kind] or ""
+    end
+    local cvars = {}
+    for i = 1, #SYS_CVARS do
+        local v = C_CVar and Str(Call(C_CVar.GetCVar, SYS_CVARS[i]))
+        if v then cvars[#cvars + 1] = SYS_CVARS[i] .. "=" .. v end
+    end
+    local list = concat(cvars, ",")
+    if Changed("hwu", globalN, charN, bindings, layout, list) then Emit("HW", "u", globalN, charN, bindings, layout, list, why) end
+end
+
+local function FlushInput()
+    local c, now = Sys.clicks, GetTime()
+    if c.l + c.r + c.o + c.m > 0 then Emit("INP", c.l, c.r, c.o, c.m, Round1(now - Sys.inputAt)) end
+    c.l, c.r, c.o, c.m = 0, 0, 0, 0
+    Sys.inputAt = now
+end
+
+local function CountInput(kind)
+    Sys.clicks[kind] = Sys.clicks[kind] + 1
+    if ns.CombatInput and InCombatLockdown() then ns.CombatInput(kind) end
+    if GetTime() - Sys.inputAt >= INPUT_WINDOW then FlushInput() end
+end
+
+function H.GLOBAL_MOUSE_DOWN(button)
+    CountInput(Plain(button) and MOUSE_KIND[button] or "o")
+end
+
+function H.MODIFIER_STATE_CHANGED(_, down)
+    if Plain(down) and down == 1 then CountInput("m") end
+end
+
+function H.PLAYER_DEAD()
+    if started then Perf("d") end
+end
+
+function H.ENCOUNTER_END()
+    if started then Perf("b") end
+end
+
+function H.ZONE_CHANGED_NEW_AREA()
+    local now = GetTime()
+    if not started or (Sys.zoneAt and now - Sys.zoneAt < ZONE_GAP) then return end
+    Sys.zoneAt = now
+    Perf("z")
+end
+
+--- Writes the logout lines; Capture calls it just before ES so they land inside the session.
+function ns.WriteLogoutSystem()
+    if started then
+        Perf("e")
+        TopAddons("e")
+    end
+    FlushInput()
+end
+
+function H.DISPLAY_SIZE_CHANGED()
+    if started then Soon("hwd", 2, function() Display("c") end) end
+end
+
+function H.GX_RESTARTED()
+    if started then Soon("hwd", 2, function() Display("g") end) end
+end
+
+function H.GAME_PAD_ACTIVE_CHANGED(isActive)
+    Sys.padActive = Flag(isActive)
+    if started then InputDevice("a") end
+end
+
+function H.INPUT_DEVICE_INTERFACE_TRANSITION()
+    if started then InputDevice("t") end
+end
+
+local function SetupSoon()
+    if started then Soon("hwu", 2, function() Setup("c") end) end
+end
+
+H.UPDATE_MACROS = SetupSoon
+H.UPDATE_BINDINGS = SetupSoon
+H.EDIT_MODE_LAYOUTS_UPDATED = SetupSoon
+
+local function SystemBaseline()
+    Perf("s")
+    TopAddons("s")
+    Display("s")
+    InputDevice("s")
+    Setup("s")
+end
+
 -- Lifecycle ------------------------------------------------------------------------------
 
 local entered = false
@@ -727,6 +920,7 @@ function H.PLAYER_ENTERING_WORLD()
         end
         SuperRead(true)
         Scan()
+        SystemBaseline()
     end)
 end
 

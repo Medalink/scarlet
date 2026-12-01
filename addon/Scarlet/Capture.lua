@@ -108,19 +108,46 @@ local function WorldPos()
     if Plain(x) and Plain(y) and Plain(inst) then return x, y, inst, Plain(z) and z or nil end
 end
 
+function move.Active(v)
+    return Plain(v) and v and true or false
+end
+
+function move.Seconds(v)
+    return v > 0 and Round1(v) or ""
+end
+
+function move.Extras(dt, speed)
+    local Active = move.Active
+    if speed > move.peak then move.peak = speed end
+    local falling = Active(IsFalling())
+    if falling then
+        move.fall = move.fall + dt
+        if not move.wasFalling then move.falls = move.falls + 1 end
+    end
+    move.wasFalling = falling
+    if (move.mode == "f" or move.mode == "w") and InCombatLockdown() and speed > 0 and speed < 6.8 then
+        move.snared = move.snared + dt
+    end
+    if Active(IsStealthed()) then move.stealth = move.stealth + dt end
+    if Active(IsSubmerged()) then move.submerged = move.submerged + dt end
+    if Active(IsIndoors()) then move.indoor = move.indoor + dt end
+end
+
 local function Sample()
     local now = GetTime()
     local dt = now - move.tLast
     move.tLast = now
     local x, y, inst = WorldPos()
+    local speed = GetUnitSpeed("player")
+    speed = Plain(speed) and type(speed) == "number" and speed or 0
+    move.Extras(dt, speed)
     local d
     if x and move.x and inst == move.inst then
         local dx, dy = x - move.x, y - move.y
         d = sqrt(dx * dx + dy * dy)
         if d > dt * MAX_YARDS_PER_SECOND + 5 then d = 0 end
     else
-        local speed = GetUnitSpeed("player")
-        d = (Plain(speed) and speed or 0) * dt
+        d = speed * dt
     end
     move.x, move.y, move.inst = x, y, inst
     if x then Recap.Pos(x, y, inst) end
@@ -140,6 +167,8 @@ local function StartSegment()
     local now = GetTime()
     move.on, move.mode, move.t0, move.tLast = true, Mode(), now, now
     move.yards, move.jumps, move.jumpAt = 0, 0, {}
+    move.peak, move.fall, move.falls, move.snared = 0, 0, 0, 0
+    move.stealth, move.submerged, move.indoor, move.wasFalling = 0, 0, 0, false
     move.x, move.y, move.inst = WorldPos()
 end
 
@@ -150,7 +179,10 @@ local function EndSegment()
     local yards, secs = move.yards, GetTime() - move.t0
     Add(MODE_TIME[move.mode], secs)
     if yards >= 1 then
-        Emit("W", move.mode, floor(yards + 0.5), Round1(secs), move.jumps, table.concat(move.jumpAt or {}, ","))
+        local Seconds = move.Seconds
+        Emit("W", move.mode, floor(yards + 0.5), Round1(secs), move.jumps, table.concat(move.jumpAt or {}, ","),
+            Seconds(move.peak), Seconds(move.fall), move.falls > 0 and move.falls or "", Seconds(move.snared),
+            Seconds(move.stealth), Seconds(move.submerged), Seconds(move.indoor))
         Add(MODE_STAT[move.mode], yards)
     end
 end
@@ -1382,12 +1414,37 @@ function H.CHAT_MSG_LOOT(text)
     end
 end
 
+local Aux = { timed = {} }
+
+function Aux.ReadTimers()
+    local quests = C_QuestLog and C_QuestLog.GetQuestTimers
+    local ok, list = pcall(quests)
+    if not ok or type(list) ~= "table" then return end
+    local now = GetTime()
+    for _, info in ipairs(list) do
+        if type(info) == "table" and Plain(info.questID) and Plain(info.questTimer)
+            and type(info.questID) == "number" and type(info.questTimer) == "number" then
+            Aux.timed[info.questID] = now + info.questTimer
+        end
+    end
+end
+
 function H.QUEST_ACCEPTED(questID)
     Emit("Q", 1, questID)
+    Aux.ReadTimers()
+end
+
+function H.QUEST_LOG_UPDATE()
+    local now = GetTime()
+    if Aux.readAt and now - Aux.readAt < 5 then return end
+    Aux.readAt = now
+    Aux.ReadTimers()
 end
 
 function H.QUEST_TURNED_IN(questID, xp, money)
-    Emit("Q", 2, questID, xp, money)
+    local expires = Plain(questID) and Aux.timed[questID]
+    if Plain(questID) and questID then Aux.timed[questID] = nil end
+    Emit("Q", 2, questID, xp, money, expires and math.max(0, floor(expires - GetTime() + 0.5)) or "")
     Ov.Quest()
     if Plain(questID) and Plain(xp) and xp and xp > 0 then ns.XPSource("q", questID) end
     Add("quests")
@@ -1450,7 +1507,40 @@ local function SetAFK()
     Emit("AFK", a and 1 or 0)
     if a then TimerOn("afkTime") else TimerOff("afkTime") end
 end
-H.PLAYER_FLAGS_CHANGED = SetAFK
+
+function Aux.SetDND()
+    local d = UnitIsDND("player")
+    if not Plain(d) then return end
+    d = d and true or false
+    if d == Aux.dnd then return end
+    Aux.dnd = d
+    Emit("DND", d and 1 or 0)
+end
+
+function H.PLAYER_FLAGS_CHANGED()
+    SetAFK()
+    Aux.SetDND()
+end
+
+function H.AUTOFOLLOW_BEGIN(name)
+    Aux.FollowEnd()
+    if not Plain(name) or type(name) ~= "string" or name == "" then return end
+    local who = name:gsub("%s", "-")
+    local x, y, inst = WorldPos()
+    Aux.follow = { who = who, t0 = GetTime(), x = x, y = y, inst = inst }
+    Emit("FW", 1, who)
+end
+
+function Aux.FollowEnd()
+    local f = Aux.follow
+    if not f then return end
+    Aux.follow = nil
+    local x, y, inst = WorldPos()
+    local yards = ""
+    if x and f.x and inst == f.inst then yards = floor(sqrt((x - f.x) ^ 2 + (y - f.y) ^ 2) + 0.5) end
+    Emit("FW", 0, f.who, Round1(GetTime() - f.t0), yards)
+end
+H.AUTOFOLLOW_END = Aux.FollowEnd
 
 local rested
 local function SetRested()
@@ -1682,6 +1772,7 @@ function H.PLAYER_ENTERING_WORLD(_, isReloadingUi)
         entered = true
         TimerOn("stillTime")
         SetAFK()
+        Aux.SetDND()
         SetRested()
         Roster()
         AuraScan(true)
@@ -1694,6 +1785,7 @@ function H.PLAYER_ENTERING_WORLD(_, isReloadingUi)
 end
 
 function H.PLAYER_LOGOUT()
+    Aux.FollowEnd()
     while xpPending[1] do FlushXP(table.remove(xpPending, 1)) end
     local xpNow, xpMaxNow
     if ns.Cap.Levelling() then xpNow, xpMaxNow = Num(UnitXP("player")), Num(UnitXPMax("player")) end
@@ -1716,6 +1808,8 @@ function H.PLAYER_LOGOUT()
             Emit("RO", rest or 0, xpMax or 0, resting and 1 or 0)
         end
     end
+    if ns.WriteLogoutSocial then ns.WriteLogoutSocial() end
+    if ns.WriteLogoutSystem then ns.WriteLogoutSystem() end
     Emit("ES")
     if ns.sessionG then Add("tracked", GetTime() - ns.sessionG) end
     ns.Seal(true)

@@ -597,7 +597,11 @@ PetSoon = function()
     C_Timer.After(3, PetRead)
 end
 
-H.UNIT_PET = PetSoon
+function H.UNIT_PET()
+    PetSoon()
+    SxDirty("o")
+end
+function H.PET_STATS_UPDATE() SxDirty("o") end
 H.UNIT_PET_EXPERIENCE = PetSoon
 H.UNIT_HAPPINESS = PetSoon
 H.UNIT_PET_TRAINING_POINTS = PetSoon
@@ -778,7 +782,72 @@ local SX_STATS = {
     { "ilvlall", function() return NthNum(1, _G.GetAverageItemLevel) end },
     { "ilvlpvp", function() return NthNum(3, _G.GetAverageItemLevel) end },
     { "ilvlmin", function() return PAPER and Call(PAPER.GetMinItemLevel) end },
+    { "blockval", function() return Call(_G.GetShieldBlock) end },
+    { "ohswing", function() return NthNum(2, _G.UnitAttackSpeed, "player") end },
+    { "rswing", function() return NthNum(3, _G.UnitAttackSpeed, "player") end },
+    { "castregen", function() return NthNum(2, _G.GetManaRegen) end },
+    { "hpregen", function() return Call(_G.GetHealthRegen) end },
+    { "spregen", function() return Call(_G.GetManaRegenFromSpirit) end },
+    { "rhasteammo", function() return NthNum(2, _G.GetRangedHaste) end },
+    { "ohexp", function() return NthNum(2, _G.GetExpertise) end },
+    { "rexp", function() return NthNum(3, _G.GetExpertise) end },
+    { "armormit", function()
+        local armor = NthNum(2, _G.UnitArmor, "player")
+        local level = Num(Call(_G.UnitEffectiveLevel, "player"))
+        local fraction = armor and level and PAPER and Num(Call(PAPER.GetArmorEffectiveness, armor, level))
+        return fraction and fraction * 100
+    end },
 }
+
+local SX_HIT = {
+    { "mhit", "CR_HIT_MELEE", function() return Call(_G.GetHitModifier) end },
+    { "ohhit", "CR_HIT_MELEE", function() return Call(_G.GetOffhandHitModifier) end },
+    { "rhit", "CR_HIT_RANGED", function() return Call(_G.GetRangedHitModifier) end },
+    { "sphit", "CR_HIT_SPELL", function() return Call(_G.GetSpellHitModifier) end },
+}
+for _, h in ipairs(SX_HIT) do
+    SX_STATS[#SX_STATS + 1] = { h[1], function()
+        local rating = Num(_G[h[2]])
+        local bonus = rating and Num(Call(_G.GetCombatRatingBonus, rating))
+        if bonus then return bonus + (Num(h[3]()) or 0) end
+    end }
+end
+
+local SX_SCHOOLS = { { "holy", 2 }, { "fire", 3 }, { "nature", 4 }, { "frost", 5 }, { "shadow", 6 }, { "arcane", 7 } }
+for _, s in ipairs(SX_SCHOOLS) do
+    SX_STATS[#SX_STATS + 1] = { "sp" .. s[1], function() return Call(_G.GetSpellBonusDamage, s[2]) end }
+    SX_STATS[#SX_STATS + 1] = { "scrit" .. s[1], function() return Call(_G.GetSpellCritChance, s[2]) end }
+end
+
+local function PetOut()
+    local exists = UnitExists("pet")
+    return Plain(exists) and exists == true
+end
+
+local SX_PET = {
+    { "petstr", function() return NthNum(2, _G.UnitStat, "pet", 1) end },
+    { "petagi", function() return NthNum(2, _G.UnitStat, "pet", 2) end },
+    { "petsta", function() return NthNum(2, _G.UnitStat, "pet", 3) end },
+    { "petint", function() return NthNum(2, _G.UnitStat, "pet", 4) end },
+    { "petspi", function() return NthNum(2, _G.UnitStat, "pet", 5) end },
+    { "petarmor", function() return NthNum(2, _G.UnitArmor, "pet") end },
+    { "pethp", function() return Call(_G.UnitHealthMax, "pet") end },
+    { "petmp", function() return Call(_G.UnitPowerMax, "pet") end },
+    { "petap", function()
+        local r = Pack(_G.UnitAttackPower, "pet")
+        local base, plus, minus = r and Num(r[2]), r and Num(r[3]), r and Num(r[4])
+        if base and plus and minus then return base + plus + minus end
+    end },
+    { "petcrit", function() return NthNum(1, _G.GetPetCritChance) end },
+    { "petscrit", function() return NthNum(2, _G.GetPetCritChance) end },
+    { "pethaste", function() return Call(_G.GetPetMeleeHaste) end },
+    { "petdmin", function() return NthNum(1, _G.UnitDamage, "pet") end },
+    { "petdmax", function() return NthNum(2, _G.UnitDamage, "pet") end },
+}
+for _, p in ipairs(SX_PET) do
+    local get = p[2]
+    SX_STATS[#SX_STATS + 1] = { p[1], function() if PetOut() then return get() end end }
+end
 
 local sx                 -- key -> last value written; nil until the baseline
 local sxWhy
