@@ -62,7 +62,9 @@ local function AnyOn()
     return false
 end
 
-local function PinsWanted() return Drawing() and On("deaths") end
+local function PinsWanted(mode)
+    return Drawing() and On("deaths") and (mode == "openmap" or On("blizzard"))
+end
 
 local function TrailWanted(mode)
     return Drawing() and On("trail") and (mode == "openmap" or On("blizzard"))
@@ -294,6 +296,7 @@ local function NewPin()
     local pin = CreateFrame("Button", nil, ov)
     pin:SetSize(PIN_SIZE, PIN_SIZE)
     pin:EnableMouse(true)
+    if pin.SetMouseClickEnabled then pin:SetMouseClickEnabled(false) end
     local mark = LINE.trail
     PinLine(pin, "OVERLAY", 0, 4, 0, 0, 0, 0.6, "TOPLEFT", "BOTTOMRIGHT", 3, -3)
     PinLine(pin, "OVERLAY", 0, 4, 0, 0, 0, 0.6, "TOPRIGHT", "BOTTOMLEFT", -3, -3)
@@ -389,7 +392,7 @@ local function Draw()
     if not (map and map:IsShown() and AnyOn()) then return Hide() end
     local mode, api = ModeNow()
     M.mode = mode
-    local trailOn, pinsOn = TrailWanted(mode), PinsWanted()
+    local trailOn, pinsOn = TrailWanted(mode), PinsWanted(mode)
     if not (trailOn or pinsOn) then return Hide() end
     local canvas = map:GetCanvas()
     local host = map:GetMapID()
@@ -604,7 +607,7 @@ end
 local function UpdateSwitch(map, mode)
     if mode == "blizzard" and map and map:IsShown() then
         if not sw then BuildSwitch(map) end
-        sw:SetChecked(TrailWanted("blizzard"))
+        sw:SetChecked(AnyOn() and On("blizzard"))
         sw:Show()
     elseif sw then
         sw:Hide()
@@ -623,14 +626,8 @@ Refresh = function()
     Arm()
     local mode = ModeNow()
     UpdateSwitch(map, mode)
-    local trail = TrailWanted(mode)
-    if (trail or PinsWanted()) and ns.db and ns.charKey then
-        if trail then
-            Start()
-        else
-            M.Stop()
-            DrawNow()
-        end
+    if (TrailWanted(mode) or PinsWanted(mode)) and ns.db and ns.charKey then
+        Start()
     else
         M.Stop()
         Hide()

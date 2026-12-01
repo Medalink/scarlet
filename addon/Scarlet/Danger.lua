@@ -17,6 +17,7 @@ local chip
 local ticker
 local hotMaps = {}
 local shownCells, shownNpcs = {}, {}
+local dingLevel
 
 local function Num(v)
     if Plain(v) and type(v) == "number" and v == v then return v end
@@ -31,7 +32,7 @@ local function Threshold(world, site, own)
 end
 
 local function Bracket()
-    return ns.WorldBracket(_G.UnitLevel and _G.UnitLevel("player"))
+    return ns.WorldBracket(dingLevel or (_G.UnitLevel and _G.UnitLevel("player")))
 end
 
 local function Indoors()
@@ -125,8 +126,9 @@ local function CheckCell()
     local n = hot[cell]
     local key = map .. ":" .. cell
     if not n or shownCells[key] or Blocked() then return end
-    shownCells[key] = true
     local _, world = Bracket()
+    if not world then return end
+    shownCells[key] = true
     local head
     if world.from == "site" then
         head = format("%s %s here this week", ns.UI.Num(n), n == 1 and "death" or "deaths")
@@ -156,7 +158,7 @@ local function CheckTarget()
     local text, n = ns.Tooltips.Deaths(npc)
     if not text then return end
     local _, world = Bracket()
-    if n < Threshold(world, SITE_NPC, LOCAL_NPC) or Blocked() then return end
+    if not world or n < Threshold(world, SITE_NPC, LOCAL_NPC) or Blocked() then return end
     shownNpcs[npc] = true
     local name = Str(_G.UnitName("target"))
     Show(name or "Dangerous creature", text)
@@ -165,6 +167,7 @@ end
 local H_ = {}
 
 function H_.PLAYER_ENTERING_WORLD()
+    dingLevel = nil
     hotMaps = {}
     Refresh()
 end
@@ -173,7 +176,8 @@ function H_.ZONE_CHANGED_NEW_AREA() Refresh() end
 function H_.ZONE_CHANGED() Refresh() end
 function H_.ZONE_CHANGED_INDOORS() Refresh() end
 
-function H_.PLAYER_LEVEL_UP()
+function H_.PLAYER_LEVEL_UP(level)
+    dingLevel = Num(level)
     hotMaps = {}
     Refresh()
 end

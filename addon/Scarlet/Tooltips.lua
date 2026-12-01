@@ -101,7 +101,7 @@ local function ValueLine(id)
             parts[#parts + 1] = format("%d/day", floor(sold + 0.5))
         else
             local vendor = ns.VendorPrice(id)
-            local market = source == "market" and value or 0
+            local market = (source == "market" or source == "seen") and value or 0
             local text = sold > 0 and format("%.1f/day", sold) or "0/day"
             if vendor and vendor >= market then text = text .. " · vendor it" end
             parts[#parts + 1] = text
@@ -292,14 +292,18 @@ local function OnUnit(tooltip, data)
 end
 
 local function HookScripts(handler, script)
+    local added = setmetatable({}, { __mode = "k" })
     for _, tip in ipairs({ _G.GameTooltip, _G.ItemRefTooltip }) do
         if type(tip) == "table" and type(tip.HasScript) == "function" and type(tip.HookScript) == "function" then
             local okHas, has = pcall(tip.HasScript, tip, script)
             if okHas and has then
                 pcall(tip.HookScript, tip, script, function(self)
+                    if added[self] then return end
+                    added[self] = true
                     handler(self, nil)
                     pcall(self.Show, self)
                 end)
+                pcall(tip.HookScript, tip, "OnTooltipCleared", function(self) added[self] = nil end)
             end
         end
     end
