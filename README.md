@@ -1,8 +1,10 @@
 # Scarlet
 
 Scarlet is a WoW Forever addon that records what your character does, with a timestamp on every line, and keeps
-it on your PC. The one thing it sends is the loot window of a corpse or object you open while grouped, to that
-group only, so every member's Scarlet knows what dropped. A switch on the Settings page turns that off.
+it on your PC. The one thing it sends, unless you turn on more, is the loot window of a corpse or object you open while
+grouped, to that group only, so every member's Scarlet knows what dropped. A switch on the Settings page turns that off.
+Two more switches, both off, add run tokens, feat unlocks, best times and run totals for your group, and feat unlocks
+and best times for your guild.
 
 ## What it records
 
@@ -46,6 +48,14 @@ It goes through the game's addon channel to your party or raid only, and waits f
 client refuses addon messages in combat. No name, position, chat or other line is sent. "Share loot sources with
 your group" on the Settings page turns sending and receiving off. The message and its limits are in
 [docs/FORMAT.md](docs/FORMAT.md), "What is sent to your group".
+
+"Share run tokens, feats and best times with Scarlet users in your group" is off until you turn it on. Then, in a
+dungeon or raid with a group, your Scarlet and the others agree on one run token, so the website can join the uploads of
+one run. It also sends the Legendary and Scarlet feats you unlock and your best clear times to the group, and your
+loot coin, interrupts and dispels for the run when you leave. You get the same from the others as one chat line each,
+held while you fight, and a short recap of the run 10 seconds after you leave. Nothing from other players is recorded
+but the run token. "Also share feats and best times with your guild", also off, sends the feats and best times to your
+guild too. Both switches turn off with the recording paused.
 
 ## The capture map
 

@@ -299,6 +299,7 @@ A field the client marked secret is written as `?`. Missing values are empty.
 | `LD` | kind, who, itemID, rollType, roll, src | A group roll on an item, for another player. kind: `r` rolled (roll is their number), `s` chose without a number yet, `p` passed, `w` won, `a` everyone passed (who empty). rollType is the client's LootRollType (`0` pass, `1` need, `2` greed, `3` disenchant, `4` transmog), empty when the message does not say. src: `c` the chat roll messages, `h` the client's roll history. One roll can arrive from both sources. Your own rolls are `RL` and `RW` |
 | `IQ` | itemID, quality | An item's quality (`0` poor, `1` common, `2` uncommon, `3` rare, `4` epic, `5` legendary), once per session per item, for the items in `LT` and `LD` lines and in your own loot messages. `O` carries no quality; the companion joins it by itemID. It is not a name line |
 | `LW` | who, kind, id, slots, items, again, late, key | A loot window that a group member's Scarlet read and sent to the group (see "What is sent to your group"). who is their Name-Surname as `GM` names them. kind, id, slots and items are as in `LO`, with kind only `c` or `g`; kind and id are read from the creature or object GUID in the message, never taken from the sender's word, and the GUID itself is never stored: key is its corpse key (see "Corpse key"), computed here from the GUID in the message. again is `1` when the sender had read that corpse or object before, or when you or another member read it in the last 5 minutes, so one corpse has one line with again `0` across `LO` and `LW`. late is the seconds between their read and the send (a send waits for the end of combat). A member can add at most 20 lines a minute, and a session holds at most 1500. Written only while "Share loot sources with your group" is on. The app uploads the line in the `loot` sharing group, with who replaced by a pseudonym. Lines before 2026-11-22 have no key |
+| `RJ` | runID, instanceMapID, from | The run token you share with your group for the dungeon or raid you are in (see "What is sent to your group"). runID is 10 characters from `a`-`z` and `2`-`7`. from: `s` you made the token, `p` you took a group member's. Written when you make or take a token and again when you take a lower one, so the last `RJ` of a visit holds the token the whole group converged on, and a reader joins the uploads that end in one runID into one run. Written only inside an instance of type `party` or `raid`, while grouped, while "Share run tokens, feats and best times with Scarlet users in your group" is on. Sharing group `combat` |
 | `ON` | objectID, name | The name of an object that was looted, in group `names`. Read when an `LO` line of kind `g` is written, from the tooltip under the mouse cursor (`C_TooltipInfo.GetWorldCursor`), and written only when that tooltip's GUID is the looted object's (or, when it carries none, its id is the objectID), with colour codes removed. Once per objectID per session, 500 at most; an object the tooltip did not name is tried again at its next loot read. Creatures are named by `N`. Not yet seen in game |
 | `TN` | nodeID, name, state, slot | A flight point seen on a flight master's map, once per session (a name line). state: `0` you are here, `1` reachable, `2` unreachable (not discovered, or no route from here). slot is the client's index on that map |
 | `TF` | toNodeID, fromNodeID, copper | You picked a flight. fromNodeID is the flight point you stood at, empty when the client named none; copper is the price, empty when it gave none or the stop was not reachable. The flight itself is the `T 1` and `T 0` lines after it, and a mount you had on ends here |
@@ -528,35 +529,93 @@ prime and every product stays below 2^53, so plain Lua 5.1 numbers compute it ex
 
 ## What is sent to your group
 
-Scarlet sends one kind of addon message, and only to the group you are in
-(`PARTY`, `RAID` or `INSTANCE_CHAT`, prefix `Scarlet`). Each time it writes an
-`LO` line of kind `c` or `g` while you are grouped, it sends:
+Scarlet sends addon messages with the prefix `Scarlet` to the group you are in (`PARTY`, `RAID` or `INSTANCE_CHAT`),
+and two kinds also to your guild (`GUILD`). A message is fields joined by `;`:
 
 ```
-1;L;<guid>;<slots>;<items>;<again>;<late>
+1;<kind>;<field>;...
 ```
 
-`1` is the message version; a receiver ignores any other. guid is the
-creature's or object's GUID: the receiver reads kind and id from it and uses it
-to tell a second read of the same corpse, and never stores it; the line it writes carries the GUID's corpse key. slots, items and
-again are the `LO` fields. late is the whole seconds the message waited.
+`1` is the message version; a receiver ignores any other. Each kind has its own number of fields and its own shape
+for each field. A message with another count or shape is dropped without a line.
 
-The client refuses addon messages in combat and while chat messaging is
-restricted. A message then waits in a queue of at most 40 (the oldest is
-dropped past that) and the queue is sent one message a second once the
-restriction ends. A message that waited more than 5 minutes, or is longer than
-255 bytes, is not sent.
+| Kind | Message | Sent | Settings |
+| --- | --- | --- | --- |
+| `L` | `1;L;<guid>;<slots>;<items>;<again>;<late>` | Each time you write an `LO` line of kind `c` or `g` while grouped | `shareLoot` |
+| `Q` | `1;Q;<instanceMapID>` | You entered a dungeon or raid while grouped | `shareSquad` |
+| `J` | `1;J;<runID>;<instanceMapID>` | Your run token, 5 seconds after you entered, and in answer to a `Q` | `shareSquad` |
+| `F` | `1;F;<tier>;<featKey>` | You reached tier Legendary or Scarlet on a feat | `shareSquad`, and `shareGuild` for `GUILD` |
+| `P` | `1;P;<instanceMapID>;<seconds>` | You set a best clear time for a dungeon | `shareSquad`, and `shareGuild` for `GUILD` |
+| `R` | `1;R;<runID>;<copper>;<interrupts>;<dispels>` | You left the dungeon or raid alive | `shareSquad` |
 
-A received message becomes an `LW` line when its sender is in your group, every
-field has the expected shape and the sender is under the rate limit. Anything
-else is dropped without a line. A member's `LW` lines are that member's claim:
-they are kept in their own code and never merged into `O` or `LO`.
+Settings are on the Settings page and live in `ScarletDB.opt`:
 
-Nothing else is sent: no name, position, chat or any other line. "Share loot
-sources with your group" on the Settings page (`ScarletDB.opt.shareLoot`, on by
-default) turns sending and receiving off together, and so does pausing the
-recording. Scarlet makes no web requests; the game client carries the message
-to the group, as it carries its own loot messages.
+- "Share loot sources with your group" (`shareLoot`, on by default) turns `L` sending and receiving off together.
+- "Share run tokens, feats and best times with Scarlet users in your group" (`shareSquad`, off by default) turns
+  `Q`, `J`, `F`, `P` and `R` sending and receiving off together.
+- "Also share feats and best times with your guild" (`shareGuild`, off by default) adds `GUILD` to `F` and `P`, to
+  send and to receive. It does nothing while `shareSquad` is off.
+
+Pausing the recording turns every kind off.
+
+**`L`, the loot window.** guid is the creature's or object's GUID: the receiver reads kind and id from it and uses it
+to tell a second read of the same corpse, and never stores it; the line it writes carries the GUID's corpse key. slots,
+items and again are the `LO` fields. late is the whole seconds the message waited.
+
+**`Q` and `J`, the run token.** On entering an instance of type `party` or `raid` while grouped, Scarlet sends `Q`
+with the instance's `instanceMapID`, then waits 5 seconds for a `J` from a member. It then holds the lowest runID it
+heard and writes `RJ` with from `p`; when none came it makes a runID from the client's random numbers and writes `RJ`
+with from `s`. It then sends `J` with that runID. A `Q` for the instance you are in, when you hold a token, is
+answered with a `J`, at most once every 10 seconds. A later `J` for the same instance with a lower runID (a string
+compare) replaces your token, writes `RJ` with from `p` and is not sent again; a higher one is ignored, and so is a
+`J` for another instance. The whole group ends with the lowest runID. Dying and releasing out of the instance does
+not end the run: returning to the same instance keeps the token and the run's totals. A run ends when you leave
+alive, or when you are alive outside the instance after a release. A reload inside the instance asks for the token
+again and starts the totals from that point.
+
+**`F`, a feat.** tier is `l` for Legendary (the fourth tier) or `s` for Scarlet (the fifth); lower tiers and the
+account's tiers are never sent. featKey is the feat's key in the catalog.
+
+**`P`, a best time.** seconds is the whole seconds of the fastest run of this dungeon that killed enough of its
+bosses, the number the Dungeons page shows as the best time. It is sent when a run beats the best you had, the first
+one included.
+
+**`R`, your totals for the run.** runID is the run's token. copper is the coin you looted in the run: money you
+gained with a loot window open, or within 2 seconds of closing one, leaving out transfers between your characters.
+interrupts and dispels are the sums of your `DM` lines of meter `i` and `x` for the fights of the run.
+
+The client refuses addon messages in combat and while chat messaging is restricted. A message then waits in a queue
+of at most 40 (the oldest is dropped past that) and the queue is sent one message a second once the restriction
+ends. A message that waited more than 5 minutes, or is longer than 255 bytes, is not sent. `GUILD` messages use the
+same queue.
+
+A received message from `PARTY`, `RAID` or `INSTANCE_CHAT` counts when its sender is in your group; one from `GUILD`
+counts for `F` and `P` only, when `shareGuild` is on and the sender is not you. Every field must have the expected
+shape, and the sender must be under the rate limit: 20 messages a minute from one sender, and 1500 a session in all.
+Anything else is dropped without a line. What a message does:
+
+- `L` becomes an `LW` line. A member's `LW` lines are that member's claim: they are kept in their own code and never
+  merged into `O` or `LO`.
+- `Q` and `J` write nothing, but a `J` that replaces your token writes an `RJ` line.
+- `F` prints one line in the chat frame after the usual Scarlet tag, `Name-Surname earned <feat name> (Legendary)`, and only when
+  "Feat alerts" on the Settings page is not Off. A featKey the catalog does not know is dropped.
+- `P` prints one line in the chat frame after the same tag, `Name-Surname set a best time in <dungeon name>: 23:41`.
+  A dungeon the catalog does not know is dropped. The same player's `F` or `P` from your group and your guild prints once.
+- `R` is kept in memory for the run's recap and never written.
+
+The chat lines wait while you are in combat, in a boss encounter or in a cinematic. `F`, `P` and `R` are members'
+claims: no line is written for them, and the sender's name is shown in the chat frame only and is never stored.
+
+When you leave an instance alive that you held a token for, and a member's `R` with that runID arrived, Scarlet
+prints a recap to the chat frame 10 seconds later, in 3 or 4 short lines: the coin the group looted (your copper plus
+the `R` copper of each member), the highest roll of the run when one was seen (the roll numbers in your `LD` and `RW`
+lines, shown as `you` for yours, with a name only when that player is in your group, else "a player"), and the
+interrupts and dispels totals (your `DM` sums plus the members') with the member who had most of each. The recap is
+not stored.
+
+Nothing else is sent: no position, chat or any other line. A message carries no name; the receiver knows the sender
+from the channel. Scarlet makes no web requests; the game client carries the messages to the group and the guild, as
+it carries its own loot messages.
 
 ## What is never recorded
 
