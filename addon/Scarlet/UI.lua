@@ -1346,7 +1346,9 @@ SlashCmdList.SCARLET = function(msg)
             ns.Print("farm mode loads after a full client restart.")
         end
     elseif cmd == "bags" then
-        if ns.Triage then
+        if ns.Triage and ns.opt and ns.opt.triage == false then
+            ns.Print("the bag list is off in settings.")
+        elseif ns.Triage then
             ns.Triage.Open("bags")
         else
             ns.Print("the bag list loads after a full client restart.")

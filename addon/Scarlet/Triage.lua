@@ -88,7 +88,7 @@ function Triage.Judge(it, reagents)
     local id = it.id
     local vendor = ns.VendorPrice(id) or 0
     local value, source = ns.ItemValue(id)
-    local market = (source == "market" or source == "seen") and value or 0
+    local market = not it.bound and (source == "market" or source == "seen") and value or 0
     local sold = ns.ItemSold(id)
     local gear = it.classID == ITEM_WEAPON or it.classID == ITEM_ARMOR
     local tag
@@ -100,7 +100,7 @@ function Triage.Judge(it, reagents)
     elseif vendor > 0 and ((market > 0 and vendor >= market) or sold == 0 or it.quality == 0) then
         tag = "vendor"
     end
-    local each = (tag == "auction" and market) or (tag == "vendor" and vendor) or value or vendor
+    local each = (tag == "auction" and market) or (tag == "vendor" and vendor) or (not it.bound and value) or vendor
     return tag, vendor, market, each * it.count
 end
 
@@ -139,6 +139,8 @@ function Triage.Rank(items, how)
     sort(out, function(a, b)
         local ka, kb = a.tag == "keep", b.tag == "keep"
         if ka ~= kb then return kb end
+        local ua, ub = not a.tag and a.total == 0, not b.tag and b.total == 0
+        if ua ~= ub then return ub end
         if a.total ~= b.total then return a.total < b.total end
         return a.id < b.id
     end)
@@ -286,6 +288,15 @@ function Triage.Open(how)
     if not Enabled() then return end
     drawer = drawer or BuildDrawer()
     mode = how
+    drawer:ClearAllPoints()
+    local host = how == "auction" and ((_G.AuctionHouseFrame and _G.AuctionHouseFrame:IsShown() and _G.AuctionHouseFrame)
+        or (_G.AuctionFrame and _G.AuctionFrame:IsShown() and _G.AuctionFrame)
+        or (_G.MailFrame and _G.MailFrame:IsShown() and _G.MailFrame))
+    if host then
+        drawer:SetPoint("TOPLEFT", host, "TOPRIGHT", 8, 0)
+    else
+        drawer:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -260, -60)
+    end
     Render()
     drawer:Show()
 end
@@ -351,6 +362,7 @@ local function Visit()
     if not Enabled() or Quiet() then return end
     local list = Triage.Rank(Triage.Scan(), "auction")
     if #list == 0 then return end
+    if chip and chip.mode == "bags" and chip:IsShown() then armed = true end
     ShowChip("auction", format("%d %s worth auctioning", #list, #list == 1 and "item" or "items"))
 end
 

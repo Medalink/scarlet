@@ -16,7 +16,7 @@ local ROW_H = 15
 
 local frame = CreateFrame("Frame")
 local H = {}
-local LAZY = { CHAT_MSG_LOOT = true, CHAT_MSG_MONEY = true, GET_ITEM_INFO_RECEIVED = true }
+local LAZY = { CHAT_MSG_LOOT = true, CHAT_MSG_MONEY = true }
 local hud, ticker, run
 
 local function Num(v)
@@ -72,6 +72,7 @@ local function ResetWatch(w)
 end
 
 local watch = { kills = 0, miss = 1, known = 0, unknown = 0, longest = 0 }
+local requested = {}
 
 --- Counts one kill of creature npcID against the watched item.
 function Farm.WatchKill(npcID, itemID)
@@ -91,8 +92,9 @@ function Farm.WatchDrop()
     ResetWatch(watch)
 end
 
---- The odds text for the watch: "91% by now", "at least 91% by now" when some kills had no known rate, or "rate unknown".
+--- The odds text for the watch: "91% by now", "at least 91% by now" when some kills had no known rate, "rate unknown", or nil before a kill counts.
 function Farm.WatchChance()
+    if watch.kills == 0 then return nil end
     if watch.known == 0 then return "rate unknown" end
     local pct = (1 - watch.miss) * 100
     local text
@@ -120,7 +122,10 @@ local function ItemLabel(id)
         if ok and Str(v) then return v end
     end
     local req = _G.C_Item and _G.C_Item.RequestLoadItemDataByID
-    if type(req) == "function" then pcall(req, id) end
+    if type(req) == "function" and not requested[id] then
+        requested[id] = true
+        pcall(req, id)
+    end
     return "Item " .. id
 end
 
@@ -241,8 +246,9 @@ local function Refresh()
     local lines = 2
     if id then
         lines = 3
-        hud.l3:SetText(format("%s · %d since drop · longest %d · %s", ItemLabel(id), watch.kills, watch.longest,
-            Farm.WatchChance()))
+        local odds = Farm.WatchChance()
+        hud.l3:SetText(format("%s%s · %d since drop · longest %d", odds and (odds .. " · ") or "", ItemLabel(id),
+            watch.kills, watch.longest))
         hud.l3:Show()
     else
         hud.l3:Hide()
@@ -416,10 +422,6 @@ function H.CHAT_MSG_MONEY(text)
     local copper = Farm.MoneyIn(text)
     if not copper then return end
     run.coin = run.coin + copper
-    Dirty()
-end
-
-function H.GET_ITEM_INFO_RECEIVED()
     Dirty()
 end
 
