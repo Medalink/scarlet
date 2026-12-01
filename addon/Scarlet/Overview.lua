@@ -11,9 +11,10 @@ local DAYS, SPARK_H = 7, 26
 local MATES, DEATHS = 3, 3
 
 local PAGE_W, TAB_ROW = 655, 40
-local ETA_TOP, ETA_H = 80, 44
-local TILE_TOP, TILE_H = 134, 62
-local CLOSE_TOP = 212
+local HERO_H, HERO_PAD, BAR_W = 116, 14, PAGE_W - 28
+local ETA_TOP, ETA_H = 124, 44
+local TILE_TOP, TILE_H = 176, 66
+local CLOSE_TOP = 252
 local GOAL_ROW = 38
 local CLASS_TOP, PEOPLE_TOP = 38, 150
 local COL_W, COL_X = 318, 337
@@ -554,53 +555,79 @@ function ns.OverviewPage(parent, ui)
     local ovPage, classPage, levelPage = sheets.overview, sheets.class, sheets.levelling
     tabs:SetTabShown("goals", false)
 
-    local name = Text(ovPage, 40, T.fg, "LEFT", "display")
-    name:SetPoint("TOPLEFT", 0, 2)
-    local subtitle = Text(ovPage, 13, T.text)
-    subtitle:SetPoint("TOPLEFT", 0, -42)
-    local headA = Text(ovPage, 13, T.text, "RIGHT")
-    headA:SetPoint("TOPRIGHT", 0, -12)
-    local headB = Text(ovPage, 11.5, T.muted, "RIGHT")
-    headB:SetPoint("TOPRIGHT", 0, -30)
+    local hero = CreateFrame("Frame", nil, ovPage)
+    hero:SetHeight(HERO_H)
+    hero:SetPoint("TOPLEFT")
+    hero:SetPoint("TOPRIGHT")
+    Fill(hero, T.panel, 1):SetAllPoints()
+    local wash = ui.Gradient(hero, "HORIZONTAL", T.accent, 0.14, T.panel, 0, "BACKGROUND", 1)
+    wash:SetAllPoints()
+    local washClass
+    local contours = hero:CreateTexture(nil, "BACKGROUND", nil, 2)
+    contours:SetTexture("Interface\\AddOns\\Scarlet\\Media\\Contours.tga")
+    contours:SetSize(260, 114)
+    contours:SetPoint("TOPRIGHT", -1, -1)
+    contours:SetVertexColor(T.fg[1], T.fg[2], T.fg[3], 0.15)
+    Border(hero, T.line)
 
-    local bar = CreateFrame("Frame", nil, ovPage)
-    bar:SetHeight(6)
-    bar:SetPoint("TOPLEFT", 0, -62)
-    bar:SetPoint("TOPRIGHT", 0, -62)
-    Fill(bar, T.grey):SetAllPoints()
+    local name = Text(hero, 42, T.fg, "LEFT", "display")
+    name:SetPoint("TOPLEFT", HERO_PAD, -6)
+    local classDot = ui.Dot(hero, T.fg, 1, "ARTWORK")
+    classDot:SetSize(8, 8)
+    classDot:SetPoint("TOPLEFT", HERO_PAD, -57)
+    local subtitle = Text(hero, 12.5, T.fg)
+    subtitle:SetPoint("TOPLEFT", HERO_PAD + 14, -54)
+    subtitle:SetPoint("TOPRIGHT", -HERO_PAD, -54)
+    local headA = Text(hero, 11.5, T.text)
+    headA:SetPoint("TOPLEFT", HERO_PAD, -92)
+    local headB = Text(hero, 11.5, T.s4, "RIGHT")
+    headB:SetPoint("TOPRIGHT", -HERO_PAD, -92)
+
+    local bar = CreateFrame("Frame", nil, hero)
+    bar:SetHeight(7)
+    bar:SetPoint("TOPLEFT", HERO_PAD, -76)
+    bar:SetPoint("TOPRIGHT", -HERO_PAD, -76)
+    Fill(bar, T.fg, 0.08):SetAllPoints()
     local barFill = Fill(bar, T.accent, 1, "ARTWORK")
     barFill:SetPoint("TOPLEFT")
     barFill:SetPoint("BOTTOMLEFT")
     barFill:SetWidth(1)
-    local barRested = Fill(bar, T.rest, 1, "ARTWORK")
+    local barRested = Fill(bar, T.s4, 0.48, "ARTWORK")
     barRested:SetPoint("TOPLEFT", barFill, "TOPRIGHT")
     barRested:SetPoint("BOTTOMLEFT", barFill, "BOTTOMRIGHT")
     barRested:SetWidth(1)
+    for i = 1, 9 do
+        local tick = Fill(bar, T.win, 0.55, "OVERLAY")
+        tick:SetPoint("TOPLEFT", floor(BAR_W * i / 10), 0)
+        tick:SetPoint("BOTTOMLEFT", floor(BAR_W * i / 10), 0)
+        tick:SetWidth(1)
+    end
 
     local strip = CreateFrame("Frame", nil, ovPage)
     strip:SetHeight(ETA_H)
     strip:SetPoint("TOPLEFT", 0, -ETA_TOP)
     strip:SetPoint("TOPRIGHT", 0, -ETA_TOP)
     strip:EnableMouse(true)
+    Fill(strip, T.bg, 1):SetAllPoints()
     Border(strip, T.line)
     local etaLevel, etaTime, etaDate = {}, {}, {}
     local CELL = PAGE_W / 3
     for i = 1, 3 do
         local x = (i - 1) * CELL
         if i > 1 then
-            local divide = Fill(strip, T.line, 1, "ARTWORK")
+            local divide = Fill(strip, T.line, nil, "ARTWORK")
             divide:SetPoint("TOPLEFT", x, 0)
             divide:SetPoint("BOTTOMLEFT", x, 0)
             divide:SetWidth(1)
         end
-        etaLevel[i] = Text(strip, 14, T.fg, "LEFT", "strong")
-        etaLevel[i]:SetPoint("TOPLEFT", x + 12, -7)
+        etaLevel[i] = Text(strip, 11.5, T.muted)
+        etaLevel[i]:SetPoint("TOPLEFT", x + 12, -8)
         etaLevel[i]:SetWidth(90)
-        etaTime[i] = Text(strip, 14, T.text, "RIGHT")
-        etaTime[i]:SetPoint("TOPRIGHT", strip, "TOPLEFT", x + CELL - 12, -7)
-        etaTime[i]:SetWidth(90)
-        etaDate[i] = Text(strip, 12, T.muted)
-        etaDate[i]:SetPoint("TOPLEFT", x + 12, -26)
+        etaTime[i] = Text(strip, 20, T.fg, "RIGHT", "display")
+        etaTime[i]:SetPoint("TOPRIGHT", strip, "TOPLEFT", x + CELL - 12, -6)
+        etaTime[i]:SetWidth(110)
+        etaDate[i] = Text(strip, 11, T.dim)
+        etaDate[i]:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", x + 12, 7)
         etaDate[i]:SetWidth(CELL - 24)
     end
     local basisText = ""
@@ -618,9 +645,8 @@ function ns.OverviewPage(parent, ui)
     tileBox:SetHeight(TILE_H)
     tileBox:SetPoint("TOPLEFT", 0, -TILE_TOP)
     tileBox:SetPoint("TOPRIGHT", 0, -TILE_TOP)
-    Border(tileBox, T.line)
     for i = 1, 4 do
-        local t = ui.Tile(tileBox, 164, TILE_H)
+        local t = ui.Tile(tileBox, i == 4 and PAGE_W - 3 * 164 or 164, TILE_H)
         t:SetPoint("TOPLEFT", (i - 1) * 164, 0)
         tiles[i] = t
         sparks[i] = {}
@@ -631,14 +657,21 @@ function ns.OverviewPage(parent, ui)
             sparks[i][d] = c
         end
     end
+    local tileEdge = CreateFrame("Frame", nil, tileBox)
+    tileEdge:SetAllPoints()
+    tileEdge:SetFrameLevel(tileBox:GetFrameLevel() + 10)
+    Border(tileEdge, T.line)
     local function Spark(i, values)
         local top = 0
         for d = 1, DAYS do top = max(top, values[d]) end
         for d = 1, DAYS do
             local v, c = values[d], sparks[i][d]
             c:SetHeight(v > 0 and top > 0 and max(2, v / top * SPARK_H) or 1)
-            local col = d == DAYS and T.accent or T.fg
-            c:SetVertexColor(col[1], col[2], col[3], (v > 0 and (d == DAYS and 1 or 0.3)) or 0.1)
+            if v > 0 then
+                c:SetVertexColor(T.accent[1], T.accent[2], T.accent[3], d == DAYS and 1 or 0.35)
+            else
+                c:SetVertexColor(T.fg[1], T.fg[2], T.fg[3], 0.1)
+            end
         end
     end
 
@@ -650,7 +683,7 @@ function ns.OverviewPage(parent, ui)
     local closeRows = {}
     for i = 1, 3 do
         local r = ui.FeatRow(ovPage, PAGE_W)
-        r:SetPoint("TOPLEFT", 0, -(CLOSE_TOP + 30 + (i - 1) * 44))
+        r:SetPoint("TOPLEFT", 0, -(CLOSE_TOP + 26 + (i - 1) * 44))
         r:SetScript("OnClick", function(self)
             if self.feat and self.feat.key and ns.OpenFeat then ns.OpenFeat(self.feat.key, self.feat.account) end
         end)
@@ -658,8 +691,8 @@ function ns.OverviewPage(parent, ui)
     end
 
     local lastBtn = CreateFrame("Button", nil, ovPage)
-    lastBtn:SetSize(PAGE_W, 20)
-    lastBtn:SetPoint("TOPLEFT", 0, -(CLOSE_TOP + 30 + 3 * 44 + 12))
+    lastBtn:SetSize(PAGE_W, 16)
+    lastBtn:SetPoint("TOPLEFT", 0, -(CLOSE_TOP + 26 + 3 * 44 + 2))
     local lastText = Text(lastBtn, 13, T.text)
     lastText:SetPoint("LEFT")
     lastText:SetPoint("RIGHT")
@@ -813,11 +846,17 @@ function ns.OverviewPage(parent, ui)
         end
         Fill(c, T.panel):SetAllPoints()
         Border(c, T.line)
-        c.title = Text(c, 15, T.accentSoft, "LEFT", "strong")
-        c.title:SetPoint("TOPLEFT", 14, -12)
+        c.title = Text(c, 19, T.fg, "LEFT", "display")
+        c.title:SetPoint("TOPLEFT", 14, -10)
         c.title:SetText(title)
         c.left, c.right = {}, {}
         for i = 1, ROWS do
+            if i < ROWS then
+                local rule = Fill(c, T.line, nil, "ARTWORK")
+                rule:SetPoint("TOPLEFT", 14, -36 - i * ROW_H + 2)
+                rule:SetPoint("TOPRIGHT", -14, -36 - i * ROW_H + 2)
+                rule:SetHeight(1)
+            end
             local l = Text(c, 14, T.text)
             l:SetPoint("TOPLEFT", 14, -36 - (i - 1) * ROW_H)
             l:SetWidth(180)
@@ -1233,7 +1272,18 @@ function ns.OverviewPage(parent, ui)
             classFile = CStr(classFile) or base.class
             local color = classFile and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[classFile] or T.fg
             name:SetText(ns.DisplayName(key))
-            name:SetTextColor(color.r or color[1], color.g or color[2], color.b or color[3])
+            local cr, cg, cb = color.r or color[1], color.g or color[2], color.b or color[3]
+            name:SetTextColor(cr, cg, cb)
+            classDot:SetVertexColor(cr, cg, cb, 1)
+            if washClass ~= (classFile or false) then
+                washClass = classFile or false
+                local ok = pcall(function()
+                    wash:SetVertexColor(1, 1, 1, 1)
+                    wash:SetGradient("HORIZONTAL", CreateColor(cr, cg, cb, 0.16),
+                        CreateColor(T.panel[1], T.panel[2], T.panel[3], 0))
+                end)
+                if not ok then wash:SetVertexColor(cr, cg, cb, 0.12) end
+            end
             local zone = CStr(GetRealZoneText()) or (type(base.zone) == "string" and base.zone) or nil
             DrawHeader(key, lvl, clientLevel, zone, live, base.lp + (lv and N(lv.p) or 0))
             DrawWeek(live)

@@ -8,11 +8,10 @@ local T, Fill, Border, Hair, Text, Num, Money = UI.T, UI.Fill, UI.Border, UI.Hai
 local SplitHUD = {}
 ns.SplitHUD = SplitHUD
 
-local W, TITLE_H, ROW_H, FOOT_H, PAD = 264, 26, 18, 26, 8
-local TIME_W, DELTA_W = 46, 44
+local W, TITLE_H, ROW_H, FOOT_H, PAD = 268, 34, 22, 26, 10
+local TIME_W, DELTA_W = 50, 48
 local CARD_W, CARD_H, CARD_HOLD = 300, 88, 20
 local RATE_AFTER = 60
-local GOOD = { 0x5f / 255, 0xc9 / 255, 0x7e / 255 }
 local EMPTY = {}
 
 local frame, card, ticker
@@ -119,15 +118,20 @@ local function Row(i)
     local row = rows[i]
     if row then return row end
     row = {}
-    row.delta = Text(frame, 11, T.muted, "RIGHT")
-    row.delta:SetPoint("TOPRIGHT", -PAD, -(TITLE_H + (i - 1) * ROW_H) - 3)
+    local top = TITLE_H + (i - 1) * ROW_H
+    row.delta = Text(frame, 10.5, T.muted, "RIGHT", "mono")
+    row.delta:SetPoint("TOPRIGHT", -PAD, -top - 5)
     row.delta:SetWidth(DELTA_W)
-    row.time = Text(frame, 11, T.muted, "RIGHT")
-    row.time:SetPoint("TOPRIGHT", -PAD - DELTA_W - 4, -(TITLE_H + (i - 1) * ROW_H) - 3)
+    row.time = Text(frame, 10.5, T.muted, "RIGHT", "mono")
+    row.time:SetPoint("TOPRIGHT", -PAD - DELTA_W - 4, -top - 5)
     row.time:SetWidth(TIME_W)
     row.name = Text(frame, 12, T.muted)
-    row.name:SetPoint("TOPLEFT", PAD, -(TITLE_H + (i - 1) * ROW_H) - 2)
+    row.name:SetPoint("TOPLEFT", PAD, -top - 4)
     row.name:SetPoint("RIGHT", row.time, "LEFT", -6, 0)
+    row.div = Fill(frame, T.line, nil, "ARTWORK")
+    row.div:SetPoint("TOPLEFT", PAD, -top - ROW_H)
+    row.div:SetPoint("TOPRIGHT", -PAD, -top - ROW_H)
+    row.div:SetHeight(1)
     rows[i] = row
     return row
 end
@@ -155,7 +159,7 @@ local function DrawRow(row, e, rec, run)
     if killed and at and pbT then
         local d = at - pbT
         Say(row.delta, Signed(d))
-        Tint(row.delta, abs(d) < 0.5 and T.muted or d < 0 and GOOD or T.accentSoft)
+        Tint(row.delta, abs(d) < 0.5 and T.muted or d < 0 and T.up or T.dn)
     else
         Say(row.delta, "")
     end
@@ -191,11 +195,13 @@ local function Draw(inst, rec, run)
             rows[i].time:Hide()
             rows[i].delta:Hide()
         end
+        rows[i].div:SetShown(shown and i < count)
     end
     if shown then
         Foot(run)
         height = TITLE_H + count * ROW_H + FOOT_H
     end
+    frame.footBg:SetShown(shown)
     frame.foot:SetShown(shown)
     frame.rates:SetShown(shown)
     frame.best:SetShown(shown)
@@ -229,20 +235,25 @@ local function Make()
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
-    Fill(frame, T.bg, 0.9):SetAllPoints()
+    Fill(frame, T.bg, 0.94):SetAllPoints()
     Border(frame, T.line2)
     local head = CreateFrame("Button", nil, frame)
-    head:SetPoint("TOPLEFT")
-    head:SetPoint("TOPRIGHT")
-    head:SetHeight(TITLE_H)
+    head:SetPoint("TOPLEFT", 1, -1)
+    head:SetPoint("TOPRIGHT", -1, -1)
+    head:SetHeight(TITLE_H - 1)
     head:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     head:RegisterForDrag("LeftButton")
+    Fill(head, T.panel, 1, "BACKGROUND"):SetAllPoints()
     Hair(head, "BOTTOM")
-    frame.clock = Text(head, 15, T.fg, "RIGHT", "display")
-    frame.clock:SetPoint("RIGHT", -PAD, 0)
-    frame.title = Text(head, 12, T.text, "LEFT", "strong")
-    frame.title:SetPoint("LEFT", PAD, 0)
+    frame.clock = Text(head, 22, T.accent, "RIGHT", "display")
+    frame.clock:SetPoint("RIGHT", -PAD + 1, 0)
+    frame.title = Text(head, 19, T.fg, "LEFT", "display")
+    frame.title:SetPoint("LEFT", PAD - 1, 0)
     frame.title:SetPoint("RIGHT", frame.clock, "LEFT", -8, 0)
+    frame.footBg = Fill(frame, T.win, 1, "BACKGROUND", 1)
+    frame.footBg:SetPoint("BOTTOMLEFT", 1, 1)
+    frame.footBg:SetPoint("BOTTOMRIGHT", -1, 1)
+    frame.footBg:SetHeight(FOOT_H - 1)
     frame.foot = Fill(frame, T.line, nil, "ARTWORK")
     frame.foot:SetPoint("BOTTOMLEFT", 0, FOOT_H)
     frame.foot:SetPoint("BOTTOMRIGHT", 0, FOOT_H)
@@ -293,7 +304,7 @@ end
 local function BuildCard()
     card = CreateFrame("Frame", "ScarletSplitCard", UIParent)
     card:SetFrameStrata("HIGH")
-    Fill(card, T.bg, 0.96):SetAllPoints()
+    Fill(card, T.card, 0.96):SetAllPoints()
     Border(card, T.line2)
     local rail = Fill(card, T.accent, 1, "ARTWORK")
     rail:SetPoint("TOPLEFT", 1, -1)
@@ -329,7 +340,7 @@ local function ShowCard(w)
     elseif qualifying and best then
         local d = qualifying - best
         card.delta:SetText(Signed(d))
-        local c = d < 0 and GOOD or T.accentSoft
+        local c = d < 0 and T.up or T.dn
         card.delta:SetTextColor(c[1], c[2], c[3])
     else
         card.delta:SetText("")

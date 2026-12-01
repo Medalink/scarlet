@@ -6,6 +6,7 @@ local T, Fill, Border, Hair, Text = UI.T, UI.Fill, UI.Border, UI.Hair, UI.Text
 
 local MEDIA = "Interface\\AddOns\\Scarlet\\Media\\"
 local TICK, GLYPHS = MEDIA .. "Tick.tga", MEDIA .. "Glyphs.tga"
+local NAV_ICONS, PILL = MEDIA .. "NavIcons.tga", MEDIA .. "Pill.tga"
 
 local GLYPH_NAMES = { "characters", "level", "hours", "kills", "deaths", "quests", "dungeons", "gold", "zones",
     "distance", "skills", "fish", "gather", "jumps", "swim", "emote", "crown", "shield", "clock", "pin", "creature",
@@ -24,6 +25,41 @@ local function Glyph(t, name)
     t:SetTexCoord(col / 8, (col + 1) / 8, row / 4, (row + 1) / 4)
 end
 UI.SetGlyph = Glyph
+
+local NAV_ICON_NAMES = { "recap", "feats", "dungeons", "overview", "stats", "characters", "items", "settings", "pin",
+    "close" }
+local NAV_ICON_CELL = {}
+for i, name in ipairs(NAV_ICON_NAMES) do NAV_ICON_CELL[name] = i - 1 end
+
+--- Points texture t at the icon called name in NavIcons.tga: recap, feats, dungeons, overview, stats, characters, items,
+--- settings, pin or close. Tint it with SetVertexColor.
+function UI.SetNavIcon(t, name)
+    local i = NAV_ICON_CELL[name] or NAV_ICON_CELL.recap
+    local col, row = i % 8, floor(i / 8)
+    t:SetTexture(NAV_ICONS)
+    t:SetTexCoord(col / 8, (col + 1) / 8, row / 2, (row + 1) / 2)
+end
+
+--- A filled capsule, w by h, in colour at alpha.
+function UI.Pill(parent, w, h, color, alpha, layer, sub)
+    local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
+    t:SetTexture(PILL)
+    t:SetSize(w, h)
+    Tint(t, color, alpha)
+    return t
+end
+
+--- A gradient fill from c1 at a1 to c2 at a2. orientation is "HORIZONTAL" (left to right) or "VERTICAL" (bottom to top).
+--- Without gradient support it is flat in c1 at a1.
+function UI.Gradient(parent, orientation, c1, a1, c2, a2, layer, sub)
+    local t = Fill(parent, c1, a1, layer, sub)
+    local ok = pcall(function()
+        t:SetVertexColor(1, 1, 1, 1)
+        t:SetGradient(orientation, CreateColor(c1[1], c1[2], c1[3], a1), CreateColor(c2[1], c2[2], c2[3], a2))
+    end)
+    if not ok then Tint(t, c1, a1) end
+    return t
+end
 
 local function Pool(make)
     local p, used = {}, 0
@@ -59,11 +95,11 @@ function UI.Tile(parent, w, h)
     Hair(f, "RIGHT")
     Hair(f, "BOTTOM")
     local tall = h >= 84
-    f.label = Text(f, 12, T.muted)
+    f.label = Text(f, 11.5, T.muted)
     f.label:SetPoint("TOPLEFT", 14, tall and -10 or -12)
-    f.value = Text(f, 30, T.fg, "LEFT", "display")
+    f.value = Text(f, 28, T.fg, "LEFT", "display")
     f.value:SetPoint("TOPLEFT", 14, tall and -24 or -30)
-    f.note = Text(f, 11.5, T.muted)
+    f.note = Text(f, 11, T.muted)
     f.note:SetPoint("BOTTOMLEFT", 14, tall and 24 or 10)
     if tall then
         f.chip = Text(f, 11.5, T.accent)
@@ -385,34 +421,47 @@ end
 function UI.Tabs(parent, defs, onSelect)
     local f = CreateFrame("Frame", nil, parent)
     f:SetHeight(28)
-    Hair(f, "BOTTOM")
+    local rule = Fill(f, T.line, nil, "ARTWORK")
+    rule:SetPoint("BOTTOMLEFT")
+    rule:SetHeight(1)
     local tabs, x = {}, 0
+    local function FitRule()
+        local pw, left, parentLeft = parent:GetWidth(), f:GetLeft(), parent:GetLeft()
+        rule:SetWidth(max(f:GetWidth(), (pw and left and parentLeft) and pw - (left - parentLeft) or 0))
+    end
     for i, def in ipairs(defs) do
         local b = CreateFrame("Button", nil, f)
-        local text = Text(b, 14, T.muted, "CENTER", "strong")
-        text:SetPoint("CENTER")
-        text:SetText(def.label)
-        local width = max(40, (text:GetStringWidth() or 60) + 22)
+        b.on = Text(b, 14, T.fg, "CENTER", "strong")
+        b.on:SetPoint("CENTER")
+        b.on:SetText(def.label)
+        b.off = Text(b, 14, T.muted, "CENTER", "body")
+        b.off:SetPoint("CENTER")
+        b.off:SetText(def.label)
+        local width = max(40, (b.on:GetStringWidth() or 60) + 22)
         b:SetSize(width, 28)
         b:SetPoint("TOPLEFT", x, 0)
         x = x + width
-        local line = Fill(b, T.accent, 1, "ARTWORK")
-        line:SetPoint("BOTTOMLEFT", 8, 0)
-        line:SetPoint("BOTTOMRIGHT", -8, 0)
+        local line = Fill(b, T.accent, 1, "ARTWORK", 2)
+        line:SetPoint("BOTTOMLEFT")
+        line:SetPoint("BOTTOMRIGHT")
         line:SetHeight(2)
         line:Hide()
-        b.key, b.text, b.line = def.key, text, line
+        b.key, b.line = def.key, line
         b:SetScript("OnClick", function() f:Select(def.key) end)
+        b:SetScript("OnEnter", function() b.off:SetTextColor(T.fg[1], T.fg[2], T.fg[3]) end)
+        b:SetScript("OnLeave", function() b.off:SetTextColor(T.muted[1], T.muted[2], T.muted[3]) end)
         tabs[i] = b
     end
     f:SetWidth(x)
+    f:SetScript("OnShow", FitRule)
+    parent:HookScript("OnSizeChanged", FitRule)
     function f:Select(key, silent)
         self.active = key
         for _, b in ipairs(tabs) do
             local on = b.key == key
             b.line:SetShown(on)
-            local c = on and T.fg or T.muted
-            b.text:SetTextColor(c[1], c[2], c[3])
+            b.on:SetShown(on)
+            b.off:SetShown(not on)
         end
         if onSelect and not silent then onSelect(key) end
     end
@@ -546,32 +595,55 @@ function UI.Segmented(body, y, label, options, get, set, onChange)
     local text = Text(body, 14, T.fg)
     text:SetPoint("TOPLEFT", 0, y - 8)
     text:SetText(label)
+    local group = CreateFrame("Frame", nil, body)
+    group:SetSize(96 * #options, 28)
+    group:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, y)
+    Border(group, T.line2)
     local buttons = {}
-    local offset = 0
-    for i = #options, 1, -1 do
-        local value, name = options[i][1], options[i][2]
-        local b = UI.SecondaryButton(body, name, 96, 28, function()
+    for i, option in ipairs(options) do
+        local value, name = option[1], option[2]
+        local b = CreateFrame("Button", nil, group)
+        b:SetSize(96, 28)
+        b:SetPoint("TOPLEFT", (i - 1) * 96, 0)
+        b.fill = Fill(b, T.fg, 1, "BACKGROUND")
+        b.fill:SetPoint("TOPLEFT", 1, -1)
+        b.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.hover = Fill(b, T.fg, 0.05, "BACKGROUND", 1)
+        b.hover:SetPoint("TOPLEFT", 1, -1)
+        b.hover:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.hover:Hide()
+        if i > 1 then Hair(b, "LEFT", T.line2) end
+        b.label = Text(b, 13, T.muted, "CENTER", "strong")
+        b.label:SetPoint("CENTER")
+        b.label:SetText(name)
+        b:SetScript("OnEnter", function() if get() ~= value then b.hover:Show() end end)
+        b:SetScript("OnLeave", function() b.hover:Hide() end)
+        b:SetScript("OnClick", function()
             set(value)
+            b.hover:Hide()
             if onChange then onChange() end
         end)
-        b:SetPoint("TOPRIGHT", body, "TOPRIGHT", -offset, y)
-        offset = offset + 96 + 8
-        b.mark = Fill(b, T.accent, 1, "OVERLAY")
-        b.mark:SetPoint("BOTTOMLEFT", 1, 1)
-        b.mark:SetPoint("BOTTOMRIGHT", -1, 1)
-        b.mark:SetHeight(2)
         buttons[value] = b
     end
     return function()
         local current = get()
-        for value, b in pairs(buttons) do b.mark:SetShown(current == value) end
+        for value, b in pairs(buttons) do
+            local on = current == value
+            b.fill:SetShown(on)
+            local c = on and T.ink or T.muted
+            b.label:SetTextColor(c[1], c[2], c[3])
+        end
     end
 end
 
---- The session strip of a recap (CONTRACTS.md, SessionRecap): zones, buckets, levels and moments. Compact drops the clock; by default it is compact under 70 px high.
-function UI.Strip(parent, w, h, compact)
+--- The session strip of a recap (CONTRACTS.md, SessionRecap): zones, buckets, levels and moments. Compact drops the clock; by default it is compact under 70 px high. framed wraps it in a panel fill and border.
+function UI.Strip(parent, w, h, compact, framed)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(w, h)
+    if framed then
+        Fill(f, T.panel, 1, "BACKGROUND"):SetAllPoints()
+        Border(f, T.line)
+    end
     if compact == nil then compact = h < 70 end
     local zh, ph = compact and 14 or 20, compact and 24 or 46
     local py = zh + 6
@@ -689,10 +761,11 @@ local VIOLET = T.s4
 --- The route card. Set takes a sheet: aspect (width over height, 0.4 to 2.5), points (x, y pairs with the long side at
 --- 1000, y up), breaks (the 1-based index of the first point of each leg after the first), air (true at a point reached
 --- by a teleport or flight) and marks ({ point index, "level" or "death" }, only the addon's own recap has them).
-function UI.Route(parent, w, h)
+--- fadeRight blends the right 40% into the panel colour and omits its own border, for a card inside a framed hero.
+function UI.Route(parent, w, h, fadeRight)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(w, h)
-    Fill(f, T.panel, 1, "BACKGROUND")
+    Fill(f, T.win, 1, "BACKGROUND"):SetAllPoints()
     if f.SetClipsChildren then f:SetClipsChildren(true) end
     for gx = 40, w - 1, 40 do
         local t = Fill(f, T.fg, 0.035, "BACKGROUND", 1)
@@ -704,7 +777,14 @@ function UI.Route(parent, w, h)
         t:SetPoint("TOPLEFT", 0, -gy)
         t:SetSize(w, 1)
     end
-    Border(f, T.line)
+    if fadeRight then
+        local fade = UI.Gradient(f, "HORIZONTAL", T.panel, 0, T.panel, 1, "ARTWORK", 4)
+        fade:SetPoint("TOPRIGHT")
+        fade:SetPoint("BOTTOMRIGHT")
+        fade:SetWidth(w * 0.4)
+    else
+        Border(f, T.line)
+    end
     local lines = Pool(function()
         if not f.CreateLine then return nil end
         local ln = f:CreateLine(nil, "ARTWORK")
@@ -773,16 +853,16 @@ function UI.Route(parent, w, h)
             end
             local x0, y0 = P(1)
             Dot(x0, y0, 9, T.fg)
-            Dot(x0, y0, 5, T.panel)
+            Dot(x0, y0, 5, T.win)
             local m = sheet.marks
             if m then
                 for i = 1, #m do
                     local px, py = P(m[i][1])
-                    if m[i][2] == "level" then Dot(px, py, 8, T.fg, pi / 4) else Dot(px, py, 7, T.fg) Dot(px, py, 3, T.panel) end
+                    if m[i][2] == "level" then Dot(px, py, 8, T.fg, pi / 4) else Dot(px, py, 7, T.fg) Dot(px, py, 3, T.win) end
                 end
             end
             local xe, ye = P(n)
-            Dot(xe, ye, 11, T.panel, pi / 4)
+            Dot(xe, ye, 11, T.win, pi / 4)
             Dot(xe, ye, 8, T.accent, pi / 4)
         end
         lines.Finish()

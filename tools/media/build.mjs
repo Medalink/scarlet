@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// build.mjs [--kit kit.json] [--glyphs Glyphs.php] [--out DIR] [--lua FILE] [--preview DIR]: renders addon/Scarlet/Media/
-// Crests.tga, Tick.tga, Glow.tga and Glyphs.tga (white on alpha, 32-bit, uncompressed, bottom-left origin) and writes
-// addon/Scarlet/CrestKit.lua. The pieces and every crest number come from the crest kit the app and the site draw
-// with (default: the sibling scarlet-web checkout's resources/crests/kit.json); the glyph paths come from the same
-// checkout's app/View/Sc/Glyphs.php. Node only, no packages. Run it again after the kit or a glyph changes.
+// build.mjs [--kit kit.json] [--glyphs Glyphs.php] [--contours contours.svg] [--out DIR] [--lua FILE] [--preview DIR]:
+// renders addon/Scarlet/Media/ Crests.tga, Tick.tga, Glow.tga, Glyphs.tga, Mark.tga, NavIcons.tga, Contours.tga and
+// Pill.tga (white on alpha, 32-bit, uncompressed, bottom-left origin) and writes addon/Scarlet/CrestKit.lua. The pieces
+// and every crest number come from the crest kit the app and the site draw with (default: the sibling scarlet-web
+// checkout's resources/crests/kit.json); the glyph paths come from the same checkout's app/View/Sc/Glyphs.php; the
+// contour lines come from the sibling scarlet-app checkout's app/ui/contours.svg. Node only, no packages. Run it again
+// after the kit, a glyph or the contours change.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,8 +23,9 @@ const previewDir = flag("--preview");
 const web = join(here, "../../../scarlet-web");
 const kitPath = resolve(flag("--kit") ?? join(web, "resources/crests/kit.json"));
 const glyphsPath = resolve(flag("--glyphs") ?? join(web, "app/View/Sc/Glyphs.php"));
+const contoursPath = resolve(flag("--contours") ?? join(here, "../../../scarlet-app/app/ui/contours.svg"));
 if (args.length) {
-  console.error("usage: node tools/media/build.mjs [--kit kit.json] [--glyphs Glyphs.php] [--out DIR] [--lua FILE] [--preview DIR]");
+  console.error("usage: node tools/media/build.mjs [--kit kit.json] [--glyphs Glyphs.php] [--contours contours.svg] [--out DIR] [--lua FILE] [--preview DIR]");
   process.exit(2);
 }
 
@@ -41,6 +44,29 @@ const CREST_CELLS = [
   "wings", "spurs", "laurels", "rays",
   "rays-back", "crown-back", "great-crown-back", "banner-back",
 ];
+const NAV_ICONS = [
+  ["recap", '<circle cx="12" cy="12" r="8.6"/><path d="M12 7v5.2l3.4 2"/>'],
+  ["feats", '<path d="m12 3 7.2 3v5.6c0 4.3-3 7.6-7.2 9.4-4.2-1.8-7.2-5.1-7.2-9.4V6z"/>'],
+  ["dungeons", '<path d="M4.5 20.5v-9a7.5 7.5 0 0 1 15 0v9z"/><path d="M9.5 20.5v-5a2.5 2.5 0 0 1 5 0v5"/>'],
+  ["overview", '<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.7-4 3.5-6.1 7.2-6.1s6.5 2.1 7.2 6.1"/>'],
+  ["stats", '<path d="M4 19.5h16M7 16v-5m5 5V6m5 10v-8"/>'],
+  ["characters", '<circle cx="9" cy="8.4" r="3"/><circle cx="17" cy="9.4" r="2.4"/><path d="M3.4 19c.6-3.4 2.9-5.2 5.6-5.2s5 1.8 5.6 5.2M15.4 14.2c2.6-.2 4.5 1.3 5.2 4.2"/>'],
+  ["items", '<path d="M4.5 7.5 12 3.5l7.5 4v9L12 20.5l-7.5-4z"/><path d="M12 11.5v9M4.5 7.5 12 11.5l7.5-4"/>'],
+  ["settings", '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2m0 12.6v2.2M3.5 12h2.2m12.6 0h2.2m-14-6 1.6 1.6m9.8 9.8 1.6 1.6m0-13-1.6 1.6m-9.8 9.8-1.6 1.6"/>'],
+  ["pin", '<path d="M12 3.5a5.8 5.8 0 0 1 5.8 5.8c0 4.3-5.8 11.2-5.8 11.2S6.2 13.6 6.2 9.3A5.8 5.8 0 0 1 12 3.5Z"/><circle cx="12" cy="9.3" r="2"/>'],
+  ["close", '<path d="M6 6L18 18M18 6L6 18"/>'],
+];
+const NAV_COLUMNS = 8;
+const NAV_STROKE = 1.75;
+const MARK_CELL = 64;
+const MARK_STROKE = 2.6;
+const MARK_CURVE = "M3 19c5 0 3.4-7 8-7s3.4-6.4 8-6.4";
+const MARK_DOT = [19.6, 5.4, 2.8];
+const CONTOUR_SIZE = [512, 256];
+const CONTOUR_CROP = [1088, 372];
+const CONTOUR_STROKE = 1.15;
+const CONTOUR_WEIGHTS = [0.4, 0.7, 1];
+const PILL_SIZE = [64, 32];
 const GLYPH_CELL = 64;
 const GLYPH_STROKE = 1.8;
 const SUBSCANS = 8;
@@ -377,11 +403,85 @@ function glyphs() {
   return img;
 }
 
+function navIcons() {
+  const img = image(GLYPH_CELL * NAV_COLUMNS, GLYPH_CELL * Math.ceil(NAV_ICONS.length / NAV_COLUMNS));
+  const scale = GLYPH_CELL / 24;
+  NAV_ICONS.forEach(([, svg], i) => {
+    const polys = strokePolys(shapesOf(svg), NAV_STROKE);
+    blit(img, rasterize(transform(polys, scale, 0, 0), GLYPH_CELL, GLYPH_CELL), GLYPH_CELL, GLYPH_CELL, (i % NAV_COLUMNS) * GLYPH_CELL, Math.floor(i / NAV_COLUMNS) * GLYPH_CELL);
+  });
+  return img;
+}
+
+function mark() {
+  const img = image(MARK_CELL, MARK_CELL);
+  const scale = MARK_CELL / 24;
+  const stroke = rasterize(transform(strokePolys(flattenPath(MARK_CURVE), MARK_STROKE), scale, 0, 0), MARK_CELL, MARK_CELL);
+  const dot = rasterize(transform([circlePath(...MARK_DOT).pts], scale, 0, 0), MARK_CELL, MARK_CELL);
+  img.a = stroke.map((v, k) => Math.max(v, dot[k]));
+  return img;
+}
+
+function pill() {
+  const [w, h] = PILL_SIZE;
+  const img = image(w, h);
+  img.a = rasterize([rectPath(0.5, 0.5, w - 1, h - 1, (h - 1) / 2).pts], w, h);
+  return img;
+}
+
 function distanceToSegment(px, py, ax, ay, bx, by) {
   const dx = bx - ax;
   const dy = by - ay;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function clipSegment(a, b, w, h) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  for (const [p, q] of [[-dx, a[0]], [dx, w - a[0]], [-dy, a[1]], [dy, h - a[1]]]) {
+    if (p === 0) {
+      if (q < 0) return null;
+    } else {
+      const r = q / p;
+      if (p < 0) t0 = Math.max(t0, r);
+      else t1 = Math.min(t1, r);
+    }
+  }
+  if (t0 >= t1) return null;
+  return [a[0] + t0 * dx, a[1] + t0 * dy, a[0] + t1 * dx, a[1] + t1 * dy];
+}
+
+function contours() {
+  const [w, h] = CONTOUR_SIZE;
+  const img = image(w, h);
+  const hw = CONTOUR_STROKE / 2;
+  const paths = [...readFileSync(contoursPath, "utf8").matchAll(/<path\b[^>]*?\bd="([^"]*)"/g)];
+  if (paths.length > CONTOUR_WEIGHTS.length) throw new Error(`${contoursPath}: more paths than weights`);
+  paths.forEach(([, d], layer) => {
+    for (const sp of flattenPath(d)) {
+      const pts = sp.pts.map(([x, y]) => [x - CONTOUR_CROP[0], y - CONTOUR_CROP[1]]);
+      for (let k = 1; k < pts.length; k++) {
+        const s = clipSegment(pts[k - 1], pts[k], w, h);
+        if (!s) continue;
+        const x0 = Math.max(0, Math.floor(Math.min(s[0], s[2]) - hw - 1));
+        const x1 = Math.min(w - 1, Math.ceil(Math.max(s[0], s[2]) + hw + 1));
+        const y0 = Math.max(0, Math.floor(Math.min(s[1], s[3]) - hw - 1));
+        const y1 = Math.min(h - 1, Math.ceil(Math.max(s[1], s[3]) + hw + 1));
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const cov = Math.max(0, Math.min(1, hw + 0.5 - distanceToSegment(x + 0.5, y + 0.5, s[0], s[1], s[2], s[3])));
+            const v = cov * CONTOUR_WEIGHTS[layer];
+            if (v > img.a[y * w + x]) img.a[y * w + x] = v;
+          }
+        }
+      }
+    }
+  });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) img.a[y * w + x] *= x / (w - 1);
+  return img;
 }
 
 function tick() {
@@ -513,7 +613,7 @@ function crestKitLua() {
   return `local _, ns = ...\n\nns.CrestKit = ${luaValue(table, "")}\n`;
 }
 
-const files = { Crests: crests(), Tick: tick(), Glow: glow(), Glyphs: glyphs() };
+const files = { Crests: crests(), Tick: tick(), Glow: glow(), Glyphs: glyphs(), Mark: mark(), NavIcons: navIcons(), Contours: contours(), Pill: pill() };
 mkdirSync(dirname(luaPath), { recursive: true });
 writeFileSync(luaPath, crestKitLua());
 console.log(`${luaPath} written from ${kitPath}`);

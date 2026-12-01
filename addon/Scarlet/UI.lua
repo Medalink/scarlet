@@ -10,6 +10,9 @@ local T = {
     bg = { 0x14 / 255, 0x14 / 255, 0x16 / 255 },
     panel = { 0x1b / 255, 0x1b / 255, 0x1f / 255 },
     card = { 0x23 / 255, 0x23 / 255, 0x28 / 255 },
+    hover = { 0x17 / 255, 0x17 / 255, 0x1a / 255 },
+    up = { 0x43 / 255, 0xb5 / 255, 0x81 / 255 },
+    dn = { 0xf0 / 255, 0xa2 / 255, 0x3b / 255 },
     line = { 1, 1, 1, 0.07 },
     line2 = { 1, 1, 1, 0.13 },
     fg = { 0xf0 / 255, 0xf1 / 255, 0xf3 / 255 },
@@ -32,7 +35,7 @@ local T = {
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local W, H = 880, 560
-local HEADER_H, SIDEBAR_W, NAV_H, PAD = 40, 176, 30, 24
+local HEADER_H, SIDEBAR_W, NAV_H, PAD = 44, 176, 30, 24
 local TITLE_H = 46 -- page title and the gap under it; the Character page has none
 local STRIDE_YARDS = 2.5      -- running stride
 local WALK_STRIDE_YARDS = 1.4 -- walking stride
@@ -45,14 +48,13 @@ local settingsTab, settingsSubs = "general", {}
 -- The choices are Sofia Sans (bundled in Media, the default), the game's own fonts and
 -- every font other addons registered with LibSharedMedia (EllesmereUI and SharedMedia
 -- bring Expressway and more). opt.font holds a name; nil means Sofia Sans.
--- Sofia Sans is three static files, one per role: display (headings and big numbers),
--- body and strong. Any other chosen font is used for every role.
 
 local MEDIA = "Interface\\AddOns\\Scarlet\\Media\\"
 local FACES = {
     display = MEDIA .. "SofiaSansExtraCondensed-ExtraBold.ttf",
     body = MEDIA .. "SofiaSans-Regular.ttf",
     strong = MEDIA .. "SofiaSans-SemiBold.ttf",
+    mono = MEDIA .. "MartianMono.ttf",
 }
 local BUILTIN_FONTS = {
     { "Sofia Sans", FACES.body },
@@ -228,6 +230,16 @@ local function Dot(parent, color, alpha, layer, sub)
     return t
 end
 
+local MARK = MEDIA .. "Mark.tga"
+
+local function MarkTexture(parent, size, color, layer, sub)
+    local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub)
+    t:SetTexture(MARK)
+    t:SetSize(size, size)
+    t:SetVertexColor(color[1], color[2], color[3], 1)
+    return t
+end
+
 -- A one-pixel line along one edge of f ("TOP", "BOTTOM", "LEFT" or "RIGHT").
 local function Hair(f, edge, color, layer)
     local t = Fill(f, color or T.line, nil, layer or "ARTWORK")
@@ -259,7 +271,6 @@ local function Border(f, color, alpha)
     return edges
 end
 
--- role: "body" (default), "strong" or "display"; see FACES.
 local function Text(parent, size, color, justify, role)
     local fs = parent:CreateFontString(nil, "OVERLAY")
     role = role or "body"
@@ -443,20 +454,24 @@ ns.UI.Cards = { CARDS, TIME_CARDS, MORE_CARDS, PEOPLE_CARDS }
 local function LivePage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints()
+    local well = CreateFrame("Frame", nil, page)
+    well:SetAllPoints()
+    Fill(well, T.win, 1, "BACKGROUND"):SetAllPoints()
+    Border(well, T.line2)
     local rows, lines = {}, {}
-    local ROW_H = 20
-    local count = floor((H - HEADER_H - PAD * 2 - TITLE_H) / ROW_H)
+    local ROW_H, WELL_PAD = 20, 12
+    local count = floor((H - HEADER_H - PAD * 2 - TITLE_H - WELL_PAD * 2) / ROW_H)
     for i = 1, count do
-        local word = Text(page, 13, T.accent, "LEFT", "strong")
-        word:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+        local word = Text(well, 11, T.accent, "LEFT", "mono")
+        word:SetPoint("TOPLEFT", WELL_PAD, -WELL_PAD - (i - 1) * ROW_H)
         word:SetWidth(96)
-        local rest = Text(page, 13, T.text)
+        local rest = Text(well, 11, T.text, "LEFT", "mono")
         rest:SetPoint("LEFT", word, "RIGHT", 8, 0)
-        rest:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+        rest:SetPoint("RIGHT", well, "RIGHT", -WELL_PAD, 0)
         rows[i] = { word = word, rest = rest }
     end
-    local empty = Text(page, 14, T.muted)
-    empty:SetPoint("TOPLEFT")
+    local empty = Text(well, 14, T.muted)
+    empty:SetPoint("TOPLEFT", WELL_PAD, -WELL_PAD)
     empty:SetText("Nothing recorded yet this session.")
     function page:Refresh()
         ns.LiveLines(lines)
@@ -492,18 +507,19 @@ local function Toggle(parent, y, label, get, set)
     text:SetPoint("LEFT", 0, 0)
     text:SetText(label)
     local track = CreateFrame("Frame", nil, row)
-    track:SetSize(32, 14)
+    track:SetSize(32, 16)
     track:SetPoint("RIGHT", -2, 0)
-    local trackFill = Fill(track, T.grey)
-    trackFill:SetAllPoints()
-    local knob = Dot(track, T.fg, 1, "ARTWORK")
+    local trackFill = ns.UI.Pill(track, 32, 16, T.grey, nil, "BACKGROUND")
+    trackFill:SetPoint("CENTER")
+    local knob = Dot(track, T.muted, 1, "ARTWORK")
     knob:SetSize(10, 10)
     function row:Refresh()
         local on = get()
-        local c = on and T.accent or T.grey
-        trackFill:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+        local c, k = on and T.accent or T.grey, on and T.ink or T.muted
+        trackFill:SetVertexColor(c[1], c[2], c[3], on and 1 or c[4])
+        knob:SetVertexColor(k[1], k[2], k[3], 1)
         knob:ClearAllPoints()
-        knob:SetPoint(on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+        knob:SetPoint(on and "RIGHT" or "LEFT", on and -3 or 3, 0)
     end
     row:SetScript("OnClick", function(self)
         set(not get())
@@ -877,7 +893,7 @@ local function NavButton(parent, y, def)
     b:SetPoint("TOPLEFT", 0, -y)
     b:SetPoint("TOPRIGHT", -1, -y)
     b.key, b.label = def.key, def.label
-    local fill = Fill(b, T.accent, 0.1)
+    local fill = Fill(b, T.accent, 0.11)
     fill:SetAllPoints()
     local hover = Fill(b, T.fg, 0.04)
     hover:SetAllPoints()
@@ -886,18 +902,46 @@ local function NavButton(parent, y, def)
     marker:SetPoint("TOPLEFT")
     marker:SetPoint("BOTTOMLEFT")
     marker:SetWidth(2)
-    local text = Text(b, 14, T.muted)
-    text:SetPoint("LEFT", 16, 0)
-    text:SetText(def.label)
+    local bar = Fill(b, T.line2, nil, "ARTWORK")
+    bar:SetPoint("TOPLEFT")
+    bar:SetPoint("BOTTOMLEFT")
+    bar:SetWidth(2)
+    bar:Hide()
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(14, 14)
+    icon:SetPoint("LEFT", 14, 0)
+    ns.UI.SetNavIcon(icon, def.key)
+    local strong = Text(b, 14, T.fg, "LEFT", "strong")
+    strong:SetPoint("LEFT", 36, 0)
+    strong:SetText(def.label)
+    local off = Text(b, 14, T.text)
+    off:SetPoint("LEFT", 36, 0)
+    off:SetText(def.label)
+    local active, hovered
+    local function Paint()
+        fill:SetShown(active)
+        marker:SetShown(active)
+        bar:SetShown(hovered and not active)
+        hover:SetShown(hovered and not active)
+        strong:SetShown(active)
+        off:SetShown(not active)
+        if active then
+            icon:SetVertexColor(T.accent[1], T.accent[2], T.accent[3], 1)
+        elseif hovered then
+            icon:SetVertexColor(T.fg[1], T.fg[2], T.fg[3], 0.9)
+            off:SetTextColor(T.fg[1], T.fg[2], T.fg[3])
+        else
+            icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 0.65)
+            off:SetTextColor(T.text[1], T.text[2], T.text[3])
+        end
+    end
     function b:SetActive(on)
-        fill:SetShown(on)
-        marker:SetShown(on)
-        local c = on and T.fg or T.muted
-        text:SetTextColor(c[1], c[2], c[3])
+        active = on
+        Paint()
     end
     b:SetScript("OnClick", function() Show(def.key) end)
-    b:SetScript("OnEnter", function() hover:Show() end)
-    b:SetScript("OnLeave", function() hover:Hide() end)
+    b:SetScript("OnEnter", function() hovered = true Paint() end)
+    b:SetScript("OnLeave", function() hovered = false Paint() end)
     return b
 end
 
@@ -905,19 +949,22 @@ end
 local function CloseButton(parent, target)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(28, 28)
-    local strokes = {}
-    for i, angle in ipairs({ math.pi / 4, -math.pi / 4 }) do
-        local t = Fill(b, T.muted, 1, "ARTWORK")
-        t:SetSize(13, 1.5)
-        t:SetPoint("CENTER")
-        t:SetRotation(angle)
-        strokes[i] = t
-    end
-    local function Tint(c)
-        for _, t in ipairs(strokes) do t:SetVertexColor(c[1], c[2], c[3]) end
-    end
-    b:SetScript("OnEnter", function() Tint(T.accent) end)
-    b:SetScript("OnLeave", function() Tint(T.muted) end)
+    local hover = Fill(b, { 0xe8 / 255, 0x11 / 255, 0x23 / 255 }, 1, "BACKGROUND")
+    hover:SetAllPoints()
+    hover:Hide()
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(14, 14)
+    icon:SetPoint("CENTER")
+    ns.UI.SetNavIcon(icon, "close")
+    icon:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
+    b:SetScript("OnEnter", function()
+        hover:Show()
+        icon:SetVertexColor(1, 1, 1, 1)
+    end)
+    b:SetScript("OnLeave", function()
+        hover:Hide()
+        icon:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
+    end)
     b:SetScript("OnClick", function()
         local frame = target or window
         frame:Hide()
@@ -927,15 +974,78 @@ end
 
 ns.UI.CloseButton = CloseButton
 
-local RefreshIcon, footShown
+local function HeaderButton(parent, w, h)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    b.fill = Fill(b, T.panel, 1, "BACKGROUND")
+    b.fill:SetAllPoints()
+    b.edges = Border(b, T.line2)
+    function b:Style(fill, fillAlpha, edge, edgeAlpha)
+        self.fill:SetVertexColor(fill[1], fill[2], fill[3], fillAlpha)
+        self.edge = edge
+        self.edgeAlpha = edgeAlpha
+        for _, t in ipairs(self.edges) do t:SetVertexColor(edge[1], edge[2], edge[3], edgeAlpha) end
+    end
+    b:SetScript("OnEnter", function(self)
+        for _, t in ipairs(self.edges) do t:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1) end
+    end)
+    b:SetScript("OnLeave", function(self)
+        local e = self.edge or T.line2
+        for _, t in ipairs(self.edges) do t:SetVertexColor(e[1], e[2], e[3], self.edgeAlpha or e[4] or 1) end
+    end)
+    return b
+end
+
+local RefreshIcon, footShown, statusShown
+
+local function PlayerLine()
+    local name = ns.charKey and ns.charKey:match("^[^-]+") or ""
+    local level, class = UnitLevel("player"), select(2, UnitClass("player"))
+    level = ns.Plain(level) and type(level) == "number" and level or nil
+    class = ns.Plain(class) and type(class) == "string" and class or nil
+    local color = class and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[class]
+    if color then return name, level, color.r, color.g, color.b end
+    return name, level, T.muted[1], T.muted[2], T.muted[3]
+end
+
+local function RefreshPlayer()
+    local pill = window.player
+    local name, level, r, g, b = PlayerLine()
+    local key = name .. "\t" .. (level or "")
+    if pill.key == key then return end
+    pill.key = key
+    pill.dot:SetVertexColor(r, g, b, 1)
+    pill.name:SetText(name)
+    pill.level:SetText(level and tostring(level) or "")
+    local levelW = level and pill.level:GetStringWidth() + 7 or 0
+    pill:SetWidth(10 + 7 + 7 + pill.name:GetStringWidth() + levelW + 10)
+end
 
 function ns.RefreshStatus()
     if RefreshIcon then RefreshIcon() end
     if not window then return end
-    local paused = ns.opt.paused
-    local c = paused and T.muted or T.accent
-    window.dot:SetVertexColor(c[1], c[2], c[3])
-    window.status:SetText(paused and "Paused" or "Recording")
+    local paused = ns.opt.paused == true
+    if statusShown ~= paused then
+        statusShown = paused
+        local pill = window.rec
+        if paused then
+            pill:Style(T.panel, 1, T.line2, T.line2[4])
+            pill.dot:SetVertexColor(T.dim[1], T.dim[2], T.dim[3], 1)
+            pill.pulse:Stop()
+            pill.dot:SetAlpha(1)
+            pill.label:SetTextColor(T.muted[1], T.muted[2], T.muted[3])
+        else
+            pill:Style(T.accent, 0.12, T.accent, 0.36)
+            pill.dot:SetVertexColor(T.accent[1], T.accent[2], T.accent[3], 1)
+            pill.pulse:Play()
+            pill.label:SetTextColor(T.fg[1], T.fg[2], T.fg[3])
+        end
+        pill.label:SetText(paused and "Paused" or "Recording")
+        pill:SetWidth(10 + 6 + 7 + pill.label:GetStringWidth() + 12)
+        local c = paused and T.dim or T.accent
+        window.webDot:SetVertexColor(c[1], c[2], c[3], 1)
+    end
+    RefreshPlayer()
     local n, bytes = ns.StoredChunks()
     window.store:SetText(format("%d chunks  %.1f KB\n%d lines pending", n, bytes / 1024, ns.Pending()))
     local foot = ns.Web and ns.Web.Foot() or ""
@@ -943,6 +1053,18 @@ function ns.RefreshStatus()
         footShown = foot
         window.web:SetText(foot)
     end
+end
+
+--- Shows text in a short banner at the window's bottom right for two seconds.
+function ns.UI.Flash(text)
+    local f = window and window.flash
+    if not f then return end
+    f.text:SetText(text)
+    f:SetWidth(f.text:GetStringWidth() + 34)
+    f.fade:Stop()
+    f:SetAlpha(1)
+    f:Show()
+    f.fade:Play()
 end
 
 local function Build()
@@ -962,49 +1084,115 @@ local function Build()
     local shadow = Fill(window, { 0, 0, 0 }, 0.5, "BACKGROUND", -8)
     shadow:SetPoint("TOPLEFT", -6, 6)
     shadow:SetPoint("BOTTOMRIGHT", 6, -6)
-    Fill(window, T.win, 0.98):SetAllPoints()
+    Fill(window, T.bg, 0.98):SetAllPoints()
     Border(window, T.line2)
 
     local header = CreateFrame("Frame", nil, window)
     header:SetPoint("TOPLEFT", 1, -1)
     header:SetPoint("TOPRIGHT", -1, -1)
     header:SetHeight(HEADER_H)
+    Fill(header, T.bg, 1, "BACKGROUND"):SetAllPoints()
     Hair(header, "BOTTOM")
 
-    local mark = Fill(header, T.accent, 1, "ARTWORK")
-    mark:SetSize(9, 9)
-    mark:SetPoint("LEFT", 20, 0)
-    mark:SetRotation(math.pi / 4)
-    local title = Text(header, 24, T.fg, "LEFT", "display")
-    title:SetPoint("LEFT", mark, "RIGHT", 10, 0)
+    local mark = MarkTexture(header, 20, T.accent)
+    mark:SetPoint("LEFT", 18, 0)
+    local title = Text(header, 25, T.fg, "LEFT", "display")
+    title:SetPoint("LEFT", mark, "RIGHT", 8, 0)
     title:SetText(ns.TitleLabel())
-    local version = Text(header, 12, T.muted)
-    version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 3)
+    local version = Text(header, 10.5, T.muted, "LEFT", "mono")
+    version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 4)
     version:SetText("v" .. ns.VERSION)
 
     local close = CloseButton(header)
     close:SetPoint("RIGHT", -10, 0)
-    window.status = Text(header, 13, T.text, "RIGHT")
-    window.status:SetPoint("RIGHT", close, "LEFT", -8, 0)
-    window.dot = Dot(header, T.accent, 1, "ARTWORK")
-    window.dot:SetSize(6, 6)
-    window.dot:SetPoint("RIGHT", window.status, "LEFT", -7, 0)
+
+    local pin = HeaderButton(header, 28, 28)
+    pin:Style(T.card, 0, T.line2, 0)
+    local pinIcon = pin:CreateTexture(nil, "ARTWORK")
+    pinIcon:SetSize(14, 14)
+    pinIcon:SetPoint("CENTER")
+    ns.UI.SetNavIcon(pinIcon, "pin")
+    pinIcon:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
+    pin:SetPoint("RIGHT", close, "LEFT", -6, 0)
+    pin:SetScript("OnEnter", function()
+        pin:Style(T.card, 1, T.line2, 1)
+        pinIcon:SetVertexColor(T.fg[1], T.fg[2], T.fg[3], 1)
+    end)
+    pin:SetScript("OnLeave", function()
+        pin:Style(T.card, 0, T.line2, 0)
+        pinIcon:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
+    end)
+    pin:SetScript("OnClick", function()
+        if ns.opt.paused then
+            ns.UI.Flash("Recording is paused")
+            return
+        end
+        ns.Pin("")
+        ns.UI.Flash("Pinned this moment")
+    end)
+
+    local rec = HeaderButton(header, 90, 26)
+    rec:SetPoint("RIGHT", pin, "LEFT", -8, 0)
+    rec.dot = Dot(rec, T.accent, 1, "ARTWORK")
+    rec.dot:SetSize(6, 6)
+    rec.dot:SetPoint("LEFT", 10, 0)
+    rec.label = Text(rec, 12, T.fg, "LEFT", "strong")
+    rec.label:SetPoint("LEFT", rec.dot, "RIGHT", 7, 0)
+    local pulse = rec.dot:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0.35)
+    fade:SetDuration(1.4)
+    fade:SetSmoothing("IN_OUT")
+    rec.pulse = pulse
+    rec:SetScript("OnClick", function()
+        local paused = not ns.opt.paused
+        ns.Dg.Pause(paused)
+        ns.opt.paused = paused
+        ns.SplitHUD.Apply()
+        ns.RefreshStatus()
+        if current == "settings" and pages.settings then pages.settings:Refresh() end
+        ns.UI.Flash(paused and "Recording paused" or "Recording resumed")
+    end)
+    window.rec = rec
+
+    local player = HeaderButton(header, 120, 26)
+    player:SetPoint("RIGHT", rec, "LEFT", -8, 0)
+    player:Style(T.panel, 1, T.line2, T.line2[4])
+    player.dot = Dot(player, T.muted, 1, "ARTWORK")
+    player.dot:SetSize(7, 7)
+    player.dot:SetPoint("LEFT", 10, 0)
+    player.name = Text(player, 12, T.fg, "LEFT", "strong")
+    player.name:SetPoint("LEFT", player.dot, "RIGHT", 7, 0)
+    player.level = Text(player, 12, T.muted)
+    player.level:SetPoint("LEFT", player.name, "RIGHT", 7, 0)
+    player:SetScript("OnClick", function() Show("overview") end)
+    window.player = player
 
     local sidebar = CreateFrame("Frame", nil, window)
     sidebar:SetPoint("TOPLEFT", 1, -HEADER_H - 1)
     sidebar:SetPoint("BOTTOMLEFT", 1, 1)
     sidebar:SetWidth(SIDEBAR_W)
+    Fill(sidebar, T.win, 1, "BACKGROUND"):SetAllPoints()
     Hair(sidebar, "RIGHT")
-    window.store = Text(sidebar, 12, T.muted)
+    window.store = Text(sidebar, 11.5, T.muted)
     window.store:SetPoint("BOTTOMLEFT", 16, 14)
     window.store:SetWordWrap(true)
     window.store:SetJustifyV("BOTTOM")
+    local footRule = Fill(sidebar, T.line, nil, "ARTWORK")
+    footRule:SetPoint("BOTTOMLEFT", 0, 78)
+    footRule:SetPoint("BOTTOMRIGHT", 0, 78)
+    footRule:SetHeight(1)
     local web = CreateFrame("Button", nil, sidebar)
     web:SetHeight(18)
     web:SetPoint("BOTTOMLEFT", 16, 52)
     web:SetPoint("BOTTOMRIGHT", -12, 52)
+    window.webDot = Dot(web, T.accent, 1, "ARTWORK")
+    window.webDot:SetSize(6, 6)
+    window.webDot:SetPoint("LEFT")
     window.web = Text(web, 12, T.muted)
-    window.web:SetPoint("LEFT")
+    window.web:SetPoint("LEFT", 12, 0)
     web:SetScript("OnClick", function() ns.UI.OpenSettings("website") end)
     web:SetScript("OnEnter", function() window.web:SetTextColor(T.fg[1], T.fg[2], T.fg[3]) end)
     web:SetScript("OnLeave", function() window.web:SetTextColor(T.muted[1], T.muted[2], T.muted[3]) end)
@@ -1025,9 +1213,9 @@ local function Build()
     for i, def in ipairs(NAV) do
         if def.group then
             if i > 1 then navY = navY + GROUP_GAP end
-            local label = Text(sidebar, 11, T.dim, "LEFT", "strong")
-            label:SetPoint("TOPLEFT", 16, -navY - 5)
-            label:SetText(def.group)
+            local label = Text(sidebar, 9.5, T.dim, "LEFT", "mono")
+            label:SetPoint("TOPLEFT", 16, -navY - 6)
+            label:SetText(def.group:upper())
             navY = navY + GROUP_H
         end
         local b = NavButton(sidebar, navY, def)
@@ -1036,7 +1224,30 @@ local function Build()
         navButtons[def.key] = b
     end
 
+    local flash = CreateFrame("Frame", nil, window)
+    flash:SetSize(160, 32)
+    flash:SetPoint("BOTTOMRIGHT", -16, 16)
+    flash:SetFrameLevel(window:GetFrameLevel() + 30)
+    Fill(flash, T.card, 0.97, "BACKGROUND"):SetAllPoints()
+    Border(flash, T.line2)
+    local flashRail = Fill(flash, T.accent, 1, "ARTWORK")
+    flashRail:SetPoint("TOPLEFT", 1, -1)
+    flashRail:SetPoint("BOTTOMLEFT", 1, 1)
+    flashRail:SetWidth(3)
+    flash.text = Text(flash, 12, T.fg, "LEFT", "strong")
+    flash.text:SetPoint("LEFT", 14, 0)
+    flash.fade = flash:CreateAnimationGroup()
+    local flashAlpha = flash.fade:CreateAnimation("Alpha")
+    flashAlpha:SetFromAlpha(1)
+    flashAlpha:SetToAlpha(0)
+    flashAlpha:SetStartDelay(2)
+    flashAlpha:SetDuration(0.4)
+    flash.fade:SetScript("OnFinished", function() flash:Hide() end)
+    flash:Hide()
+    window.flash = flash
+
     window:SetScript("OnShow", function()
+        statusShown = nil
         ns.RefreshStatus()
         if not refreshTicker then
             refreshTicker = C_Timer.NewTicker(REFRESH_SECONDS, ns.Perf.Fn("UI:Refresh", function()
@@ -1091,27 +1302,56 @@ end
 
 local function BuildIcon()
     icon = CreateFrame("Button", nil, UIParent)
-    icon:SetSize(26, 26)
     icon:SetFrameStrata("MEDIUM")
     icon:SetClampedToScreen(true)
     icon:SetMovable(true)
-    icon:RegisterForClicks("LeftButtonUp")
+    icon:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     icon:RegisterForDrag("LeftButton")
     Fill(icon, T.bg, 0.94):SetAllPoints()
     Border(icon, T.line2)
-    local mark = Fill(icon, T.accent, 1, "ARTWORK")
-    mark:SetSize(10, 10)
-    mark:SetPoint("CENTER")
-    mark:SetRotation(math.pi / 4)
-    local pulse = mark:CreateAnimationGroup()
-    pulse:SetLooping("BOUNCE")
-    local fade = pulse:CreateAnimation("Alpha")
-    fade:SetFromAlpha(1)
-    fade:SetToAlpha(0.35)
-    fade:SetDuration(1.4)
-    fade:SetSmoothing("IN_OUT")
+    local bar = Fill(icon, T.accent, 1, "ARTWORK")
+    bar:SetPoint("TOPLEFT", 1, -1)
+    bar:SetPoint("BOTTOMLEFT", 1, 1)
+    bar:SetWidth(2)
+    local mark = MarkTexture(icon, 14, T.accent)
+    local dot = Dot(icon, T.accent, 1, "ARTWORK")
+    dot:SetSize(6, 6)
+    local label = Text(icon, 11.5, T.fg, "LEFT", "strong")
+    label:SetText("REC")
+    local function Pulser(target)
+        local group = target:CreateAnimationGroup()
+        group:SetLooping("BOUNCE")
+        local fade = group:CreateAnimation("Alpha")
+        fade:SetFromAlpha(1)
+        fade:SetToAlpha(0.35)
+        fade:SetDuration(1.4)
+        fade:SetSmoothing("IN_OUT")
+        return group
+    end
+    local dotPulse, markPulse = Pulser(dot), Pulser(mark)
     local hover = Fill(icon, T.fg, 0.08, "HIGHLIGHT")
     hover:SetAllPoints()
+
+    local function Layout()
+        local compact = ns.opt.iconCompact == true
+        icon:SetSize(compact and 28 or 70, compact and 28 or 26)
+        mark:ClearAllPoints()
+        dot:SetShown(not compact)
+        label:SetShown(not compact)
+        bar:SetShown(not compact)
+        if compact then
+            mark:SetPoint("CENTER")
+        else
+            mark:SetPoint("LEFT", 9, 0)
+            dot:SetPoint("LEFT", mark, "RIGHT", 6, 0)
+            label:SetPoint("LEFT", dot, "RIGHT", 6, 0)
+        end
+        dotPulse:Stop()
+        markPulse:Stop()
+        dot:SetAlpha(1)
+        mark:SetAlpha(1)
+        if icon:IsShown() then (compact and markPulse or dotPulse):Play() end
+    end
 
     -- A drag ends with a mouse-up over the icon; that release is not a click.
     local dragged = false
@@ -1125,19 +1365,32 @@ local function BuildIcon()
         SaveIconPos()
         C_Timer.After(0, function() dragged = false end)
     end)
-    icon:SetScript("OnClick", function()
-        if not dragged then ns.Toggle() end
+    icon:SetScript("OnClick", function(_, button)
+        if dragged then return end
+        if button == "RightButton" then
+            ns.opt.iconCompact = not (ns.opt.iconCompact == true)
+            Layout()
+            SaveIconPos()
+            PlaceIcon()
+        else
+            ns.Toggle()
+        end
     end)
     icon:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine(ns.TitleLabel())
         local n = ns.StoredChunks()
         GameTooltip:AddLine(format("Recording, %d chunks stored", n), T.muted[1], T.muted[2], T.muted[3])
+        GameTooltip:AddLine("Right-click to resize", T.dim[1], T.dim[2], T.dim[3])
         GameTooltip:Show()
     end)
     icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    icon:SetScript("OnShow", function() pulse:Play() end)
-    icon:SetScript("OnHide", function() pulse:Stop() end)
+    icon:SetScript("OnShow", function() (ns.opt.iconCompact == true and markPulse or dotPulse):Play() end)
+    icon:SetScript("OnHide", function()
+        dotPulse:Stop()
+        markPulse:Stop()
+    end)
+    Layout()
     PlaceIcon()
     icon:Hide()
 end
@@ -1174,22 +1427,23 @@ local function Toast(last)
     f:SetSize(last and 340 or 300, last and 48 or 54)
     f:SetPoint("TOP", 0, -140)
     f:SetFrameStrata("HIGH")
-    Fill(f, T.bg, 0.95):SetAllPoints()
+    Fill(f, T.card, 0.97):SetAllPoints()
     Border(f, T.line2)
     local rail = Fill(f, T.accent, 1, "ARTWORK")
     rail:SetPoint("TOPLEFT", 1, -1)
     rail:SetPoint("BOTTOMLEFT", 1, 1)
-    rail:SetWidth(2)
+    rail:SetWidth(3)
+    MarkTexture(f, 18, T.accent):SetPoint("LEFT", 14, 0)
     if last then
         local line = Text(f, 14, T.fg, "LEFT", "strong")
-        line:SetPoint("TOPLEFT", 17, -10)
+        line:SetPoint("TOPLEFT", 42, -10)
         line:SetText(last)
         local sub = Text(f, 12, T.muted)
         sub:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -5)
         sub:SetText("Scarlet is recording · /scarlet opens the window")
     else
         local title = Text(f, 22, T.fg, "LEFT", "display")
-        title:SetPoint("TOPLEFT", 16, -9)
+        title:SetPoint("TOPLEFT", 42, -9)
         title:SetText("Scarlet is recording")
         local sub = Text(f, 13, T.muted)
         sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -5)
@@ -1253,7 +1507,7 @@ local function BuildPerfWindow()
     local shadow = Fill(f, { 0, 0, 0 }, 0.5, "BACKGROUND", -8)
     shadow:SetPoint("TOPLEFT", -6, 6)
     shadow:SetPoint("BOTTOMRIGHT", 6, -6)
-    Fill(f, T.win, 0.98):SetAllPoints()
+    Fill(f, T.bg, 0.98):SetAllPoints()
     Border(f, T.line2)
 
     local header = CreateFrame("Frame", nil, f)
@@ -1261,12 +1515,10 @@ local function BuildPerfWindow()
     header:SetPoint("TOPRIGHT", -1, -1)
     header:SetHeight(HEADER_H)
     Hair(header, "BOTTOM")
-    local mark = Fill(header, T.accent, 1, "ARTWORK")
-    mark:SetSize(9, 9)
-    mark:SetPoint("LEFT", 20, 0)
-    mark:SetRotation(math.pi / 4)
-    local title = Text(header, 24, T.fg, "LEFT", "display")
-    title:SetPoint("LEFT", mark, "RIGHT", 10, 0)
+    local mark = MarkTexture(header, 20, T.accent)
+    mark:SetPoint("LEFT", 18, 0)
+    local title = Text(header, 25, T.fg, "LEFT", "display")
+    title:SetPoint("LEFT", mark, "RIGHT", 8, 0)
     title:SetText("Profile report")
     CloseButton(header, f):SetPoint("RIGHT", -10, 0)
 

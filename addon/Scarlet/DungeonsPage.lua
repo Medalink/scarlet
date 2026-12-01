@@ -68,6 +68,11 @@ function ns.DungeonsPage(parent, ui)
     listScroll:SetPoint("BOTTOMLEFT")
     listScroll:SetWidth(LIST_W)
     listChild:SetWidth(LIST_W)
+    local listTop = CreateFrame("Frame", nil, page)
+    listTop:SetPoint("TOPLEFT")
+    listTop:SetSize(LIST_W, 1)
+    listTop:SetFrameLevel(listScroll:GetFrameLevel() + 10)
+    Hair(listTop, "TOP", T.line2)
 
     local listRows = {}
     local function ListRow(i)
@@ -84,9 +89,14 @@ function ns.DungeonsPage(parent, ui)
         b.marker:SetPoint("TOPLEFT")
         b.marker:SetPoint("BOTTOMLEFT")
         b.marker:SetWidth(2)
+        Hair(b, "BOTTOM")
         b.name = Text(b, 13, T.text)
         b.name:SetPoint("TOPLEFT", 12, -6)
         b.name:SetPoint("TOPRIGHT", -8, -6)
+        b.nameOn = Text(b, 13, T.fg, "LEFT", "strong")
+        b.nameOn:SetPoint("TOPLEFT", 12, -6)
+        b.nameOn:SetPoint("TOPRIGHT", -8, -6)
+        b.nameOn:Hide()
         b.sub = Text(b, 11.5, T.muted)
         b.sub:SetPoint("TOPLEFT", 12, -22)
         b.sub:SetPoint("TOPRIGHT", -8, -22)
@@ -142,6 +152,11 @@ function ns.DungeonsPage(parent, ui)
         tile:SetPoint("TOPLEFT", ((i - 1) % TILE_COLS) * TW, -floor((i - 1) / TILE_COLS) * TILE_H)
         tiles[i] = tile
     end
+    local tileEdge = CreateFrame("Frame", nil, overview)
+    tileEdge:SetPoint("TOPLEFT")
+    tileEdge:SetSize(TW * TILE_COLS, TILE_H * 2)
+    tileEdge:SetFrameLevel(overview:GetFrameLevel() + 10)
+    ui.Border(tileEdge, T.line)
     local recentHead = Text(overview, 16, T.fg, "LEFT", "display")
     recentHead:SetText("Recent runs")
     recentHead:SetPoint("TOPLEFT", 0, -(2 * TILE_H + 16))
@@ -154,6 +169,7 @@ function ns.DungeonsPage(parent, ui)
         recentHead:SetShown(on)
         recent:SetShown(on)
         for _, tile in ipairs(tiles) do tile:SetShown(on) end
+        tileEdge:SetShown(on)
         if not on then return 30 end
         local needed = Dg.Needed(entry.id)
         local total = entry.data and #entry.data.bosses or 0
@@ -179,7 +195,9 @@ function ns.DungeonsPage(parent, ui)
             local done = needed and run.b >= needed
             local text = format("%s, %s", Duration(run.s), Plural(run.b, "boss", "bosses"))
             if run.d > 0 then text = text .. ", " .. Plural(run.d, "death") end
-            items[i] = { label = ns.DayTime(run.t), value = run.s, text = text, color = done and T.accent or T.rest }
+            local color = T.rest
+            if done then color = rec.best and run.s == rec.best and T.up or T.accent end
+            items[i] = { label = ns.DayTime(run.t), value = run.s, text = text, color = color }
         end
         recent:Set(items)
         return 2 * TILE_H + 44 + #items * BAR_ROW
@@ -442,6 +460,7 @@ function ns.DungeonsPage(parent, ui)
             row:Show()
             row.id = e.id
             row.name:SetText(e.name)
+            row.nameOn:SetText(e.name)
             local parts = {}
             if e.data then parts[#parts + 1] = "Levels " .. Levels(e.data) end
             if e.rec and e.rec.runs > 0 then parts[#parts + 1] = Plural(e.rec.runs, "run") end
@@ -458,8 +477,8 @@ function ns.DungeonsPage(parent, ui)
             local on = e.id == selected
             row.wash:SetShown(on)
             row.marker:SetShown(on)
-            local c = on and T.fg or T.text
-            row.name:SetTextColor(c[1], c[2], c[3])
+            row.name:SetShown(not on)
+            row.nameOn:SetShown(on)
         end
     end
 

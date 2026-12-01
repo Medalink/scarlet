@@ -2,12 +2,14 @@ local _, ns = ...
 
 local floor, max, min, format = math.floor, math.max, math.min, string.format
 
-local TAB_ROW, TITLE_H = 34, 36
-local ROUTE_W, ROUTE_H = 236, 176
-local GRID_X, TILE_W, TILE_H = 252, 201, 88
-local BEST = "Best of the last 30 sessions"
-local STRIP_H, PAGE_W = 68, 655
-local COL_W, COL_X = 199, { 0, 228, 456 }
+local TAB_ROW = 34
+local PAGE_W, HERO_H, ROUTE_W, ROUTE_H = 655, 116, 180, 114
+local MID_X, MID_W, EDGE_PAD = 192, 316, 13
+local SPARK_W, SPARK_H, SPARK_BARS, SPARK_BAR = 104, 20, 9, 8
+local GRID_Y, GRID_H, TILE_W = 122, 68, 164
+local STRIP_Y, STRIP_H = 196, 72
+local COL_Y, COL_W, COL_X = 276, 199, { 0, 228, 456 }
+local FEAT_ROW, FEAT_ROWS, MORE_ROW = 42, 3, 21
 local EARLIER_ROW = 26
 
 local MORE = {
@@ -18,8 +20,8 @@ local MORE = {
 }
 local MORE_ROWS = 6
 local SESSION_TABS = { this = true, last = true, combat = true, earlier = true, log = true }
-local LIST_W, LIST_X, LIST_ROWS, LIST_ROW = 320, { 0, 335 }, 8, 26
-local RECORDS_TOP = 28 + LIST_ROWS * LIST_ROW + 16
+local LIST_W, LIST_X, LIST_ROWS, LIST_ROW = 320, { 0, 335 }, 7, 28
+local KPI_H, CARD_Y, CARD_H, RECORDS_Y, RECORDS_H, CARD_PAD = 62, 72, 248, 330, 90, 12
 local COUNT_W = 131
 local COUNTS = {
     { "Fights", "fights" }, { "Interrupts", "i" }, { "Dispels", "x" },
@@ -37,6 +39,10 @@ local function Rate(n, played)
     return floor(n / (played / 3600) + 0.5)
 end
 
+local function Count(n, word)
+    return format("%s %s%s", ns.UI.Num(n), word, n == 1 and "" or "s")
+end
+
 local current
 
 --- Opens the Session page on one of its tabs: this, last, combat, earlier or log.
@@ -46,12 +52,28 @@ function ns.OpenSession(tab)
 end
 
 function ns.SessionPage(parent, ui)
-    local T, Text, Hair, Num, Duration, Money = ui.T, ui.Text, ui.Hair, ui.Num, ui.Duration, ui.Money
+    local T, Text, Hair, Fill, Num, Duration, Money = ui.T, ui.Text, ui.Hair, ui.Fill, ui.Num, ui.Duration, ui.Money
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints()
     current = page
     local tab = "this"
     local drawn
+
+    local function Outline(f)
+        local edge = CreateFrame("Frame", nil, f)
+        edge:SetAllPoints()
+        edge:SetFrameLevel(f:GetFrameLevel() + 10)
+        ui.Border(edge, T.line)
+        return edge
+    end
+
+    local function Diamond(parent, x, y)
+        local d = Fill(parent, T.accent, 1, "ARTWORK")
+        d:SetSize(5, 5)
+        d:SetRotation(math.pi / 4)
+        d:SetPoint("TOPLEFT", x, y)
+        return d
+    end
 
     local tabs = ui.Tabs(page, { { key = "this", label = "This session" }, { key = "last", label = "Last session" },
         { key = "combat", label = "Combat" }, { key = "earlier", label = "Earlier" }, { key = "log", label = "Log" } },
@@ -73,38 +95,91 @@ function ns.SessionPage(parent, ui)
     local view = CreateFrame("Frame", nil, page)
     view:SetPoint("TOPLEFT", 0, -TAB_ROW)
     view:SetPoint("BOTTOMRIGHT")
-    local title = Text(view, 30, T.fg, "LEFT", "display")
-    title:SetPoint("TOPLEFT", 0, 2)
-    title:SetPoint("RIGHT")
-    local route = ui.Route(view, ROUTE_W, ROUTE_H)
-    route:SetPoint("TOPLEFT", 0, -TITLE_H)
+
+    local hero = CreateFrame("Frame", nil, view)
+    hero:SetPoint("TOPLEFT")
+    hero:SetSize(PAGE_W, HERO_H)
+    Fill(hero, T.panel, 1):SetAllPoints()
+    ui.Border(hero, T.line)
+    local route = ui.Route(hero, ROUTE_W, ROUTE_H, true)
+    route:SetPoint("TOPLEFT", 1, -1)
+    local badgeHost = CreateFrame("Frame", nil, hero)
+    badgeHost:SetSize(110, 14)
+    badgeHost:SetPoint("BOTTOMLEFT", 11, 8)
+    badgeHost:SetFrameLevel(route:GetFrameLevel() + 5)
+    local badge = Text(badgeHost, 10, T.fg, "LEFT", "mono")
+    badge:SetAllPoints()
+    local meta = Text(hero, 11.5, T.muted)
+    meta:SetPoint("TOPLEFT", MID_X, -14)
+    meta:SetWidth(MID_W)
+    local title = Text(hero, 25, T.fg, "LEFT", "display")
+    title:SetPoint("TOPLEFT", MID_X, -32)
+    title:SetWidth(MID_W)
+    local summary = Text(hero, 12.5, T.text)
+    summary:SetPoint("TOPLEFT", MID_X, -70)
+    summary:SetWidth(MID_W)
+    local bestDot = Diamond(hero, MID_X, -96)
+    local bestText = Text(hero, 11.5, T.accentSoft)
+    bestText:SetPoint("TOPLEFT", MID_X + 12, -92)
+    bestText:SetText("Best of the last 30 sessions")
+    local rate = Text(hero, 32, T.fg, "RIGHT", "display")
+    rate:SetPoint("TOPRIGHT", -EDGE_PAD, -12)
+    rate:SetWidth(124)
+    local rateLabel = Text(hero, 11, T.muted, "RIGHT")
+    rateLabel:SetPoint("TOPRIGHT", -EDGE_PAD, -50)
+    rateLabel:SetWidth(124)
+    local spark = CreateFrame("Frame", nil, hero)
+    spark:SetSize(SPARK_W, SPARK_H)
+    spark:SetPoint("BOTTOMRIGHT", -EDGE_PAD, 12)
+    local sparkBars = {}
+    for i = 1, SPARK_BARS do
+        local b = Fill(spark, T.accent, 1, "ARTWORK")
+        b:SetPoint("BOTTOMLEFT", (i - 1) * (SPARK_W - SPARK_BAR) / (SPARK_BARS - 1), 0)
+        b:SetSize(SPARK_BAR, 2)
+        sparkBars[i] = b
+    end
+
     local grid = CreateFrame("Frame", nil, view)
-    grid:SetPoint("TOPLEFT", GRID_X, -TITLE_H)
-    grid:SetSize(TILE_W * 2, TILE_H * 2)
-    ui.Border(grid, T.line)
+    grid:SetPoint("TOPLEFT", 0, -GRID_Y)
+    grid:SetSize(PAGE_W, GRID_H)
     local tiles = {}
     for i = 1, 4 do
-        local t = ui.Tile(grid, TILE_W, TILE_H)
-        t:SetPoint("TOPLEFT", ((i - 1) % 2) * TILE_W, -floor((i - 1) / 2) * TILE_H)
+        local t = ui.Tile(grid, i == 4 and PAGE_W - 3 * TILE_W or TILE_W, GRID_H)
+        t:SetPoint("TOPLEFT", (i - 1) * TILE_W, 0)
+        t.label:ClearAllPoints()
+        t.label:SetPoint("TOPLEFT", 14, -9)
+        t.value:ClearAllPoints()
+        t.value:SetPoint("TOPLEFT", 14, -22)
+        t.note:ClearAllPoints()
+        t.note:SetPoint("TOPRIGHT", -12, -10)
+        t.note:SetWidth(90)
+        t.note:SetJustifyH("RIGHT")
         tiles[i] = t
     end
-    local strip = ui.Strip(view, PAGE_W, STRIP_H, true)
-    strip:SetPoint("TOPLEFT", 0, -(TITLE_H + ROUTE_H + 10))
-    local colTop = TITLE_H + ROUTE_H + 10 + STRIP_H + 10
+    local distBar = ui.Stack(tiles[4], TILE_W - 28, 4)
+    distBar:SetPoint("BOTTOMLEFT", 14, 6)
+    Outline(grid)
+
+    local strip = ui.Strip(view, PAGE_W, STRIP_H, true, true)
+    strip:SetPoint("TOPLEFT", 0, -STRIP_Y)
+
+    local headings = {}
     local function Heading(x, text)
         local h = Text(view, 19, T.fg, "LEFT", "display")
-        h:SetPoint("TOPLEFT", x, -colTop)
+        h:SetPoint("TOPLEFT", x, -COL_Y)
         h:SetText(text)
+        headings[#headings + 1] = h
     end
     Heading(COL_X[1], "Feats")
     Heading(COL_X[2], "Time")
     Heading(COL_X[3], "More")
-    local bodyTop = colTop + 28
+    local bodyTop = COL_Y + 28
 
     local featRows = {}
-    for i = 1, 3 do
+    for i = 1, FEAT_ROWS do
         local r = ui.FeatRow(view, COL_W)
-        r:SetPoint("TOPLEFT", COL_X[1], -(bodyTop + (i - 1) * 44))
+        r:SetHeight(FEAT_ROW)
+        r:SetPoint("TOPLEFT", COL_X[1], -(bodyTop + (i - 1) * FEAT_ROW))
         r:SetScript("OnClick", function(self)
             if ns.OpenFeat and self.feat and self.feat.key then ns.OpenFeat(self.feat.key) end
         end)
@@ -114,25 +189,32 @@ function ns.SessionPage(parent, ui)
     noFeats:SetPoint("TOPLEFT", COL_X[1], -bodyTop)
     noFeats:SetText("No feats earned or near.")
 
-    local travel = ui.Stack(view, COL_W, 10)
+    local travel = ui.Stack(view, COL_W, 6)
     travel:SetPoint("TOPLEFT", COL_X[2], -bodyTop)
-    local combat = ui.Stack(view, COL_W, 10)
-    combat:SetPoint("TOPLEFT", travel, "BOTTOMLEFT", 0, -14)
+    local combat = ui.Stack(view, COL_W, 6)
+    combat:SetPoint("TOPLEFT", travel, "BOTTOMLEFT", 0, -6)
+    local combatLine = Text(view, 12, T.muted)
+    combatLine:SetPoint("TOPLEFT", combat, "TOPLEFT", 0, -12)
+    combatLine:SetWidth(COL_W)
 
     local more = {}
     for i = 1, MORE_ROWS do
-        local label = Text(view, 13, T.text)
-        label:SetPoint("TOPLEFT", COL_X[3], -(bodyTop + (i - 1) * 22))
-        local value = Text(view, 13, T.fg, "RIGHT", "strong")
-        value:SetPoint("TOPRIGHT", view, "TOPLEFT", COL_X[3] + COL_W, -(bodyTop + (i - 1) * 22))
-        more[i] = { label = label, value = value }
+        local row = CreateFrame("Frame", nil, view)
+        row:SetSize(COL_W, MORE_ROW)
+        row:SetPoint("TOPLEFT", COL_X[3], -(bodyTop + (i - 1) * MORE_ROW))
+        Hair(row, "BOTTOM")
+        local label = Text(row, 13, T.text)
+        label:SetPoint("LEFT")
+        local value = Text(row, 13, T.fg, "RIGHT", "strong")
+        value:SetPoint("RIGHT")
+        more[i] = { row = row, label = label, value = value }
     end
     local empty = Text(view, 14, T.muted)
-    empty:SetPoint("TOPLEFT", 0, -TITLE_H)
+    empty:SetPoint("TOPLEFT", 0, 0)
 
     local function DrawFeats(recap)
         local rows = ns.Feats and ns.Feats.SessionRows and ns.Feats.SessionRows(recap) or nil
-        for i = 1, 3 do
+        for i = 1, FEAT_ROWS do
             local r = rows and rows[i]
             featRows[i]:SetShown(r ~= nil)
             if r then
@@ -143,24 +225,74 @@ function ns.SessionPage(parent, ui)
         noFeats:SetShown(not (rows and rows[1]))
     end
 
+    local function DrawSpark(recap)
+        local xp = recap.buckets and recap.buckets.xp
+        local n = xp and #xp or 0
+        spark:SetShown(n > 0)
+        if n == 0 then return end
+        local values, top = {}, 0
+        for i = 1, SPARK_BARS do
+            local v = 0
+            if n <= SPARK_BARS then
+                v = xp[i] or 0
+            else
+                for k = floor((i - 1) * n / SPARK_BARS) + 1, floor(i * n / SPARK_BARS) do v = v + (xp[k] or 0) end
+            end
+            values[i] = v
+            top = max(top, v)
+        end
+        for i = 1, SPARK_BARS do
+            local b, v = sparkBars[i], values[i]
+            local c = v > 0 and T.accent or T.line2
+            b:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+            b:SetHeight(v > 0 and max(2, v / top * SPARK_H) or 2)
+        end
+    end
+
+    local function DrawHero(recap, xp, xph)
+        local c = recap.counters or {}
+        local zones = recap.zones or {}
+        local seen, kinds = {}, 0
+        for _, z in ipairs(zones) do
+            if z.name and not seen[z.name] then
+                seen[z.name] = true
+                kinds = kinds + 1
+            end
+        end
+        local zone = recap.zone or (zones[1] and zones[1].name)
+        badge:SetText(zone and (zone:upper() .. (kinds > 1 and (" +" .. (kinds - 1)) or "")) or "")
+        badgeHost:SetShown(zone ~= nil)
+        local lv = recap.level or {}
+        local span
+        if lv[1] and lv[2] and lv[2] ~= lv[1] then
+            span = format("Level %s to %s", lv[1], lv[2])
+        elseif lv[1] then
+            span = "Level " .. lv[1]
+        end
+        local state = tab == "this" and "Live session" or ns.DayTime(recap.start)
+        meta:SetText(span and (span .. "  ·  " .. state) or state)
+        title:SetText(recap.title and recap.title.text or "")
+        summary:SetText(format("%s  ·  %s  ·  %s", Count(c.quests or 0, "quest"), Count(c.kills or 0, "kill"),
+            Count(c.deaths or 0, "death")))
+        local best = recap.bests and #recap.bests > 0
+        bestDot:SetShown(best)
+        bestText:SetShown(best)
+        rate:SetText(Num(xph or xp))
+        rateLabel:SetText(xph and "XP an hour" or "Experience")
+        DrawSpark(recap)
+    end
+
     local function Draw(recap)
         local c, played = recap.counters or {}, recap.played or 0
-        title:SetText(recap.title and recap.title.text or "")
-        local best = {}
-        for _, k in ipairs(recap.bests or {}) do best[k] = true end
         local xp = Total(recap.xp or {})
         local xph = Rate(xp, played)
-        tiles[1]:Set("Experience", Num(xp), xph and (Num(xph) .. " an hour") or "",
-            (best.xp or best.xp_h) and BEST or nil)
+        DrawHero(recap, xp, xph)
         local kph = Rate(c.kills or 0, played)
-        local blows = c.blows or 0
-        tiles[2]:Set("Kills", Num(c.kills or 0), kph and format("%s an hour%s", Num(kph),
-            blows > 0 and format(" · %s killing blow%s", Num(blows), blows == 1 and "" or "s") or "") or "",
-            best.kills and BEST or nil)
+        tiles[1]:Set("Experience", Num(xp), xph and (Num(xph) .. " an hour") or "")
+        tiles[2]:Set("Kills", Num(c.kills or 0), kph and (Num(kph) .. " an hour") or "")
         local g = recap.gold or { earned = c.earned or 0, spent = c.spent or 0 }
         local net = g.earned - g.spent
-        tiles[3]:Set("Gold", (net < 0 and "-" or "+") .. Money(math.abs(net)),
-            format("Earned %s · spent %s", Money(g.earned), Money(g.spent)), best.earned and BEST or nil)
+        tiles[3]:Set("Gold", (net < 0 and "-" or "+") .. Money(math.abs(net)), "Spent " .. Money(g.spent))
         local swum, onFoot = c.swim or 0, (c.foot or 0) + (c.walk or 0)
         local mounted = (c.mount or 0) + (c.fly or 0)
         local yards = swum + onFoot + mounted
@@ -168,8 +300,9 @@ function ns.SessionPage(parent, ui)
         if swum > 0 then modes[#modes + 1] = { value = swum, color = T.s2 } end
         if onFoot > 0 then modes[#modes + 1] = { value = onFoot, color = T.accent } end
         if mounted > 0 then modes[#modes + 1] = { value = mounted, color = T.s3 } end
-        tiles[4]:Set("Distance", ui.Distance(yards), best.distance and BEST or format("%s jumps", Num(c.jumps or 0)),
-            nil, #modes > 0 and modes or nil)
+        tiles[4]:Set("Distance", ui.Distance(yards), Count(c.jumps or 0, "jump"))
+        if #modes > 0 then distBar:Set(modes, true) end
+        distBar:SetShown(#modes > 0)
         strip:Set(recap)
         route:Set(recap.route and recap.route.sheet)
         DrawFeats(recap)
@@ -184,8 +317,10 @@ function ns.SessionPage(parent, ui)
         Add("Standing still", c.stillTime, T.rest)
         travel:Set(rows)
         local fight = min(c.combat or 0, played)
-        combat:Set({ { label = "In combat", value = fight, text = Duration(fight), color = T.accent },
-            { label = "Out of combat", value = max(0, played - fight), text = Duration(max(0, played - fight)), color = T.rest } })
+        local calm = max(0, played - fight)
+        combat:Set({ { label = "In combat", value = fight, color = T.accent },
+            { label = "Out of combat", value = calm, color = T.rest } }, true)
+        combatLine:SetText(format("In combat |cfff0f1f3%s|r  ·  Out |cfff0f1f3%s|r", Duration(fight), Duration(calm)))
         local n = 0
         local function Row(label, text)
             if n >= MORE_ROWS then return end
@@ -202,11 +337,7 @@ function ns.SessionPage(parent, ui)
             local v = c[MORE[i][2]]
             if v and v > 0 then Row(MORE[i][1], Num(v)) end
         end
-        for i = 1, MORE_ROWS do
-            local on = i <= n
-            more[i].label:SetShown(on)
-            more[i].value:SetShown(on)
-        end
+        for i = 1, MORE_ROWS do more[i].row:SetShown(i <= n) end
         startedAt = recap.start
         started:SetText(format("Started %s · %s", ns.DayTime(recap.start), Duration(played)))
     end
@@ -214,21 +345,23 @@ function ns.SessionPage(parent, ui)
     local function Show(recap, none)
         drawn = recap
         local on = recap ~= nil
-        for _, f in ipairs({ route, grid, strip }) do f:SetShown(on) end
-        title:SetShown(on)
+        for _, f in ipairs({ hero, grid, strip }) do f:SetShown(on) end
+        for _, h in ipairs(headings) do h:SetShown(on) end
         empty:SetShown(not on)
         empty:SetText(none or "")
         ShowStarted(on)
         if not on then
-            for i = 1, 3 do featRows[i]:Hide() end
+            for i = 1, FEAT_ROWS do featRows[i]:Hide() end
             noFeats:Hide()
             travel:Hide()
             combat:Hide()
-            for i = 1, MORE_ROWS do more[i].label:Hide() more[i].value:Hide() end
+            combatLine:Hide()
+            for i = 1, MORE_ROWS do more[i].row:Hide() end
             return
         end
         travel:Show()
         combat:Show()
+        combatLine:Show()
         Draw(recap)
     end
 
@@ -240,50 +373,72 @@ function ns.SessionPage(parent, ui)
     noFights:SetText("No fights recorded this session")
     local combatBody = CreateFrame("Frame", nil, combatView)
     combatBody:SetAllPoints()
+
+    local countsBox = CreateFrame("Frame", nil, combatBody)
+    countsBox:SetPoint("TOPLEFT")
+    countsBox:SetSize(PAGE_W, KPI_H)
+    local counts = {}
+    for i, def in ipairs(COUNTS) do
+        local cell = CreateFrame("Frame", nil, countsBox)
+        cell:SetSize(COUNT_W, KPI_H)
+        cell:SetPoint("TOPLEFT", (i - 1) * COUNT_W, 0)
+        Fill(cell, T.bg, 1):SetAllPoints()
+        if i < #COUNTS then Hair(cell, "RIGHT") end
+        local label = Text(cell, 11.5, T.muted)
+        label:SetPoint("TOPLEFT", 12, -10)
+        label:SetWidth(COUNT_W - 20)
+        label:SetText(def[1])
+        local value = Text(cell, 26, T.fg, "LEFT", "display")
+        value:SetPoint("TOPLEFT", 12, -26)
+        counts[i] = { key = def[2], value = value }
+    end
+    Outline(countsBox)
+
     local lists = {}
     for i, def in ipairs({ { "d", "Damage spells" }, { "h", "Healing spells" } }) do
-        local head = Text(combatBody, 19, T.fg, "LEFT", "display")
-        head:SetPoint("TOPLEFT", LIST_X[i], 0)
+        local card = CreateFrame("Frame", nil, combatBody)
+        card:SetPoint("TOPLEFT", LIST_X[i], -CARD_Y)
+        card:SetSize(LIST_W, CARD_H)
+        Fill(card, T.panel, 1):SetAllPoints()
+        ui.Border(card, T.line)
+        local head = Text(card, 19, T.fg, "LEFT", "display")
+        head:SetPoint("TOPLEFT", CARD_PAD, -10)
         head:SetText(def[2])
-        local bars = ui.Bars(combatBody, LIST_W, LIST_ROWS, LIST_ROW)
-        bars:SetPoint("TOPLEFT", LIST_X[i], -28)
+        local bars = ui.Bars(card, LIST_W - 2 * CARD_PAD, LIST_ROWS, LIST_ROW)
+        bars:SetPoint("TOPLEFT", CARD_PAD, -36)
         lists[i] = { meter = def[1], bars = bars }
     end
-    local recordsHead = Text(combatBody, 19, T.fg, "LEFT", "display")
-    recordsHead:SetPoint("TOPLEFT", 0, -RECORDS_TOP)
+
+    local recordsBox = CreateFrame("Frame", nil, combatBody)
+    recordsBox:SetPoint("TOPLEFT", 0, -RECORDS_Y)
+    recordsBox:SetSize(PAGE_W, RECORDS_H)
+    Fill(recordsBox, T.panel, 1):SetAllPoints()
+    ui.Border(recordsBox, T.line)
+    local recordsHead = Text(recordsBox, 19, T.fg, "LEFT", "display")
+    recordsHead:SetPoint("TOPLEFT", CARD_PAD, -10)
     recordsHead:SetText("Best a second")
     local function Column(x, text)
-        local t = Text(combatBody, 12, T.muted, "RIGHT")
-        t:SetPoint("TOPRIGHT", combatBody, "TOPLEFT", x, -(RECORDS_TOP + 6))
+        local t = Text(recordsBox, 12, T.muted, "RIGHT")
+        t:SetPoint("TOPRIGHT", recordsBox, "TOPLEFT", x, -14)
         t:SetText(text)
     end
     Column(330, "This session")
     Column(460, "All time")
     local records = {}
     for i, def in ipairs({ { "d", "Damage" }, { "h", "Healing" } }) do
-        local y = -(RECORDS_TOP + 32 + (i - 1) * 22)
-        local label = Text(combatBody, 13, T.text)
-        label:SetPoint("TOPLEFT", 0, y)
+        local y = -(38 + (i - 1) * 22)
+        local label = Text(recordsBox, 13, T.text)
+        label:SetPoint("TOPLEFT", CARD_PAD, y)
         label:SetText(def[2])
-        local mine = Text(combatBody, 13, T.fg, "RIGHT", "strong")
-        mine:SetPoint("TOPRIGHT", combatBody, "TOPLEFT", 330, y)
-        local ever = Text(combatBody, 13, T.fg, "RIGHT", "strong")
-        ever:SetPoint("TOPRIGHT", combatBody, "TOPLEFT", 460, y)
-        local mark = Text(combatBody, 12, T.accent)
-        mark:SetPoint("TOPLEFT", 480, y)
+        local mine = Text(recordsBox, 13, T.fg, "RIGHT", "strong")
+        mine:SetPoint("TOPRIGHT", recordsBox, "TOPLEFT", 330, y)
+        local ever = Text(recordsBox, 13, T.fg, "RIGHT", "strong")
+        ever:SetPoint("TOPRIGHT", recordsBox, "TOPLEFT", 460, y)
+        local dot = Diamond(recordsBox, 482, y - 4)
+        local mark = Text(recordsBox, 12, T.accent)
+        mark:SetPoint("TOPLEFT", 494, y)
         mark:SetText("New best")
-        records[i] = { meter = def[1], mine = mine, ever = ever, mark = mark }
-    end
-    local countsTop = RECORDS_TOP + 32 + 2 * 22 + 18
-    local counts = {}
-    for i, def in ipairs(COUNTS) do
-        local x = (i - 1) * COUNT_W
-        local label = Text(combatBody, 12, T.muted)
-        label:SetPoint("TOPLEFT", x, -countsTop)
-        label:SetText(def[1])
-        local value = Text(combatBody, 20, T.fg, "LEFT", "display")
-        value:SetPoint("TOPLEFT", x, -(countsTop + 18))
-        counts[i] = { key = def[2], value = value }
+        records[i] = { meter = def[1], mine = mine, ever = ever, dot = dot, mark = mark }
     end
     local seenCombat, seenVersion
 
@@ -306,7 +461,9 @@ function ns.SessionPage(parent, ui)
             local has = type(mine) == "table" and type(mine[1]) == "number"
             r.mine:SetText(has and Num(floor(mine[1])) or "-")
             r.ever:SetText(ever and Num(floor(ever[1])) or "-")
-            r.mark:SetShown(has and mine[3] == true)
+            local fresh = has and mine[3] == true
+            r.mark:SetShown(fresh)
+            r.dot:SetShown(fresh)
         end
         for _, c in ipairs(counts) do c.value:SetText(Num(cf[c.key] or 0)) end
     end

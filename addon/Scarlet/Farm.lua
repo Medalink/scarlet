@@ -8,11 +8,15 @@ local Plain = ns.Plain
 local Farm = {}
 ns.Farm = Farm
 
-local WIDTH = 332
+local WIDTH = 316
 local TICK = 1
 local RUN_GAP = 60
 local MIN_RATE_SECONDS = 60
 local ROW_H = 15
+local HEAD_H, SIDE = 28, 12
+local HEIGHT_PLAIN, HEIGHT_WATCH = 86, 140
+local WATCH_Y, WATCH_H, WATCH_PAD = 84, 48, 8
+local BAR_W = WIDTH - 2 * 10 - 2 * WATCH_PAD
 
 local frame = CreateFrame("Frame")
 local H = {}
@@ -247,23 +251,23 @@ end
 local function Refresh()
     if not (hud and run and hud:IsShown()) then return end
     local total, unpriced, secs = Farm.Totals()
-    local rate = secs >= MIN_RATE_SECONDS and (Coin(total * 3600 / secs) .. "/h") or "--/h"
-    hud.l1:SetText(format("%s   %s", rate, Coin(total)))
+    hud.rate:SetText(secs >= MIN_RATE_SECONDS and (Coin(total * 3600 / secs) .. " /h") or "-- /h")
+    hud.total:SetText(Coin(total))
     local ui = ns.UI
     hud.l2:SetText(Counts(run) .. (unpriced > 0 and format("   %d unpriced", unpriced) or ""))
     local id = Opt().watch
-    local lines = 2
     if id then
-        lines = 3
-        local odds = Farm.WatchChance()
-        hud.l3:SetText(format("%s%s · %d since drop · longest %d", odds and (odds .. " · ") or "", ItemLabel(id),
-            watch.kills, watch.longest))
-        hud.l3:Show()
+        hud.watchName:SetText("Watch: " .. ItemLabel(id))
+        hud.watchOdds:SetText(Farm.WatchChance() or "")
+        local frac = watch.known > 0 and (1 - watch.miss) or 0
+        hud.watchBar:SetWidth(max(0.01, BAR_W * frac))
+        hud.watchSub:SetText(format("%d since drop · longest %d", watch.kills, watch.longest))
+        hud.watchBox:Show()
     else
-        hud.l3:Hide()
+        hud.watchBox:Hide()
     end
     hud.time:SetText(ui.Duration(secs))
-    hud:SetHeight(10 + ROW_H * lines)
+    hud:SetHeight(id and HEIGHT_WATCH or HEIGHT_PLAIN)
 end
 
 local function Dirty()
@@ -294,32 +298,68 @@ local function Build()
     local T = ui.T
     local f = CreateFrame("Frame", "ScarletFarmHUD", UIParent)
     f:SetFrameStrata("MEDIUM")
-    f:SetSize(WIDTH, 10 + ROW_H * 2)
+    f:SetSize(WIDTH, HEIGHT_PLAIN)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
-    ui.Fill(f, T.bg, 0.92):SetAllPoints()
+    ui.Fill(f, T.bg, 0.94):SetAllPoints()
     ui.Border(f, T.line2)
-    local rail = ui.Fill(f, T.accentDeep, 1, "ARTWORK")
-    rail:SetPoint("TOPLEFT", 1, -1)
-    rail:SetPoint("BOTTOMLEFT", 1, 1)
-    rail:SetWidth(3)
-    f.l1 = ui.Text(f, 13, T.fg, "LEFT", "strong")
-    f.l1:SetPoint("TOPLEFT", 12, -5)
-    f.l2 = ui.Text(f, 12, T.text)
-    f.l2:SetPoint("TOPLEFT", 12, -5 - ROW_H)
-    f.l3 = ui.Text(f, 12, T.muted)
-    f.l3:SetPoint("TOPLEFT", 12, -5 - ROW_H * 2)
-    f.l3:SetPoint("RIGHT", -8, 0)
-    f.time = ui.Text(f, 11, T.muted, "RIGHT")
-    f.close = Tool(f, "x", 16, function() Farm.SetOn(false) end)
-    f.close:SetPoint("TOPRIGHT", -4, -4)
-    f.reset = Tool(f, "Reset", 40, function() Farm.Reset() end)
+    local head = CreateFrame("Frame", nil, f)
+    head:SetPoint("TOPLEFT", 1, -1)
+    head:SetPoint("TOPRIGHT", -1, -1)
+    head:SetHeight(HEAD_H - 1)
+    ui.Fill(head, T.panel, 1, "BACKGROUND"):SetAllPoints()
+    ui.Hair(head, "BOTTOM")
+    f.title = ui.Text(head, 18, T.fg, "LEFT", "display")
+    f.title:SetPoint("LEFT", SIDE - 1, 0)
+    f.title:SetText("Farm & Loot")
+    f.close = CreateFrame("Button", nil, head)
+    f.close:SetSize(20, 20)
+    f.close:SetPoint("RIGHT", -3, 0)
+    local icon = f.close:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(11, 11)
+    icon:SetPoint("CENTER")
+    ui.SetNavIcon(icon, "close")
+    icon:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
+    f.close:SetScript("OnClick", function() Farm.SetOn(false) end)
+    f.close:SetScript("OnEnter", function() icon:SetVertexColor(T.fg[1], T.fg[2], T.fg[3], 1) end)
+    f.close:SetScript("OnLeave", function() icon:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1) end)
+    f.reset = Tool(head, "Reset", 40, function() Farm.Reset() end)
     f.reset:SetPoint("RIGHT", f.close, "LEFT", -2, 0)
+    f.time = ui.Text(head, 10.5, T.muted, "RIGHT", "mono")
     f.time:SetPoint("RIGHT", f.reset, "LEFT", -6, 0)
-    f.l1:SetPoint("RIGHT", f.time, "LEFT", -6, 0)
-    f.l2:SetPoint("RIGHT", -8, 0)
+    f.title:SetPoint("RIGHT", f.time, "LEFT", -6, 0)
+    f.total = ui.Text(f, 12, T.up, "RIGHT", "strong")
+    f.total:SetPoint("TOPRIGHT", -SIDE, -42)
+    f.rate = ui.Text(f, 26, T.fg, "LEFT", "display")
+    f.rate:SetPoint("TOPLEFT", SIDE, -34)
+    f.rate:SetPoint("RIGHT", f.total, "LEFT", -8, 0)
+    f.l2 = ui.Text(f, 11.5, T.text)
+    f.l2:SetPoint("TOPLEFT", SIDE, -64)
+    f.l2:SetPoint("RIGHT", -SIDE, 0)
+    local box = CreateFrame("Frame", nil, f)
+    box:SetPoint("TOPLEFT", 10, -WATCH_Y)
+    box:SetPoint("TOPRIGHT", -10, -WATCH_Y)
+    box:SetHeight(WATCH_H)
+    ui.Fill(box, T.win, 1, "BACKGROUND"):SetAllPoints()
+    ui.Border(box, T.line)
+    f.watchBox = box
+    f.watchOdds = ui.Text(box, 10, T.accentSoft, "RIGHT", "mono")
+    f.watchOdds:SetPoint("TOPRIGHT", -WATCH_PAD, -7)
+    f.watchName = ui.Text(box, 11.5, T.fg, "LEFT", "strong")
+    f.watchName:SetPoint("TOPLEFT", WATCH_PAD, -7)
+    f.watchName:SetPoint("RIGHT", f.watchOdds, "LEFT", -6, 0)
+    local track = ui.Fill(box, T.line2, nil, "ARTWORK")
+    track:SetPoint("TOPLEFT", WATCH_PAD, -24)
+    track:SetSize(BAR_W, 3)
+    f.watchBar = ui.Fill(box, T.accent, 1, "ARTWORK", 1)
+    f.watchBar:SetPoint("TOPLEFT", WATCH_PAD, -24)
+    f.watchBar:SetSize(0.01, 3)
+    f.watchSub = ui.Text(box, 10.5, T.muted)
+    f.watchSub:SetPoint("TOPLEFT", WATCH_PAD, -31)
+    f.watchSub:SetPoint("RIGHT", -WATCH_PAD, 0)
+    box:Hide()
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()

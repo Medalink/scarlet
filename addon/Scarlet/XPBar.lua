@@ -261,7 +261,7 @@ end
 function XPBar.NewView(parent)
     local f = CreateFrame("Frame", nil, parent)
     local edges = Border(f, T.line2)
-    local backFill = Fill(f, T.win, 1)
+    local backFill = Fill(f, T.bg, 1)
     backFill:SetAllPoints()
     local v = { frame = f }
 
@@ -282,9 +282,16 @@ function XPBar.NewView(parent)
     pctText:SetPoint("RIGHT", 0, 0)
 
     local track = CreateFrame("Frame", nil, f)
-    Fill(track, T.fg, 0.07, "BACKGROUND"):SetAllPoints()
+    Fill(track, T.win, 0.9, "BACKGROUND"):SetAllPoints()
+    for _, edge in ipairs(Border(track, T.line2)) do edge:SetDrawLayer("OVERLAY", 1) end
     local rested = Fill(track, T.s4, 0.45, "ARTWORK", 0)
     local fill = Fill(track, T.accent, 1, "ARTWORK", 1)
+    local gradOk = pcall(function()
+        fill:SetVertexColor(1, 1, 1, 1)
+        fill:SetGradient("HORIZONTAL", CreateColor(T.accentDeep[1], T.accentDeep[2], T.accentDeep[3], 1),
+            CreateColor(T.accent[1], T.accent[2], T.accent[3], 1))
+    end)
+    if not gradOk then fill:SetVertexColor(T.accent[1], T.accent[2], T.accent[3], 1) end
     local questFill = Fill(track, QUEST_ORANGE, 1, "ARTWORK", 1)
     local recentBand = Fill(track, RECENT_PINK, 1, "ARTWORK", 2)
     local cuts = {}
@@ -450,7 +457,7 @@ function XPBar.NewView(parent)
         local inner = width - 2 * PAD_X
         f:SetWidth(width)
         local opacity = opt.background / 100
-        backFill:SetVertexColor(T.win[1], T.win[2], T.win[3], opacity)
+        backFill:SetVertexColor(T.bg[1], T.bg[2], T.bg[3], opacity)
         local line = T.line2
         for _, edge in ipairs(edges) do edge:SetVertexColor(line[1], line[2], line[3], line[4] * opacity) end
         local y = PAD_TOP

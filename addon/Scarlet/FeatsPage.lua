@@ -8,7 +8,8 @@ local CREST, STEP, HEAD_H = 36, 48, 34
 local MARK_PAD = 2
 local PER_ROW = floor((WALL_W + STEP - CREST) / STEP)
 local CHIP_H, CHIP_GAP = 24, 6
-local CLOSEST_ROWS = 3
+local CLOSEST_ROWS = 2
+local RUNG_TOP, RUNG_H, RUNG_W = 90, 16, LEFT_W - 24
 local WHEEL_STEP = 64
 local SITE = "scarletweb.io"
 
@@ -36,23 +37,29 @@ function ns.FeatsPage(parent, ui)
     local title = Text(left, 30, T.fg, "LEFT", "display")
     title:SetPoint("TOPLEFT", 0, 2)
     title:SetText("Feats")
-    local ring = ui.Ring(left, 74, 36)
-    ring:SetPoint("TOPLEFT", 0, -46)
-    local of = Text(left, 12, T.fg, "LEFT", "strong")
-    of:SetPoint("TOPLEFT", ring, "TOPRIGHT", 12, -18)
-    local tiers = Text(left, 12, T.muted)
+    local ringCard = CreateFrame("Frame", nil, left)
+    ringCard:SetPoint("TOPLEFT", 0, -36)
+    ringCard:SetSize(LEFT_W, 82)
+    Fill(ringCard, T.panel, 1):SetAllPoints()
+    ui.Border(ringCard, T.line)
+    local ring = ui.Ring(ringCard, 64, 36)
+    ring:SetPoint("TOPLEFT", 10, -9)
+    local of = Text(ringCard, 12, T.fg, "LEFT", "strong")
+    of:SetPoint("TOPLEFT", ring, "TOPRIGHT", 12, -10)
+    local tiers = Text(ringCard, 11.5, T.muted)
     tiers:SetPoint("TOPLEFT", of, "BOTTOMLEFT", 0, -3)
     tiers:SetWordWrap(true)
-    tiers:SetWidth(LEFT_W - 90)
+    tiers:SetWidth(LEFT_W - 98)
     tiers:SetJustifyV("TOP")
+    if tiers.SetMaxLines then tiers:SetMaxLines(3) end
 
     local closestTitle = Text(left, 19, T.fg, "LEFT", "display")
-    closestTitle:SetPoint("TOPLEFT", 0, -134)
+    closestTitle:SetPoint("TOPLEFT", 0, -128)
     closestTitle:SetText("Closest")
     local rows = {}
     for i = 1, CLOSEST_ROWS do
         local r = ui.FeatRow(left, LEFT_W)
-        r:SetPoint("TOPLEFT", 0, -160 - (i - 1) * 44)
+        r:SetPoint("TOPLEFT", 0, -152 - (i - 1) * 44)
         r:SetScript("OnClick", function(self)
             if self.feat and self.feat.key then page:Pick(self.feat.key, self.feat.account) end
         end)
@@ -60,31 +67,52 @@ function ns.FeatsPage(parent, ui)
     end
 
     local card = CreateFrame("Frame", nil, left)
-    card:SetPoint("TOPLEFT", 0, -304)
-    card:SetSize(LEFT_W, 104)
+    card:SetPoint("TOPLEFT", 0, -250)
+    card:SetSize(LEFT_W, 186)
     Fill(card, T.panel, 1):SetAllPoints()
-    ui.Border(card, T.line)
-    card.crest = ui.Crest(card, 64)
+    ui.Border(card, T.line2)
+    card.crest = ui.Crest(card, 50)
     card.crest:SetPoint("TOPLEFT", 12, -12)
-    card.name = Text(card, 21, T.fg, "LEFT", "display")
-    card.name:SetPoint("TOPLEFT", 86, -14)
+    card.name = Text(card, 20, T.fg, "LEFT", "display")
+    card.name:SetPoint("TOPLEFT", 72, -12)
     card.chip = ui.TierChip(card, 11)
     card.chip:SetPoint("LEFT", card.name, "RIGHT", 7, -1)
     card.count = Text(card, 12, T.text)
-    card.count:SetPoint("TOPLEFT", 86, -42)
-    card.count:SetWidth(LEFT_W - 98)
+    card.count:SetPoint("TOPLEFT", 72, -37)
+    card.count:SetWidth(LEFT_W - 84)
     card.holder = Text(card, 12, T.muted)
-    card.holder:SetPoint("TOPLEFT", 86, -58)
-    card.holder:SetWidth(LEFT_W - 98)
+    card.holder:SetPoint("TOPLEFT", 72, -51)
+    card.holder:SetWidth(LEFT_W - 84)
     card.dot = Fill(card, T.accent, 1, "ARTWORK")
     card.dot:SetSize(5, 5)
     card.dot:SetRotation(math.pi / 4)
-    card.dot:SetPoint("TOPLEFT", 14, -87)
+    card.dot:SetPoint("TOPLEFT", 14, -69)
     card.left = Text(card, 12, T.muted)
-    card.left:SetPoint("TOPLEFT", 12, -82)
+    card.left:SetPoint("TOPLEFT", 12, -64)
     card.left:SetWidth(LEFT_W - 24)
     card.liveText = Text(card, 12, T.muted)
     card.liveText:SetText("counts while you play")
+    local rule = Fill(card, T.line, nil, "ARTWORK")
+    rule:SetPoint("TOPLEFT", 12, -80)
+    rule:SetPoint("TOPRIGHT", -12, -80)
+    rule:SetHeight(1)
+    card.rungs = {}
+    for t = 1, 5 do
+        local y = -(RUNG_TOP + (t - 1) * RUNG_H)
+        local rung = {}
+        rung.name = Text(card, 10.5, T.muted)
+        rung.name:SetPoint("TOPLEFT", 12, y)
+        rung.name:SetText(ns.TierName(t))
+        rung.pct = Text(card, 9.5, T.muted, "RIGHT", "mono")
+        rung.pct:SetPoint("TOPRIGHT", -12, y)
+        rung.track = Fill(card, T.line2, nil, "ARTWORK")
+        rung.track:SetPoint("TOPLEFT", 12, y - 12)
+        rung.track:SetSize(RUNG_W, 3)
+        rung.fill = Fill(card, T.accent, 1, "OVERLAY")
+        rung.fill:SetPoint("TOPLEFT", 12, y - 12)
+        rung.fill:SetSize(1, 3)
+        card.rungs[t] = rung
+    end
 
     local foot = Text(left, 11.5, T.muted)
     foot:SetPoint("BOTTOMLEFT", 0, 16)
@@ -124,7 +152,12 @@ function ns.FeatsPage(parent, ui)
     local mark = CreateFrame("Frame", nil, child)
     mark:SetSize(CREST + 4, CREST + 4)
     mark:SetFrameLevel(child:GetFrameLevel() + 5)
-    ui.Border(mark, T.fg)
+    Fill(mark, T.fg, 0.06, "BACKGROUND"):SetAllPoints()
+    ui.Border(mark, T.line2)
+    local markBar = Fill(mark, T.accent, 1, "ARTWORK")
+    markBar:SetPoint("BOTTOMLEFT")
+    markBar:SetPoint("BOTTOMRIGHT")
+    markBar:SetHeight(2)
     mark:Hide()
 
     local cells, acells, groups = {}, {}, {}
@@ -253,10 +286,12 @@ function ns.FeatsPage(parent, ui)
     local function Chip(name)
         local b = CreateFrame("Button", nil, page)
         b:SetHeight(CHIP_H)
-        Fill(b, T.fg, 0.05):SetAllPoints()
-        b.on = Fill(b, T.accent, 0.2, "BORDER")
-        b.on:SetAllPoints()
-        b.label = Text(b, 12, T.muted, "CENTER", "strong")
+        Fill(b, T.panel, 1):SetAllPoints()
+        ui.Border(b, T.line2)
+        b.on = Fill(b, T.accent, 1, "ARTWORK")
+        b.on:SetPoint("TOPLEFT", 1, -1)
+        b.on:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.label = Text(b, 10.5, T.text, "CENTER", "mono")
         b.label:SetPoint("CENTER")
         b.label:SetText(name)
         b:SetWidth((b.label:GetStringWidth() or 40) + 18)
@@ -278,7 +313,7 @@ function ns.FeatsPage(parent, ui)
             b:Show()
             local chosen = e.name == filter
             b.on:SetShown(chosen)
-            local c = chosen and T.fg or T.muted
+            local c = chosen and T.ink or T.text
             b.label:SetTextColor(c[1], c[2], c[3])
             x = x + w + CHIP_GAP
         end
@@ -390,6 +425,19 @@ function ns.FeatsPage(parent, ui)
         card.liveText:SetPoint("LEFT", card.dot, "RIGHT", 6, 0)
         local fits = dotX + 11 + (card.liveText:GetStringWidth() or 0) <= LEFT_W - 24
         card.liveText:SetShown(moves and fits)
+        local steps = account and f.account_thresholds or f.thresholds
+        for t = 1, 5 do
+            local rung, step = card.rungs[t], steps and steps[t]
+            local earned = info.tier >= t
+            local frac = earned and 1 or (step and step > 0 and min(1, max(0, (info.value or 0) / step)) or 0)
+            local ink, tint = earned and T.fg or T.muted, ns.Tiers[t].color
+            rung.name:SetTextColor(ink[1], ink[2], ink[3])
+            rung.pct:SetText(format("%d%%", floor(frac * 100)))
+            rung.pct:SetTextColor(ink[1], ink[2], ink[3])
+            rung.fill:SetWidth(max(0.01, RUNG_W * frac))
+            rung.fill:SetShown(frac > 0)
+            rung.fill:SetVertexColor(tint[1], tint[2], tint[3], earned and 1 or 0.7)
+        end
     end
 
     local function Redraw()
