@@ -142,9 +142,9 @@ end
 
 local function HoldingParts(bags, bank, mail)
     local parts = {}
-    if bags > 0 then parts[#parts + 1] = bags .. " bags" end
-    if bank > 0 then parts[#parts + 1] = bank .. " bank" end
-    if mail > 0 then parts[#parts + 1] = mail .. " mail" end
+    if bags > 0 then parts[#parts + 1] = bags .. " in bags" end
+    if bank > 0 then parts[#parts + 1] = bank .. " in bank" end
+    if mail > 0 then parts[#parts + 1] = mail .. " in mail" end
     return concat(parts, ", ")
 end
 

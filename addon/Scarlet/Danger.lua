@@ -105,8 +105,15 @@ local function ZoneName(map)
     return type(info) == "table" and Str(info.name) or nil
 end
 
+local function StopTicker()
+    if ticker then
+        ticker:Cancel()
+        ticker = nil
+    end
+end
+
 local function CheckCell()
-    if not Enabled() then return end
+    if not Enabled() then return StopTicker() end
     local map, x, y = ns.MapPoint()
     if not map then return end
     local hot = HotCells(map)
@@ -127,13 +134,6 @@ local function CheckCell()
         head = n == 1 and "You died here once" or format("You died here %d times", n)
     end
     Show(head, ZoneName(map))
-end
-
-local function StopTicker()
-    if ticker then
-        ticker:Cancel()
-        ticker = nil
-    end
 end
 
 local function Refresh()
