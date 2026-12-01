@@ -217,7 +217,9 @@ local function KillsLine(npc)
     return text
 end
 
-local function DeathsLine(npc)
+--- How often a creature killed players of the logged-in character's level bracket, as text and the count, or nil when
+--- the bracket has no row for it. The text says "this week" only for website data.
+function T.Deaths(npc)
     local level = _G.UnitLevel and _G.UnitLevel("player")
     local bracket, world = ns.WorldBracket(level)
     local npcs = bracket and Table(bracket.npcs)
@@ -235,7 +237,7 @@ local function DeathsLine(npc)
     local spell = Num(row.spell)
     local name = spell and spell > 0 and SpellName(spell)
     if name then text = text .. " · " .. name end
-    return text
+    return text, n
 end
 
 local function UnitLines(tooltip, guid)
@@ -243,7 +245,7 @@ local function UnitLines(tooltip, guid)
     if type(npc) ~= "number" then return end
     local line = KillsLine(npc)
     if line then Dim(tooltip, line) end
-    line = DeathsLine(npc)
+    line = T.Deaths(npc)
     if line then Dim(tooltip, line) end
 end
 

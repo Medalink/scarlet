@@ -608,6 +608,8 @@ local function SettingsPage(parent)
             function(v) opt.featAnim = v end),
         Toggle(right, -176, "Show market and kill lines in tooltips", function() return opt.tooltips ~= false end,
             function(v) opt.tooltips = v end),
+        Toggle(right, -220, "Warn about deadly places and creatures", function() return opt.danger ~= false end,
+            function(v) opt.danger = v end),
     }
     local save = Button(left, "Save chunk now", 150, function()
         SlashCmdList.SCARLET("save")
