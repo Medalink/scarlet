@@ -17,7 +17,14 @@ local MORE = {
     { "Jumps", "jumps" },
 }
 local MORE_ROWS = 6
-local SESSION_TABS = { this = true, last = true, earlier = true, log = true }
+local SESSION_TABS = { this = true, last = true, combat = true, earlier = true, log = true }
+local LIST_W, LIST_X, LIST_ROWS, LIST_ROW = 320, { 0, 335 }, 8, 26
+local RECORDS_TOP = 28 + LIST_ROWS * LIST_ROW + 16
+local COUNT_W = 131
+local COUNTS = {
+    { "Fights", "fights" }, { "Interrupts", "i" }, { "Dispels", "x" },
+    { "Longest interrupt run", "iBest" }, { "Longest dispel run", "xBest" },
+}
 
 local function Total(t)
     local sum = 0
@@ -32,7 +39,7 @@ end
 
 local current
 
---- Opens the Session page on one of its tabs: this, last, earlier or log.
+--- Opens the Session page on one of its tabs: this, last, combat, earlier or log.
 function ns.OpenSession(tab)
     ns.UI.Open("recap")
     if current then current:Open(tab) end
@@ -47,7 +54,8 @@ function ns.SessionPage(parent, ui)
     local drawn
 
     local tabs = ui.Tabs(page, { { key = "this", label = "This session" }, { key = "last", label = "Last session" },
-        { key = "earlier", label = "Earlier" }, { key = "log", label = "Log" } }, function(key) page:Open(key) end)
+        { key = "combat", label = "Combat" }, { key = "earlier", label = "Earlier" }, { key = "log", label = "Log" } },
+        function(key) page:Open(key) end)
     tabs:SetPoint("TOPLEFT")
     local started = Text(page, 12, T.muted, "RIGHT")
     started:SetPoint("TOPRIGHT", 0, -9)
@@ -224,6 +232,85 @@ function ns.SessionPage(parent, ui)
         Draw(recap)
     end
 
+    local combatView = CreateFrame("Frame", nil, page)
+    combatView:SetPoint("TOPLEFT", 0, -TAB_ROW - 8)
+    combatView:SetPoint("BOTTOMRIGHT")
+    local noFights = Text(combatView, 14, T.muted)
+    noFights:SetPoint("TOPLEFT", 0, 0)
+    noFights:SetText("No fights recorded this session")
+    local combatBody = CreateFrame("Frame", nil, combatView)
+    combatBody:SetAllPoints()
+    local lists = {}
+    for i, def in ipairs({ { "d", "Damage spells" }, { "h", "Healing spells" } }) do
+        local head = Text(combatBody, 19, T.fg, "LEFT", "display")
+        head:SetPoint("TOPLEFT", LIST_X[i], 0)
+        head:SetText(def[2])
+        local bars = ui.Bars(combatBody, LIST_W, LIST_ROWS, LIST_ROW)
+        bars:SetPoint("TOPLEFT", LIST_X[i], -28)
+        lists[i] = { meter = def[1], bars = bars }
+    end
+    local recordsHead = Text(combatBody, 19, T.fg, "LEFT", "display")
+    recordsHead:SetPoint("TOPLEFT", 0, -RECORDS_TOP)
+    recordsHead:SetText("Best a second")
+    local function Column(x, text)
+        local t = Text(combatBody, 12, T.muted, "RIGHT")
+        t:SetPoint("TOPRIGHT", combatBody, "TOPLEFT", x, -(RECORDS_TOP + 6))
+        t:SetText(text)
+    end
+    Column(330, "This session")
+    Column(460, "All time")
+    local records = {}
+    for i, def in ipairs({ { "d", "Damage" }, { "h", "Healing" } }) do
+        local y = -(RECORDS_TOP + 32 + (i - 1) * 22)
+        local label = Text(combatBody, 13, T.text)
+        label:SetPoint("TOPLEFT", 0, y)
+        label:SetText(def[2])
+        local mine = Text(combatBody, 13, T.fg, "RIGHT", "strong")
+        mine:SetPoint("TOPRIGHT", combatBody, "TOPLEFT", 330, y)
+        local ever = Text(combatBody, 13, T.fg, "RIGHT", "strong")
+        ever:SetPoint("TOPRIGHT", combatBody, "TOPLEFT", 460, y)
+        local mark = Text(combatBody, 12, T.accent)
+        mark:SetPoint("TOPLEFT", 480, y)
+        mark:SetText("New best")
+        records[i] = { meter = def[1], mine = mine, ever = ever, mark = mark }
+    end
+    local countsTop = RECORDS_TOP + 32 + 2 * 22 + 18
+    local counts = {}
+    for i, def in ipairs(COUNTS) do
+        local x = (i - 1) * COUNT_W
+        local label = Text(combatBody, 12, T.muted)
+        label:SetPoint("TOPLEFT", x, -countsTop)
+        label:SetText(def[1])
+        local value = Text(combatBody, 20, T.fg, "LEFT", "display")
+        value:SetPoint("TOPLEFT", x, -(countsTop + 18))
+        counts[i] = { key = def[2], value = value }
+    end
+    local seenCombat, seenVersion
+
+    local function DrawCombat()
+        local cf = ns.Coach.View()
+        if cf == seenCombat and ns.Coach.version == seenVersion then return end
+        seenCombat, seenVersion = cf, ns.Coach.version
+        noFights:SetShown(cf == nil)
+        combatBody:SetShown(cf ~= nil)
+        if not cf then return end
+        for _, l in ipairs(lists) do
+            local items = {}
+            for i, r in ipairs(ns.Coach.Rows(l.meter, LIST_ROWS)) do
+                items[i] = { label = format("%s · %d%%", r.name, r.pct), value = r.amount, text = Num(r.amount) }
+            end
+            l.bars:Set(items)
+        end
+        for _, r in ipairs(records) do
+            local mine, ever = cf.best[r.meter], ns.Coach.Best(r.meter)
+            local has = type(mine) == "table" and type(mine[1]) == "number"
+            r.mine:SetText(has and Num(floor(mine[1])) or "-")
+            r.ever:SetText(ever and Num(floor(ever[1])) or "-")
+            r.mark:SetShown(has and mine[3] == true)
+        end
+        for _, c in ipairs(counts) do c.value:SetText(Num(cf[c.key] or 0)) end
+    end
+
     local earlier = CreateFrame("ScrollFrame", nil, page)
     earlier:SetPoint("TOPLEFT", 0, -TAB_ROW - 8)
     earlier:SetPoint("BOTTOMRIGHT")
@@ -311,10 +398,14 @@ function ns.SessionPage(parent, ui)
         tab = key
         tabs:Select(key, true)
         view:SetShown(key == "this" or key == "last")
+        combatView:SetShown(key == "combat")
         earlier:SetShown(key == "earlier")
         log:SetShown(key == "log")
         ShowStarted(key == "this" or key == "last")
-        if key == "last" then
+        if key == "combat" then
+            seenCombat, seenVersion = nil, nil
+            DrawCombat()
+        elseif key == "last" then
             local r = recap or ns.Recap.Last()
             Show(r, "No earlier session recorded yet.")
         elseif key == "this" then
@@ -331,6 +422,8 @@ function ns.SessionPage(parent, ui)
         if tab == "this" then
             local recap = ns.Recap.View()
             if recap ~= drawn then Show(recap, "Not recording yet.") end
+        elseif tab == "combat" then
+            DrawCombat()
         elseif tab == "log" then
             logPage:Refresh()
         end
