@@ -342,6 +342,7 @@ local function Zone()
     if Str(sub) then Subzone() else C_Timer.After(5, Subzone) end
     Ov.Zone(Str(zone), Str(itype), Num(inst))
     ns.Dg.Zone(Str(instName), Str(itype), Num(inst))
+    if ns.Squad then ns.Squad.Zone(Str(itype), Num(inst)) end
     -- A position with every zone line, so events after a login, hearth or
     -- flight link to a place on this map, not the last one walked on.
     if ns.opt.path then
@@ -954,6 +955,12 @@ local bagCounts, bagScratch = {}, {}
 local bankScratch = {}
 local bagsReady = false
 local where, whereUntil
+
+--- The window code the item and money lines are filed under now: `l` loot window (kept 2 s after it closes), `v`, `b`, ... or nil.
+function ns.OpenWindow()
+    if whereUntil and GetTime() > whereUntil then where, whereUntil = nil, nil end
+    return where
+end
 
 local BAG_INDEX = _G.Enum and _G.Enum.BagIndex
 local LAST_BAG = math.max(NUM_BAG_SLOTS or 4, BAG_INDEX and BAG_INDEX.ReagentBag or 0)

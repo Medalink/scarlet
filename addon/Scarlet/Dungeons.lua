@@ -76,6 +76,11 @@ local function Current()
     return rec, rec and type(rec.recent) == "table" and rec.recent[1] or nil
 end
 
+local bestHooks = {}
+
+--- Calls fn(inst, secs) when a run lowers the best time of a dungeon, the first one included.
+function Dg.OnBest(fn) bestHooks[#bestHooks + 1] = fn end
+
 --- Bosses a run must kill to count as the dungeon done: three quarters of the game's list, of one wing's share when the id holds several.
 function Dg.Needed(inst)
     local data = ns.DUNGEONS and ns.DUNGEONS[inst]
@@ -180,7 +185,13 @@ function Dg.Boss(id, name, success, secs)
         run.b = run.b + 1
     end
     local needed = Dg.Needed(inside)
-    if needed and run.b >= needed then rec.best = rec.best and min(rec.best, run.s) or run.s end
+    if needed and run.b >= needed then
+        local before = rec.best
+        rec.best = before and min(before, run.s) or run.s
+        if rec.best ~= before then
+            for i = 1, #bestHooks do bestHooks[i](inside, rec.best) end
+        end
+    end
 end
 
 --- D: you died.
