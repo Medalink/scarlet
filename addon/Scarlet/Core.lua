@@ -268,7 +268,14 @@ function ns.SealIfPending()
 end
 
 local taps = {}
-ns.Taps = taps
+
+--- Calls fn with the fields of every code line written from now on, as the strings the line holds (docs/FORMAT.md).
+--- An error in fn is reported and never stops the line.
+function ns.Tap(code, fn)
+    local list = taps[code]
+    if not list then list = {}; taps[code] = list end
+    list[#list + 1] = fn
+end
 
 function ns.Emit(code, ...)
     if not db or db.opt.paused then return end
@@ -289,12 +296,14 @@ function ns.Emit(code, ...)
     buf[bufN] = line
     liveHead = liveHead % LIVE_LINES + 1
     live[liveHead] = line
-    if bufN >= CHUNK_LINES then ns.Seal() end
-    local tap = taps[code]
-    if tap then
-        local ok, err = pcall(tap, ...)
-        if not ok then ns.Report(err) end
+    local list = taps[code]
+    if list then
+        for i = 1, #list do
+            ---@diagnostic disable-next-line: redundant-parameter
+            xpcall(list[i], ns.Report, unpack(parts, 3, n + 2))
+        end
     end
+    if bufN >= CHUNK_LINES then ns.Seal() end
 end
 
 -- Newest first, for the Live page.

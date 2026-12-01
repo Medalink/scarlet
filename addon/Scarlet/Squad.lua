@@ -201,29 +201,31 @@ local function Roll(who, n)
 end
 
 
-ns.Taps.M = function(delta, moved)
-    if not run or type(delta) ~= "number" or delta <= 0 or ns.OpenWindow() ~= "l" then return end
-    local gained = delta - (type(moved) == "number" and moved or 0)
+ns.Tap("M", function(delta, moved)
+    delta = tonumber(delta)
+    if not run or not delta or delta <= 0 or ns.OpenWindow() ~= "l" then return end
+    local gained = delta - (tonumber(moved) or 0)
     if gained > 0 then run.copper = run.copper + gained end
-end
+end)
 
-ns.Taps.DM = function(meter, total)
-    if not run or type(total) ~= "number" then return end
+ns.Tap("DM", function(meter, total)
+    total = tonumber(total)
+    if not run or not total then return end
     if meter == "i" then
         run.interrupts = run.interrupts + total
     elseif meter == "x" then
         run.dispels = run.dispels + total
     end
-end
+end)
 
-ns.Taps.LD = function(kind, who, _, _, roll)
+ns.Tap("LD", function(kind, who, _, _, roll)
     if kind ~= "r" and kind ~= "w" then return end
-    Roll(type(who) == "string" and ns.RosterKey(who) or "a player", roll)
-end
+    Roll(who ~= "" and ns.RosterKey(who) or "a player", tonumber(roll))
+end)
 
-ns.Taps.RW = function(kind, _, _, roll)
-    if kind == "w" or kind == "l" then Roll("you", roll) end
-end
+ns.Tap("RW", function(kind, _, _, roll)
+    if kind == "w" or kind == "l" then Roll("you", tonumber(roll)) end
+end)
 
 
 ns.Feats.OnTier(function(def, _, tier)

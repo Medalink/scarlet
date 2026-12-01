@@ -639,6 +639,33 @@ local function SettingsPage(parent)
     return page
 end
 
+local function PanelsPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetAllPoints()
+    local opt = ns.opt
+    local left = CreateFrame("Frame", nil, page)
+    left:SetPoint("TOPLEFT")
+    left:SetPoint("BOTTOMLEFT")
+    left:SetWidth(300)
+    local right = CreateFrame("Frame", nil, page)
+    right:SetPoint("TOPLEFT", 316, 0)
+    right:SetPoint("BOTTOMRIGHT")
+    local toggles = {
+        Toggle(left, 0, "Show the dungeon split timer", function() return opt.splitHud ~= false end,
+            function(v) opt.splitHud = v ns.SplitHUD.Apply() end),
+        Toggle(left, -44, "Show a death autopsy while dead", function() return opt.autopsy ~= false end,
+            function(v) opt.autopsy = v ns.Autopsy.Apply() end),
+        Toggle(right, 0, "Show the camp strip at a campfire", function() return opt.campStrip ~= false end,
+            function(v) opt.campStrip = v ns.CampStrip.Apply() end),
+        Toggle(right, -44, "Warn about oils, durability and interrupts", function() return opt.leaks == true end,
+            function(v) opt.leaks = v end),
+    }
+    function page:Refresh()
+        for i = 1, #toggles do toggles[i]:Refresh() end
+    end
+    return page
+end
+
 -- One row per integration in Addons.lua: the addon's name, whether it is installed and loaded, the
 -- toggle, and the lines it has written in all (kept across sessions in ScarletAddonsDB.totals). An addon that is not installed is greyed out.
 local ADDON_ROW_H = 44
@@ -760,6 +787,7 @@ end
 
 local SETTINGS_TABS = {
     { key = "general", label = "General" },
+    { key = "panels", label = "Panels" },
     { key = "website", label = "Website" },
     { key = "loothud", label = "Loot HUD" },
     { key = "xpbar", label = "XP bar" },
@@ -769,6 +797,7 @@ local SETTINGS_TABS = {
 
 local TAB_BUILDERS = {
     general = SettingsPage,
+    panels = PanelsPage,
     website = function(body) return ns.WebsitePage(body, ns.UI) end,
     loothud = function(body) return ns.Gather.Page(body, ns.UI) end,
     xpbar = function(body) return ns.XPBarPage(body, ns.UI) end,

@@ -78,3 +78,7 @@ XPData.lua
 XPBar.lua
 XPPanel.lua
 XPBarPage.lua
+SplitHUD.lua
+Autopsy.lua
+CampStrip.lua
+Coach.lua
