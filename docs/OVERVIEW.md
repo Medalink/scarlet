@@ -223,6 +223,79 @@ at once, and the game reads it at the next `/reload`.
 Every string is escaped (`\\`, `\"`, newlines as `\n`); no long brackets, no NaN or inf. The
 file stays under 200 KB.
 
+## Market.lua and World.lua
+
+The companion writes two more files into `ScarletData` on every export, beside `Digest.lua` and `Items.lua`, through the
+same `.tmp` file and rename: `Market.lua` (`ScarletMarket`) and `World.lua` (`ScarletWorld`). `ScarletData.toc` lists
+them, so they load only after a full client restart the first time. Both are always written, so the TOC never waits on
+them: with uploading off, before the install has registered, or while the website cannot be reached, they hold only
+what the player's own lines say.
+
+The website's figures come from the install's signed requests (`GET /installs/me/market` and `GET
+/installs/me/world` in scarlet-web's `docs/API.md`), made by the app on a timer of its own and never during an export,
+and only while uploading is on. The app keeps the last answers in the output folder as `site/market.json` and
+`site/world.json`, and the export reads them from there. The addon reads `_G.ScarletMarket` and `_G.ScarletWorld` only
+when a tooltip, HUD or page needs them and works the same when either is missing.
+
+```lua
+ScarletMarket = {
+  v = 1, made = <epoch s>,
+  scanned = <epoch s of the newest auction scan behind the figures>,   -- absent without website figures
+  credit = { name = "<name>", url = "<url>" },   -- the website's credit for the auction figures, shown wherever they
+                                                  -- are; absent without website figures
+  items = {
+    [itemID] = { market, sold, sell, buy },
+      -- market: copper, the website's market value of one item (its value rule, `from` market), 0 when it has none
+      -- sold:   units sold a day times ten across the markets, -1 when unknown (never 0 for unknown)
+      -- sell:   copper a vendor pays for one, 0 when unknown
+      -- buy:    the lowest copper a vendor asked for one, 0 when none was seen
+  },
+  recipes = {   -- only recipes one of the player's characters knows
+    [outputItemID] = { spell = <recipeSpellID>, n = <items one craft makes>, r = { reagentID, count, ... },
+                       by = { "Name-Surname", ... } },
+  },
+}
+
+ScarletWorld = {
+  v = 1, made = <epoch s>,
+  from = "site" | "local",   -- site: the website's counts over the last `days` days; local: the player's own deaths
+  days = 7,                  -- absent when from = "local"
+  brackets = {               -- one per bracket a character of the player is in; key = floor(level / 10) * 10
+    [<0, 10, ..., 60>] = {
+      zones = {
+        [uiMapID] = { deaths = <n>,
+                      cells = { cell, n, cell, n, ... },      -- hottest first, at most 8; cell = row * 20 + column of a
+                                                              -- 20 by 20 grid over the map (x, y in 0..10000, 500 a cell)
+                      killers = { npcID, n, npcID, n, ... } },  -- most first, at most 5; creatures only
+      },
+      npcs = { [npcID] = { n = <players killed>, spell = <spellID that dealt the killing blow most often, 0 unknown> } },
+    },
+  },
+  mine = {   -- the player's own deaths, every character, newest first, at most 200
+    { t = <epoch s>, char = "Name-Surname", level = <n>, map = <uiMapID>, x = <0..10000>, y = <0..10000>,
+      npc = <killer npcID, 0 when not a creature>, killer = "<killer name>", spell = <spellID, 0 unknown>,
+      amount = <the killing blow's damage>, hits = { { spell, amount }, ... } },   -- hits: the last 5 before death, oldest first
+  },
+  creatures = {   -- the player's own kills and loot, every character; the 1500 creatures killed most
+    [npcID] = { k = <kills>, looted = <corpses looted>, items = { itemID, drops, ... } },   -- items: most drops first, at most 6
+  },
+}
+```
+
+- `sold` keeps unknown apart from none: a figure of `-1` shows no liquidity at all, never "vendor it".
+- `Market.lua` stays under 600 KB: items held by the player's characters and the reagents and outputs of `recipes`
+  are always kept, then the rest by `sold`, most first. `World.lua` stays under 200 KB: `creatures` is trimmed first, least killed first.
+- `mine` comes from the player's own `DL` and `DR` lines and `creatures` from their `K` and `LO` lines (the counts of
+  the companion's `drops.csv`), whatever `from` says, so both are there offline too. Without
+  website figures `from` is `local` and `brackets` counts those same deaths: `deaths` and `cells` from `DL`, `killers`
+  and `npcs` from the killing blow's `DR` line. No other player's name is ever written: a player killer has `npc` 0
+  and `killer` empty, and the website counts creatures only.
+- `Items.lua` carries one more pair per character, `m` (itemID to count in the mailbox, from the latest `BC` with
+  where `m`) and `tm`, when it was read, so the item tooltip can say which character holds an item in bags, bank or
+  mail.
+
+Every string is escaped as in `Digest.lua`; no long brackets, no NaN or inf.
+
 ## The page
 
 Header: name in class colour, `Level N Race Class · Faction · in Zone · played`, a bar to
