@@ -106,7 +106,7 @@ local function DeathsTo(name)
     local d = _G.ScarletDigest
     local c = type(d) == "table" and type(d.chars) == "table" and ns.charKey and d.chars[ns.charKey]
     if type(c) == "table" then
-        through = tonumber(d.through) or -1
+        through = tonumber(c.through) or -1
         if type(c.killers) == "table" then
             for _, k in ipairs(c.killers) do
                 if type(k) == "table" and k.name == name then n = tonumber(k.n) or 0 end
