@@ -139,6 +139,7 @@ local function Draw(x, m)
     frame.share:SetText(format("%d%% of a level", floor(share * 100)))
     local trackW = W - PAD * 2
     frame.fill:SetWidth(max(1, min(1, share / FULL) * trackW))
+    frame.fill:SetShown(x > 0)
     local rate = Rate()
     if rate then
         frame.rate:SetText(format("%+.1f%% an hour", rate * 3600 / m * 100))

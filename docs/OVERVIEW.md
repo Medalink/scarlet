@@ -526,7 +526,7 @@ Four in-game panels built from lines the addon already writes. Each reads its li
 (`ns.Tap(code, fn)` in Core.lua: fn gets the line's fields as the strings FORMAT.md describes) and keeps its state in
 `ScarletDB.chars[key]`, which the companion ignores. Nothing records while recording is paused, so they stand still
 too: the split timer freezes and its clock skips the paused time. Each has a switch in Settings. Every one waits while `Alerts.Quiet()` holds (combat, a boss encounter, a
-cinematic) before it pops up anything new, and hides on Escape or a right-click.
+cinematic) before it pops up anything new, and hides on Escape or a click.
 
 ### Dungeon split timer
 
@@ -562,8 +562,8 @@ next run (Escape does not, since it stays up for the whole run); it can be dragg
   absorbed, resisted and blocked, when any; "Lost control N times in the last 10 seconds", when any; "<option> was
   ready" for each `SR` option, and "<option> was not used" once you release with one offered.
 - Your record against the killer: "3rd death to Name". The count is the digest's `killers` for that name plus the
-  addon's own deaths to it after the digest's `through`, kept in `chars[key].kb[name]` as up to 30 epoch seconds
-  (up to 100 names, the least recent dropped).
+  addon's own deaths to it after the end of the digest's newest session (`through` plus that session's `p`), kept in
+  `chars[key].kb[name]` as up to 30 epoch seconds (up to 100 names, the least recent dropped).
 
 ### Camp strip
 
@@ -597,7 +597,8 @@ session's key so a reload that joins the session keeps them:
   dispel.
 
 Leak warnings are off by default ("Warn about oils, durability and interrupts"). Each is a one-line note beside the
-recording icon that fades after 8 seconds, at most once per kind every 30 minutes:
+recording icon that fades after 8 seconds, at most once per kind every 30 minutes (a note inside that window waits for it), never over the autopsy card or the
+split timer's summary card and never while recording is paused:
 
 - A weapon slot whose `WE` ended and stayed empty through 10 minutes in combat: "Main hand oil ran out 14m ago".
 - `DB` lowestPct under 30: "Gear at 24% durability"; again only after it was back to 50 or more.

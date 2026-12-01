@@ -14,10 +14,10 @@ local RING_NOTE = 5
 local GEAR_LOW, GEAR_REARM = 30, 50
 local SLOTS = { [0] = "Main hand", [1] = "Off hand", [2] = "Ranged" }
 local KINDS = { "weapon", "gear", "casts" }
+local COVERS = { "ScarletAutopsy", "ScarletSplitCard" }
 
 local frame = CreateFrame("Frame")
 local Events = {}
-local pending
 local combatFrom
 local ended = {}
 local ring, ringAt = {}, 0
@@ -62,7 +62,6 @@ local function Session()
     local ch = ns.char
     if not Valid(ch.cf, key) then
         ch.cf = NewSession(key)
-        pending = nil
         Bump()
     end
     return ch.cf
@@ -120,16 +119,17 @@ function Coach.Rows(meter, n)
 end
 
 local function OpenFight(cf)
-    pending = {}
+    cf.open = {}
     cf.fights = cf.fights + 1
     Bump()
 end
 
 local function CloseFight(cf)
-    if not pending then return end
-    if not pending.i then cf.iRun = 0 end
-    if not pending.x then cf.xRun = 0 end
-    pending = nil
+    local open = cf.open
+    if type(open) ~= "table" then return end
+    if not open.i then cf.iRun = 0 end
+    if not open.x then cf.xRun = 0 end
+    cf.open = nil
 end
 
 local function Best(cf, meter, per, secs)
@@ -146,14 +146,15 @@ end
 ns.Tap("DM", function(meter, total, perSecond, seconds)
     local cf = Session()
     if not cf then return end
-    if not pending then OpenFight(cf) end
+    if type(cf.open) ~= "table" then OpenFight(cf) end
+    local open = cf.open
     local n, per, secs = tonumber(total), tonumber(perSecond), tonumber(seconds)
     if meter == "d" or meter == "h" then
         if per and secs and secs >= MIN_FIGHT and per > 0 then Best(cf, meter, per, secs) end
     elseif (meter == "i" or meter == "x") and n and n > 0 then
         cf[meter] = cf[meter] + n
-        if not pending[meter] then
-            pending[meter] = true
+        if not open[meter] then
+            open[meter] = true
             cf[meter .. "Run"] = cf[meter .. "Run"] + 1
             cf[meter .. "Best"] = max(cf[meter .. "Best"], cf[meter .. "Run"])
         end
@@ -218,17 +219,19 @@ local function Flush()
         end
         return
     end
-    if ns.Alerts.Quiet() or (toast and toast:IsShown()) then return end
+    if Paused() or ns.Alerts.Quiet() or (toast and toast:IsShown()) then return end
+    for i = 1, #COVERS do
+        local f = _G[COVERS[i]]
+        if f and f:IsShown() then return end
+    end
     local now = GetTime()
     for i = 1, #KINDS do
         local kind = KINDS[i]
         local note = queue[kind]
-        if note then
+        if note and (not shownAt[kind] or now - shownAt[kind] >= COOLDOWN) then
             queue[kind] = nil
-            if not shownAt[kind] or now - shownAt[kind] >= COOLDOWN then
-                Show(kind, note)
-                return
-            end
+            Show(kind, note)
+            return
         end
     end
 end
@@ -250,7 +253,7 @@ end
 function Events.PLAYER_REGEN_ENABLED()
     local secs = combatFrom and GetTime() - combatFrom or 0
     combatFrom = nil
-    if not Leaks() then return end
+    if not Leaks() or Paused() then return end
     for slot, e in pairs(ended) do
         e.combat = e.combat + secs
         if e.combat >= OIL_COMBAT and not e.noted then
