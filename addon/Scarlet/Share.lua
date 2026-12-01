@@ -188,8 +188,21 @@ local function Rate(who, now)
     return true
 end
 
+local function Short(sender)
+    if type(Ambiguate) == "function" then
+        local ok, name = pcall(Ambiguate, sender, "none")
+        if ok and Str(name) then return name end
+    end
+    return sender
+end
+
+local function GuildKey(sender)
+    local name = Short(sender):gsub("%s+", "-")
+    return name:match("^([^-]+%-[^-]+)%-.+$") or name
+end
+
 local function IsMe(sender)
-    return sender == ns.charKey or Ambiguate(sender, "none") == UnitName("player")
+    return sender == ns.charKey or GuildKey(sender) == ns.charKey or Short(sender) == UnitName("player")
 end
 
 local function Split(text)
@@ -217,7 +230,7 @@ function H.CHAT_MSG_ADDON(prefix, text, channel, sender)
     local who
     if guild then
         if not ToGuild(spec, opt) or IsMe(sender) then return end
-        who = ns.SenderKey(sender) or Ambiguate(sender, "none")
+        who = ns.SenderKey(sender) or GuildKey(sender)
     else
         if not spec.on(opt) then return end
         who = ns.SenderKey(sender)

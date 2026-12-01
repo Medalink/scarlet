@@ -11,7 +11,7 @@ local TOKEN_WAIT = 5
 local ANSWER_GAP = 10
 local RECAP_DELAY = 10
 local CHAT_RETRY = 3
-local CHAT_MAX = 12
+local CHAT_MAX = 40
 local SHOWN_FOR = 60
 
 local Squad = {}
@@ -33,8 +33,16 @@ end
 local run, done
 local lastAnswer = -ANSWER_GAP
 
+local BASE32 = "abcdefghijklmnopqrstuvwxyz234567"
+local RUN_ID_LENGTH = 10
+
 local function Mint()
-    return format("%04x%04x%04x%04x", random(0, 65535), random(0, 65535), random(0, 65535), floor(GetTime() * 1000) % 65536)
+    local out = {}
+    for i = 1, RUN_ID_LENGTH do
+        local n = random(1, 32)
+        out[i] = BASE32:sub(n, n)
+    end
+    return table.concat(out)
 end
 
 local function Clock(secs)
@@ -78,6 +86,9 @@ local function Fresh(key)
     local now = GetTime()
     local at = shown[key]
     if at and now - at < SHOWN_FOR then return false end
+    for k, t in pairs(shown) do
+        if now - t >= SHOWN_FOR then shown[k] = nil end
+    end
     shown[key] = now
     return true
 end
@@ -91,6 +102,10 @@ local function Settle(mine)
     if run ~= mine or mine.id then return end
     if not On() then
         run = nil
+        return
+    end
+    if mine.outside then
+        mine.settleInside = true
         return
     end
     local from = mine.heard and "p" or "s"
@@ -161,6 +176,11 @@ function Squad.Zone(kind, inst)
     if insideInstance then
         if run and run.inst == inst then
             run.outside = false
+            if run.settleInside then Settle(run) end
+            if run.unwritten then
+                run.unwritten = nil
+                Emit("RJ", run.id, run.inst, "p")
+            end
             return
         end
         Leave()
@@ -226,7 +246,7 @@ local function Number(text, digits)
 end
 
 local function RunId(text)
-    return text:match("^%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x$") and text or nil
+    return #text == RUN_ID_LENGTH and not text:find("[^a-z2-7]") and text or nil
 end
 
 Share.Kind("Q", {
@@ -257,6 +277,10 @@ Share.Kind("J", {
             if not run.heard or p.id < run.heard then run.heard = p.id end
         elseif p.id < run.id then
             run.id = p.id
+            if run.outside then
+                run.unwritten = true
+                return
+            end
             Emit("RJ", p.id, p.inst, "p")
         end
     end,
