@@ -672,14 +672,35 @@ H.PLAYER_FLAGS_CHANGED = PvPFlag
 
 -- Pet, screenshots, time played ---------------------------------------------------
 
+local PET_TRIES, PET_RETRY_SECONDS = 5, 1
 local lastPet
-function H.UNIT_PET()
+local petTries, petQueued = 0, false
+
+local function ReadPet()
+    petQueued = false
+    local exists = UnitExists("pet")
     local name = Str(UnitName("pet")) or ""
     local family = Str(UnitCreatureFamily("pet")) or ""
+    local known = name ~= _G.UNKNOWNOBJECT and family ~= ""
+    if Plain(exists) and exists and not known and petTries < PET_TRIES then
+        petTries = petTries + 1
+        petQueued = true
+        C_Timer.After(PET_RETRY_SECONDS, ReadPet)
+        return
+    end
+    petTries = 0
     local key = name .. "|" .. family
     if key == lastPet then return end
     lastPet = key
     Emit("PT", name, family)
+end
+
+function H.UNIT_PET()
+    if not petQueued then ReadPet() end
+end
+
+function H.UNIT_NAME_UPDATE(unit)
+    if unit == "pet" and not petQueued then ReadPet() end
 end
 
 -- SS <file> <trigger>: the client names the file WoWScrnShot_MMDDYY_HHMMSS.<format> (the format is
@@ -838,5 +859,6 @@ function H.PLAYER_LOGOUT()
 end
 
 -- The rested bonus line only exists while levelling (ns.Cap, Core.lua).
-ns.Listen(frame, H, "Track", { CHAT_MSG_COMBAT_XP_GAIN = true })
+ns.Listen(frame, H, "Track", { CHAT_MSG_COMBAT_XP_GAIN = true, UNIT_NAME_UPDATE = true })
+frame:RegisterUnitEvent("UNIT_NAME_UPDATE", "pet")
 ns.Cap.Watch(frame, { "CHAT_MSG_COMBAT_XP_GAIN" })

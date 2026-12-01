@@ -940,6 +940,30 @@ local function CountBags(out)
 end
 ns.CountBags = CountBags
 
+local SOUL_SHARD = 6265
+local STOCK = { SOUL_SHARD }
+local stocked = false
+
+local function SaveStock()
+    local held = ns.char.held or {}
+    ns.char.held = held
+    for _, id in ipairs(STOCK) do held[id] = bagCounts[id] or 0 end
+end
+
+local function Restock()
+    if stocked or not ns.char or ns.opt.paused then return end
+    stocked = true
+    local held = ns.char.held or {}
+    for _, id in ipairs(STOCK) do
+        local d = (bagCounts[id] or 0) - (held[id] or 0)
+        if d ~= 0 then
+            ItemName(id)
+            Emit("I", id, d, "s")
+        end
+    end
+    SaveStock()
+end
+
 -- At a vendor an I line also carries the vendor's npcID and, for a sale, the item's vendor sell price
 -- per unit (copper, from the item's info).
 local function VendorNpc()
@@ -1042,6 +1066,7 @@ function H.BAG_UPDATE_DELAYED()
         end
     end
     bagCounts, bagScratch = bagScratch, bagCounts
+    if stocked then SaveStock() else Restock() end
     if bankOpen then ReadBank() end
 end
 
@@ -1663,6 +1688,7 @@ function H.PLAYER_ENTERING_WORLD(_, isReloadingUi)
         if Plain(wasResting) then Emit("RS", wasResting and 1 or 0) end
         CountBags(bagCounts)
         bagsReady = true
+        Restock()
     end
 end
 
