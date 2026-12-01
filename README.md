@@ -45,17 +45,17 @@ An `ON` line records the name of an object you loot, read from the game's toolti
 with the rest of the Loot group, with each sender's name replaced by a pseudonym, when you turn uploading on.
 
 It goes through the game's addon channel to your party or raid only, and waits for the end of combat, because the
-client refuses addon messages in combat. No name, position, chat or other line is sent. "Share loot sources with
-your group" on the Settings page turns sending and receiving off. The message and its limits are in
+client refuses addon messages in combat. No name, position, chat or other line is sent. "Share with Scarlet users"
+on the Settings page set to Off turns sending and receiving off. The message and its limits are in
 [docs/FORMAT.md](docs/FORMAT.md), "What is sent to your group".
 
-"Share run tokens, feats and best times with Scarlet users in your group" is off until you turn it on. Then, in a
+"Share with Scarlet users" set to "Loot, runs, feats" adds more; it stays at "Loot sources" until you change it. Then, in a
 dungeon or raid with a group, your Scarlet and the others agree on one run token, so the website can join the uploads of
 one run. It also sends the Legendary and Scarlet feats you unlock and your best clear times to the group, and your
 loot coin, interrupts and dispels for the run when you leave. You get the same from the others as one chat line each,
 held while you fight, and a short recap of the run 10 seconds after you leave. Nothing from other players is recorded
-but the run token. "Also share feats and best times with your guild", also off, sends the feats and best times to your
-guild too. Both switches turn off with the recording paused.
+but the run token. "Plus guild feats" sends the feats and best times to your guild too. All of it stops while the
+recording is paused.
 
 ## The capture map
 

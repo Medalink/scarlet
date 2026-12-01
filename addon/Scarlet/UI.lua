@@ -584,6 +584,9 @@ local function SettingsPage(parent)
     local alerts = {
         { "all", "Toasts and nudges" }, { "toasts", "Toasts only" }, { "off", "Off" },
     }
+    local sharing = {
+        { "loot", "Loot sources" }, { "squad", "Loot, runs, feats" }, { "guild", "Plus guild feats" }, { "off", "Off" },
+    }
     local toggles = {
         Toggle(left, 0, "Record movement path", function() return opt.path end, function(v) opt.path = v end),
         Toggle(left, -44, "Turn on combat logging at login", function() return opt.combatLog end,
@@ -596,8 +599,16 @@ local function SettingsPage(parent)
             function(v) opt.shots = v end),
         Toggle(left, -264, "Draw on the world map", function() return not ns.Map or ns.Map.Drawing() end,
             function(v) if ns.Map then ns.Map.SetDraw(v) end end),
-        Toggle(left, -308, "Share loot sources with your group", function() return opt.shareLoot ~= false end,
-            function(v) opt.shareLoot = v if ns.ShareApply then ns.ShareApply() end end),
+        Cycle(left, -308, "Share with Scarlet users", sharing, function()
+            if opt.shareLoot == false then return "off" end
+            if opt.shareSquad ~= true then return "loot" end
+            return opt.shareGuild == true and "guild" or "squad"
+        end, function(v)
+            opt.shareLoot = v ~= "off"
+            opt.shareSquad = v == "squad" or v == "guild"
+            opt.shareGuild = v == "guild"
+            if ns.ShareApply then ns.ShareApply() end
+        end),
         Toggle(right, 0, "Show the session summary at inns and at logout", function() return opt.summary ~= false end,
             function(v) opt.summary = v end),
         Cycle(right, -44, "Feat alerts", alerts, function() return opt.featAlerts or "off" end,
