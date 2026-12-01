@@ -27,8 +27,8 @@ local function Str(v)
     if Plain(v) and type(v) == "string" and v ~= "" then return v end
 end
 
-local function Threshold(world, site, own)
-    return world.from == "site" and site or own
+local function Threshold(fromSite, site, own)
+    return fromSite and site or own
 end
 
 local function Bracket()
@@ -51,13 +51,13 @@ end
 local function HotCells(map)
     local cached = hotMaps[map]
     if cached ~= nil then return cached or nil end
-    local bracket, world = Bracket()
+    local bracket, _, fromSite = Bracket()
     local zones = bracket and type(bracket.zones) == "table" and bracket.zones
     local zone = zones and zones[map]
     local cells = type(zone) == "table" and zone.cells
     local hot = false
     if type(cells) == "table" then
-        local min = Threshold(world, SITE_CELL, LOCAL_CELL)
+        local min = Threshold(fromSite, SITE_CELL, LOCAL_CELL)
         for i = 1, #cells - 1, 2 do
             local cell, n = Num(cells[i]), Num(cells[i + 1])
             if cell and n and n >= min then
@@ -126,11 +126,11 @@ local function CheckCell()
     local n = hot[cell]
     local key = map .. ":" .. cell
     if not n or shownCells[key] or Blocked() then return end
-    local _, world = Bracket()
+    local _, world, fromSite = Bracket()
     if not world then return end
     shownCells[key] = true
     local head
-    if world.from == "site" then
+    if fromSite then
         head = format("%s %s here this week", ns.UI.Num(n), n == 1 and "death" or "deaths")
     else
         head = n == 1 and "You died here once" or format("You died here %d times", n)
@@ -157,8 +157,8 @@ local function CheckTarget()
     if type(npc) ~= "number" or shownNpcs[npc] then return end
     local text, n = ns.Tooltips.Deaths(npc)
     if not text then return end
-    local _, world = Bracket()
-    if not world or n < Threshold(world, SITE_NPC, LOCAL_NPC) or Blocked() then return end
+    local _, world, fromSite = Bracket()
+    if not world or n < Threshold(fromSite, SITE_NPC, LOCAL_NPC) or Blocked() then return end
     shownNpcs[npc] = true
     local name = Str(_G.UnitName("target"))
     Show(name or "Dangerous creature", text)

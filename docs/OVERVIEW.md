@@ -228,13 +228,14 @@ file stays under 200 KB.
 The companion writes two more files into `ScarletData` on every export, beside `Digest.lua` and `Items.lua`, through the
 same `.tmp` file and rename: `Market.lua` (`ScarletMarket`) and `World.lua` (`ScarletWorld`). `ScarletData.toc` lists
 them, so they load only after a full client restart the first time. Both are always written, so the TOC never waits on
-them: with uploading off, before the install has registered, or while the website cannot be reached, they hold only
+them: with uploading off, before the install has registered, or once the last website answer is too old, they hold only
 what the player's own lines say.
 
 The website's figures come from the install's signed requests (`GET /installs/me/market` and `GET
 /installs/me/world` in scarlet-web's `docs/API.md`), made by the app on a timer of its own and never during an export,
 and only while uploading is on. The app keeps the last answers in the output folder as `site/market.json` and
-`site/world.json`, and the export reads them from there. The addon reads `_G.ScarletMarket` and `_G.ScarletWorld` only
+`site/world.json`, and the export reads them from there only while uploading is on: a `market.json` older than 7 days
+and a `world.json` older than twice its `days` are ignored, and turning uploading off deletes both. The addon reads `_G.ScarletMarket` and `_G.ScarletWorld` only
 when a tooltip, HUD or page needs them and works the same when either is missing.
 
 ```lua
@@ -262,6 +263,8 @@ ScarletWorld = {
   days = 7,                  -- absent when from = "local"
   brackets = {               -- one per bracket a character of the player is in; key = floor(level / 10) * 10
     [<0, 10, ..., 60>] = {
+      from = "local",            -- only in a `from = "site"` file, on a bracket the website gave no zones for: its
+                                 -- counts are the player's own deaths, as in a local file
       zones = {
         [uiMapID] = { deaths = <n>,
                       cells = { cell, n, cell, n, ... },      -- hottest first, at most 8; cell = row * 20 + column of a

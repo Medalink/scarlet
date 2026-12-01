@@ -55,13 +55,14 @@ function T.Coin(copper)
 end
 local Coin = T.Coin
 
---- The community bracket a level falls in and the whole ScarletWorld table, or nil when either is missing.
+--- The community bracket a level falls in, the whole ScarletWorld table, and whether the bracket's counts are the
+--- website's (the file is `from = "site"` and the bracket is not marked `from = "local"`), or nil when either is missing.
 function ns.WorldBracket(level)
     local world = Table(_G.ScarletWorld)
     level = Num(level)
     if not (world and level and Table(world.brackets)) then return nil end
     local bracket = Table(world.brackets[floor(level / 10) * 10])
-    if bracket then return bracket, world end
+    if bracket then return bracket, world, world.from == "site" and bracket.from ~= "local" end
 end
 
 local function Dim(tooltip, text)
@@ -221,13 +222,13 @@ end
 --- the bracket has no row for it. The text says "this week" only for website data.
 function T.Deaths(npc)
     local level = _G.UnitLevel and _G.UnitLevel("player")
-    local bracket, world = ns.WorldBracket(level)
+    local bracket, world, site = ns.WorldBracket(level)
     local npcs = bracket and Table(bracket.npcs)
     local row = npcs and Table(npcs[npc])
     local n = row and Num(row.n)
     if not n or n < 1 then return nil end
     local text
-    if world.from == "site" then
+    if site then
         local days = Num(world.days)
         local span = (not days or days == 7) and "this week" or format("in %d days", days)
         text = format("Killed %s %s %s", Thousands(n), n == 1 and "player" or "players", span)
