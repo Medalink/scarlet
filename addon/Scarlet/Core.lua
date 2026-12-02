@@ -954,7 +954,7 @@ local UNIT_EVENTS = {
     UNIT_RANGED_ATTACK_POWER = true, UNIT_MAXHEALTH = true, UNIT_MAXPOWER = true, UNIT_ATTACK_SPEED = true,
     UNIT_SPELL_HASTE = true, UNIT_DEFENSE = true, PLAYER_DAMAGE_DONE_MODS = true,
     UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_DELAYED = true, UNIT_SPELLCAST_FAILED = true,
-    UNIT_SPELLCAST_STOP = true,
+    UNIT_SPELLCAST_STOP = true, UNIT_INVENTORY_CHANGED = true,
 }
 
 -- Profiler -----------------------------------------------------------------------
