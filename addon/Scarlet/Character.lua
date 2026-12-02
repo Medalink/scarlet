@@ -114,7 +114,7 @@ if LEGACY then
 end
 
 local MAX_TRIES = 6
-local tal = { started = false, queued = false, due = false, tries = 0, why = nil, tree = nil }
+local tal = { started = false, queued = false, tries = 0, why = nil, tree = nil }
 local based = {}      -- group -> true once its nodes were baselined
 local rank = {}       -- "group:nodeID" -> committed rank as last read
 local entryOf = {}    -- "group:nodeID" -> entryID as last read
@@ -360,7 +360,7 @@ local function Layout(cfg, tree)
     for i = 1, #rows do Emit("TD", unpack(rows[i], 1, 9)) end
 end
 
-local TalentScan
+local TalentScan, TalentSoon
 
 local function Retry()
     if tal.tries < MAX_TRIES and not tal.queued then
@@ -374,10 +374,9 @@ TalentScan = function()
     tal.queued = false
     if not (SPEC and TRAITS) then return end
     if InCombatLockdown() then
-        tal.due = true
+        ns.Defer("Character:talents", TalentSoon)
         return
     end
-    tal.due = false
     if Call(SPEC.IsInitialized) == false then return Retry() end
     local group = ActiveGroup()
     local cfg = group and ConfigFor(group)
@@ -403,7 +402,7 @@ TalentScan = function()
     if ok and laidOut[tree] then tal.tries = 0 else Retry() end
 end
 
-local function TalentSoon(why)
+function TalentSoon(why)
     SxDirty("t")
     if why and (not tal.why or WHY_RANK[why] > WHY_RANK[tal.why]) then tal.why = why end
     if not tal.started or tal.queued then return end
@@ -851,16 +850,16 @@ end
 
 local sx                 -- key -> last value written; nil until the baseline
 local sxWhy
-local sxPending, sxDue = false, false
+local sxPending = false
 local SX_RANK = { o = 1, t = 2, g = 3, l = 4 }
+local SxLater
 
 local function SxScan()
     sxPending = false
     if InCombatLockdown() then
-        sxDue = true
+        ns.Defer("Character:stats", SxLater)
         return
     end
-    sxDue = false
     local why = sx and (sxWhy or "o") or "s"
     sxWhy = nil
     sx = sx or {}
@@ -874,6 +873,8 @@ local function SxScan()
         end
     end
 end
+
+SxLater = function() C_Timer.After(1, SxScan) end
 
 SxDirty = function(why)
     if not sxWhy or SX_RANK[why] > SX_RANK[sxWhy] then sxWhy = why end
@@ -897,11 +898,8 @@ function H.PLAYER_LEVEL_UP()
     if started then C_Timer.After(2, SelfRead) end
 end
 
-function H.PLAYER_REGEN_ENABLED()
-    if tal.due then TalentSoon() end
-    if sxDue then C_Timer.After(1, SxScan) end
-    TitleSoon() -- a safety net: a title change that sent no name update shows up after the next fight
-end
+-- guardrails-allow: regen-deferral by owner: records a title change that sent no name update, read after each fight
+H.PLAYER_REGEN_ENABLED = TitleSoon
 
 local entered = false
 function H.PLAYER_ENTERING_WORLD()
