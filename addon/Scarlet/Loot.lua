@@ -139,7 +139,7 @@ local function ReadRule()
     if not Plain(grouped) then return end
     if not grouped then return "solo", "", "", 1 end
     local size = Num(GetNumGroupMembers()) or ""
-    local r = Pack(C_PartyInfo and C_PartyInfo.GetLootMethod or _G.GetLootMethod)
+    local r = Pack(C_PartyInfo and C_PartyInfo.GetLootMethod)
     if not r then return "unknown", "", "", size end
     -- Retail returns the LootMethod enum, a classic client returns its name.
     local m = r[2]
