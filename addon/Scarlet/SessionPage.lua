@@ -6,10 +6,10 @@ local TAB_ROW = 34
 local PAGE_W, HERO_H, ROUTE_W, ROUTE_H = 655, 116, 180, 114
 local MID_X, MID_W, EDGE_PAD = 192, 316, 13
 local SPARK_W, SPARK_H, SPARK_BARS, SPARK_BAR = 104, 20, 9, 8
-local GRID_Y, GRID_H, TILE_W = 122, 68, 164
-local STRIP_Y, STRIP_H = 196, 72
+local GRID_Y, GRID_H, TILE_W = 122, 70, 164
+local STRIP_Y, STRIP_H = 198, 72
 local COL_Y, COL_W, COL_X = 276, 199, { 0, 228, 456 }
-local FEAT_ROW, FEAT_ROWS, MORE_ROW = 42, 3, 21
+local FEAT_ROW, FEAT_ROWS, MORE_ROW = 44, 3, 21
 local EARLIER_ROW = 26
 
 local MORE = {
@@ -113,20 +113,22 @@ function ns.SessionPage(parent, ui)
     meta:SetPoint("TOPLEFT", MID_X, -14)
     meta:SetWidth(MID_W)
     local title = Text(hero, 25, T.fg, "LEFT", "display")
-    title:SetPoint("TOPLEFT", MID_X, -32)
+    title:SetPoint("TOPLEFT", meta, "BOTTOMLEFT", 0, -4)
     title:SetWidth(MID_W)
     local summary = Text(hero, 12.5, T.text)
-    summary:SetPoint("TOPLEFT", MID_X, -70)
+    summary:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
     summary:SetWidth(MID_W)
-    local bestDot = Diamond(hero, MID_X, -96)
+    local bestDot = Diamond(hero, 0, 0)
+    bestDot:ClearAllPoints()
+    bestDot:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 0, -10)
     local bestText = Text(hero, 11.5, T.accentSoft)
-    bestText:SetPoint("TOPLEFT", MID_X + 12, -92)
+    bestText:SetPoint("LEFT", bestDot, "RIGHT", 7, 0)
     bestText:SetText("Best of the last 30 sessions")
     local rate = Text(hero, 32, T.fg, "RIGHT", "display")
-    rate:SetPoint("TOPRIGHT", -EDGE_PAD, -12)
+    rate:SetPoint("TOPRIGHT", -EDGE_PAD, -14)
     rate:SetWidth(124)
     local rateLabel = Text(hero, 11, T.muted, "RIGHT")
-    rateLabel:SetPoint("TOPRIGHT", -EDGE_PAD, -50)
+    rateLabel:SetPoint("TOPRIGHT", rate, "BOTTOMRIGHT", 0, -2)
     rateLabel:SetWidth(124)
     local spark = CreateFrame("Frame", nil, hero)
     spark:SetSize(SPARK_W, SPARK_H)
@@ -146,18 +148,10 @@ function ns.SessionPage(parent, ui)
     for i = 1, 4 do
         local t = ui.Tile(grid, i == 4 and PAGE_W - 3 * TILE_W or TILE_W, GRID_H)
         t:SetPoint("TOPLEFT", (i - 1) * TILE_W, 0)
-        t.label:ClearAllPoints()
-        t.label:SetPoint("TOPLEFT", 14, -9)
-        t.value:ClearAllPoints()
-        t.value:SetPoint("TOPLEFT", 14, -22)
-        t.note:ClearAllPoints()
-        t.note:SetPoint("TOPRIGHT", -12, -10)
-        t.note:SetWidth(90)
-        t.note:SetJustifyH("RIGHT")
+        if i == 4 then t.rightHair:Hide() end
+        t.bottomHair:Hide()
         tiles[i] = t
     end
-    local distBar = ui.Stack(tiles[4], TILE_W - 28, 4)
-    distBar:SetPoint("BOTTOMLEFT", 14, 6)
     Outline(grid)
 
     local strip = ui.Strip(view, PAGE_W, STRIP_H, true, true)
@@ -173,7 +167,7 @@ function ns.SessionPage(parent, ui)
     Heading(COL_X[1], "Feats")
     Heading(COL_X[2], "Time")
     Heading(COL_X[3], "More")
-    local bodyTop = COL_Y + 28
+    local bodyTop = COL_Y + 25
 
     local featRows = {}
     for i = 1, FEAT_ROWS do
@@ -202,12 +196,12 @@ function ns.SessionPage(parent, ui)
         local row = CreateFrame("Frame", nil, view)
         row:SetSize(COL_W, MORE_ROW)
         row:SetPoint("TOPLEFT", COL_X[3], -(bodyTop + (i - 1) * MORE_ROW))
-        Hair(row, "BOTTOM")
+        local hair = Hair(row, "BOTTOM")
         local label = Text(row, 13, T.text)
         label:SetPoint("LEFT")
         local value = Text(row, 13, T.fg, "RIGHT", "strong")
         value:SetPoint("RIGHT")
-        more[i] = { row = row, label = label, value = value }
+        more[i] = { row = row, label = label, value = value, hair = hair }
     end
     local empty = Text(view, 14, T.muted)
     empty:SetPoint("TOPLEFT", 0, 0)
@@ -217,6 +211,7 @@ function ns.SessionPage(parent, ui)
         for i = 1, FEAT_ROWS do
             local r = rows and rows[i]
             featRows[i]:SetShown(r ~= nil)
+            featRows[i].bottomHair:SetShown(i < FEAT_ROWS and rows ~= nil and rows[i + 1] ~= nil)
             if r then
                 r.bg = T.win
                 featRows[i]:Set(r)
@@ -228,14 +223,13 @@ function ns.SessionPage(parent, ui)
     local function DrawSpark(recap)
         local xp = recap.buckets and recap.buckets.xp
         local n = xp and #xp or 0
-        spark:SetShown(n > 0)
-        if n == 0 then return end
+        spark:SetShown(true)
         local values, top = {}, 0
         for i = 1, SPARK_BARS do
             local v = 0
-            if n <= SPARK_BARS then
+            if n > 0 and n <= SPARK_BARS then
                 v = xp[i] or 0
-            else
+            elseif n > 0 then
                 for k = floor((i - 1) * n / SPARK_BARS) + 1, floor(i * n / SPARK_BARS) do v = v + (xp[k] or 0) end
             end
             values[i] = v
@@ -245,7 +239,7 @@ function ns.SessionPage(parent, ui)
             local b, v = sparkBars[i], values[i]
             local c = v > 0 and T.accent or T.line2
             b:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
-            b:SetHeight(v > 0 and max(2, v / top * SPARK_H) or 2)
+            b:SetHeight(v > 0 and max(3, v / top * SPARK_H) or 3)
         end
     end
 
@@ -292,17 +286,14 @@ function ns.SessionPage(parent, ui)
         tiles[2]:Set("Kills", Num(c.kills or 0), kph and (Num(kph) .. " an hour") or "")
         local g = recap.gold or { earned = c.earned or 0, spent = c.spent or 0 }
         local net = g.earned - g.spent
-        tiles[3]:Set("Gold", (net < 0 and "-" or "+") .. Money(math.abs(net)), "Spent " .. Money(g.spent))
+        tiles[3]:Set("Gold", (net < 0 and "-" or "+") .. Money(math.abs(net)),
+            g.spent > 0 and ("Spent " .. Money(g.spent)) or (g.earned > 0 and "Net gained" or ""))
         local swum, onFoot = c.swim or 0, (c.foot or 0) + (c.walk or 0)
         local mounted = (c.mount or 0) + (c.fly or 0)
         local yards = swum + onFoot + mounted
-        local modes = {}
-        if swum > 0 then modes[#modes + 1] = { value = swum, color = T.s2 } end
-        if onFoot > 0 then modes[#modes + 1] = { value = onFoot, color = T.accent } end
-        if mounted > 0 then modes[#modes + 1] = { value = mounted, color = T.s3 } end
-        tiles[4]:Set("Distance", ui.Distance(yards), Count(c.jumps or 0, "jump"))
-        if #modes > 0 then distBar:Set(modes, true) end
-        distBar:SetShown(#modes > 0)
+        local jumps = Count(c.jumps or 0, "jump")
+        tiles[4]:Set("Distance", ui.Distance(yards),
+            yards > 0 and format("%s  ·  %d%% foot", jumps, floor(onFoot / yards * 100 + 0.5)) or jumps)
         strip:Set(recap)
         route:Set(recap.route and recap.route.sheet)
         DrawFeats(recap)
@@ -337,7 +328,10 @@ function ns.SessionPage(parent, ui)
             local v = c[MORE[i][2]]
             if v and v > 0 then Row(MORE[i][1], Num(v)) end
         end
-        for i = 1, MORE_ROWS do more[i].row:SetShown(i <= n) end
+        for i = 1, MORE_ROWS do
+            more[i].row:SetShown(i <= n)
+            more[i].hair:SetShown(i < n)
+        end
         startedAt = recap.start
         started:SetText(format("Started %s · %s", ns.DayTime(recap.start), Duration(played)))
     end

@@ -7,14 +7,14 @@ local floor, format, max, min, abs = math.floor, string.format, math.max, math.m
 local Plain = ns.Plain
 
 local PANEL_H, PANEL_GAP, ROW_H, ROWS = 132, 10, 22, 4
-local DAYS, SPARK_H = 7, 26
+local DAYS, SPARK_H, SPARK_BAR_W, SPARK_GAP = 7, 16, 14, 5
 local MATES, DEATHS = 3, 3
 
 local PAGE_W, TAB_ROW = 655, 40
-local HERO_H, HERO_PAD, BAR_W = 116, 14, PAGE_W - 28
-local ETA_TOP, ETA_H = 124, 44
-local TILE_TOP, TILE_H = 176, 66
-local CLOSE_TOP = 252
+local HERO_H, HERO_PAD, BAR_W = 112, 14, PAGE_W - 28
+local ETA_TOP, ETA_H = 118, 42
+local TILE_TOP, TILE_H = 168, 74
+local CLOSE_TOP = 250
 local GOAL_ROW = 38
 local CLASS_TOP, PEOPLE_TOP = 38, 150
 local COL_W, COL_X = 318, 337
@@ -565,28 +565,30 @@ function ns.OverviewPage(parent, ui)
     local washClass
     local contours = hero:CreateTexture(nil, "BACKGROUND", nil, 2)
     contours:SetTexture("Interface\\AddOns\\Scarlet\\Media\\Contours.tga")
-    contours:SetSize(260, 114)
+    contours:SetSize(260, HERO_H - 2)
     contours:SetPoint("TOPRIGHT", -1, -1)
     contours:SetVertexColor(T.fg[1], T.fg[2], T.fg[3], 0.15)
     Border(hero, T.line)
 
     local name = Text(hero, 42, T.fg, "LEFT", "display")
     name:SetPoint("TOPLEFT", HERO_PAD, -6)
+    name:SetHeight(44)
+    name:SetJustifyV("TOP")
+    local subtitle = Text(hero, 12.5, T.fg)
+    subtitle:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 14, -4)
+    subtitle:SetWidth(PAGE_W - 2 * HERO_PAD - 14)
     local classDot = ui.Dot(hero, T.fg, 1, "ARTWORK")
     classDot:SetSize(8, 8)
-    classDot:SetPoint("TOPLEFT", HERO_PAD, -57)
-    local subtitle = Text(hero, 12.5, T.fg)
-    subtitle:SetPoint("TOPLEFT", HERO_PAD + 14, -54)
-    subtitle:SetPoint("TOPRIGHT", -HERO_PAD, -54)
+    classDot:SetPoint("RIGHT", subtitle, "LEFT", -6, 0)
     local headA = Text(hero, 11.5, T.text)
-    headA:SetPoint("TOPLEFT", HERO_PAD, -92)
+    headA:SetPoint("TOPLEFT", HERO_PAD, -88)
     local headB = Text(hero, 11.5, T.s4, "RIGHT")
-    headB:SetPoint("TOPRIGHT", -HERO_PAD, -92)
+    headB:SetPoint("TOPRIGHT", -HERO_PAD, -88)
 
     local bar = CreateFrame("Frame", nil, hero)
     bar:SetHeight(7)
-    bar:SetPoint("TOPLEFT", HERO_PAD, -76)
-    bar:SetPoint("TOPRIGHT", -HERO_PAD, -76)
+    bar:SetPoint("TOPLEFT", HERO_PAD, -74)
+    bar:SetPoint("TOPRIGHT", -HERO_PAD, -74)
     Fill(bar, T.fg, 0.08):SetAllPoints()
     local barFill = Fill(bar, T.accent, 1, "ARTWORK")
     barFill:SetPoint("TOPLEFT")
@@ -648,12 +650,14 @@ function ns.OverviewPage(parent, ui)
     for i = 1, 4 do
         local t = ui.Tile(tileBox, i == 4 and PAGE_W - 3 * 164 or 164, TILE_H)
         t:SetPoint("TOPLEFT", (i - 1) * 164, 0)
+        if i == 4 then t.rightHair:Hide() end
+        t.bottomHair:Hide()
         tiles[i] = t
         sparks[i] = {}
         for d = 1, DAYS do
             local c = Fill(t, T.fg, 0.22, "ARTWORK")
-            c:SetSize(5, 1)
-            c:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -12 - (DAYS - d) * 8, 10)
+            c:SetSize(SPARK_BAR_W, 1)
+            c:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", 12 + (d - 1) * (SPARK_BAR_W + SPARK_GAP), 8)
             sparks[i][d] = c
         end
     end
@@ -1123,6 +1127,7 @@ function ns.OverviewPage(parent, ui)
             for i = 1, 3 do
                 local info = near[i]
                 closeRows[i]:SetShown(info ~= nil)
+                closeRows[i].bottomHair:SetShown(i < 3 and near[i + 1] ~= nil)
                 if info then
                     closeRows[i]:Set(Feats.ClosestRow(info))
                 end

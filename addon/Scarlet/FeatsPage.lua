@@ -9,7 +9,7 @@ local MARK_PAD = 2
 local PER_ROW = floor((WALL_W + STEP - CREST) / STEP)
 local CHIP_H, CHIP_GAP = 24, 6
 local CLOSEST_ROWS = 2
-local RUNG_TOP, RUNG_H, RUNG_W = 90, 16, LEFT_W - 24
+local RUNG_TOP, RUNG_H, RUNG_W = 91, 17, LEFT_W - 24
 local WHEEL_STEP = 64
 local SITE = "scarletweb.io"
 
@@ -74,27 +74,28 @@ function ns.FeatsPage(parent, ui)
     card.crest = ui.Crest(card, 50)
     card.crest:SetPoint("TOPLEFT", 12, -12)
     card.name = Text(card, 20, T.fg, "LEFT", "display")
-    card.name:SetPoint("TOPLEFT", 72, -12)
     card.chip = ui.TierChip(card, 11)
-    card.chip:SetPoint("LEFT", card.name, "RIGHT", 7, -1)
+    card.chip:SetPoint("TOPRIGHT", -10, -13)
+    card.name:SetPoint("TOPLEFT", 70, -12)
+    card.name:SetPoint("TOPRIGHT", card.chip, "TOPLEFT", -6, 1)
     card.count = Text(card, 12, T.text)
-    card.count:SetPoint("TOPLEFT", 72, -37)
-    card.count:SetWidth(LEFT_W - 84)
+    card.count:SetPoint("TOPLEFT", 70, -35)
+    card.count:SetWidth(LEFT_W - 82)
     card.holder = Text(card, 12, T.muted)
-    card.holder:SetPoint("TOPLEFT", 72, -51)
-    card.holder:SetWidth(LEFT_W - 84)
+    card.holder:SetPoint("TOPLEFT", 70, -49)
+    card.holder:SetWidth(LEFT_W - 82)
     card.dot = Fill(card, T.accent, 1, "ARTWORK")
     card.dot:SetSize(5, 5)
     card.dot:SetRotation(math.pi / 4)
-    card.dot:SetPoint("TOPLEFT", 14, -69)
+    card.dot:SetPoint("TOPLEFT", 14, -71)
     card.left = Text(card, 12, T.muted)
-    card.left:SetPoint("TOPLEFT", 12, -64)
+    card.left:SetPoint("TOPLEFT", 12, -66)
     card.left:SetWidth(LEFT_W - 24)
     card.liveText = Text(card, 12, T.muted)
     card.liveText:SetText("counts while you play")
     local rule = Fill(card, T.line, nil, "ARTWORK")
-    rule:SetPoint("TOPLEFT", 12, -80)
-    rule:SetPoint("TOPRIGHT", -12, -80)
+    rule:SetPoint("TOPLEFT", 12, -83)
+    rule:SetPoint("TOPRIGHT", -12, -83)
     rule:SetHeight(1)
     card.rungs = {}
     for t = 1, 5 do
@@ -485,6 +486,7 @@ function ns.FeatsPage(parent, ui)
         for i = 1, CLOSEST_ROWS do
             local info = shown[i]
             rows[i]:SetShown(info ~= nil)
+            rows[i].bottomHair:SetShown(i < CLOSEST_ROWS and shown[i + 1] ~= nil)
             if info then rows[i]:Set(Feats.ClosestRow(info)) end
         end
         closestTitle:SetShown(#shown > 0)

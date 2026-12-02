@@ -64,6 +64,7 @@ local BUILTIN_FONTS = {
     { "Skurri", "Fonts\\SKURRI.TTF" },
 }
 local DEFAULT_FONT, FALLBACK_FONT = "Sofia Sans", "Arial Narrow"
+local WIDE_DISPLAY_SCALE = 0.86
 local fontList, fontPaths = {}, {}
 local broken = {} -- file -> true for a font this client draws nothing with (see CheckFonts)
 local followers = {} -- font string -> { size, role }, for every string that follows the chosen font
@@ -119,6 +120,7 @@ end
 
 -- The file a role draws with: Sofia Sans picks its own face per role.
 local function FacePath(role)
+    if role == "mono" and not broken[FileKey(FACES.mono)] then return FACES.mono end
     local name, path = ChosenFont()
     if name == DEFAULT_FONT then return FACES[role] or path end
     return path
@@ -127,7 +129,7 @@ end
 -- Display sizes are set for the extra condensed face; a wider font gets them smaller so
 -- a big number does not clip.
 local function FaceSize(role, size)
-    if role == "display" and ChosenFont() ~= DEFAULT_FONT then return floor(size * 0.68) end
+    if role == "display" and ChosenFont() ~= DEFAULT_FONT then return max(size >= 18 and 16 or 12, floor(size * WIDE_DISPLAY_SCALE + 0.5)) end
     return size
 end
 
@@ -328,8 +330,9 @@ end
 function ns.UI.FaceOf(name, role)
     if not next(fontPaths) then ListFonts() end
     if not (name and fontPaths[name]) then return FacePath(role), FaceSize(role, 100) / 100 end
+    if role == "mono" and not broken[FileKey(FACES.mono)] then return FACES.mono, 1 end
     if name == DEFAULT_FONT then return FACES[role] or fontPaths[name], 1 end
-    return fontPaths[name], role == "display" and 0.68 or 1
+    return fontPaths[name], role == "display" and WIDE_DISPLAY_SCALE or 1
 end
 
 local CARDS = {

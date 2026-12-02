@@ -92,32 +92,21 @@ local Clock = ns.Clock
 function UI.Tile(parent, w, h)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(w, h)
-    Hair(f, "RIGHT")
-    Hair(f, "BOTTOM")
-    local tall = h >= 84
+    f.rightHair = Hair(f, "RIGHT")
+    f.bottomHair = Hair(f, "BOTTOM")
     f.label = Text(f, 11.5, T.muted)
-    f.label:SetPoint("TOPLEFT", 14, tall and -10 or -12)
+    f.label:SetPoint("TOPLEFT", 12, -8)
     f.value = Text(f, 28, T.fg, "LEFT", "display")
-    f.value:SetPoint("TOPLEFT", 14, tall and -24 or -30)
+    f.value:SetPoint("TOPLEFT", 12, -20)
+    f.value:SetPoint("TOPRIGHT", -12, -20)
     f.note = Text(f, 11, T.muted)
-    f.note:SetPoint("BOTTOMLEFT", 14, tall and 24 or 10)
-    if tall then
-        f.chip = Text(f, 11.5, T.accent)
-        f.chip:SetPoint("BOTTOMLEFT", 14, 8)
-        f.bar = UI.Stack(f, w - 28, 5)
-        f.bar:SetPoint("BOTTOMLEFT", 14, 10)
-        f.bar:Hide()
-    end
-    --- Set takes the label, the number, the note line and, on a tall tile, a chip line (a best) or a
-    --- stack of {value, color} segments drawn in the chip's place.
-    function f:Set(label, value, note, chip, stack)
+    f.note:SetPoint("BOTTOMLEFT", 12, 7)
+    f.note:SetPoint("BOTTOMRIGHT", -12, 7)
+    --- Set takes the label, the number and the note line.
+    function f:Set(label, value, note)
         self.label:SetText(label or "")
         self.value:SetText(value or "")
         self.note:SetText(note or "")
-        if not tall then return end
-        self.chip:SetText(chip or "")
-        if stack then self.bar:Set(stack, true) end
-        self.bar:SetShown(stack ~= nil)
     end
     return f
 end
@@ -298,21 +287,21 @@ function UI.FeatRow(parent, w)
     local hover = Fill(f, T.fg, 0.03)
     hover:SetAllPoints()
     hover:Hide()
-    Hair(f, "BOTTOM")
+    f.bottomHair = Hair(f, "BOTTOM")
     f.crest = UI.Crest(f, 28)
-    f.crest:SetPoint("LEFT", 0, 2)
-    f.name = Text(f, 14, T.fg, "LEFT", "strong")
-    f.name:SetPoint("TOPLEFT", 38, -5)
-    f.name:SetPoint("RIGHT", -4, 0)
-    f.line = Text(f, 12, T.muted)
-    f.line:SetPoint("TOPLEFT", 38, -22)
-    f.line:SetPoint("RIGHT", -4, 0)
+    f.crest:SetPoint("LEFT", 0, 1)
+    f.name = Text(f, 13, T.fg, "LEFT", "strong")
+    f.name:SetPoint("TOPLEFT", 36, -4)
+    f.name:SetPoint("TOPRIGHT", -4, -4)
+    f.line = Text(f, 11.5, T.muted)
+    f.line:SetPoint("TOPLEFT", 36, -19)
+    f.line:SetPoint("TOPRIGHT", -4, -19)
     f.track = Fill(f, T.fg, 0.08)
-    f.track:SetPoint("BOTTOMLEFT", 38, 3)
-    f.track:SetPoint("BOTTOMRIGHT", -4, 3)
+    f.track:SetPoint("BOTTOMLEFT", 36, 7)
+    f.track:SetPoint("BOTTOMRIGHT", -4, 7)
     f.track:SetHeight(3)
     f.bar = Fill(f, T.accent, 1, "ARTWORK")
-    f.bar:SetPoint("BOTTOMLEFT", 38, 3)
+    f.bar:SetPoint("BOTTOMLEFT", 36, 7)
     f.bar:SetHeight(3)
     f:SetScript("OnEnter", function() hover:Show() end)
     f:SetScript("OnLeave", function() hover:Hide() end)
@@ -321,7 +310,7 @@ function UI.FeatRow(parent, w)
         self.crest:Set(feat.crest, feat.glyph, feat.tier or 0, feat.progress, feat.spell, feat.state)
         self.name:SetText(feat.name or "")
         self.line:SetText(feat.line or "")
-        self.bar:SetWidth(max(0.01, (w - 42) * min(1, max(0, feat.progress or 0))))
+        self.bar:SetWidth(max(0.01, (w - 40) * min(1, max(0, feat.progress or 0))))
         Tint(self.bar, ns.Tiers[min(5, (feat.tier or 0) + 1)].color)
         local c = (feat.tier or 0) > 0 and T.fg or T.text
         self.name:SetTextColor(c[1], c[2], c[3])
@@ -645,9 +634,22 @@ function UI.Strip(parent, w, h, compact, framed)
         Border(f, T.line)
     end
     if compact == nil then compact = h < 70 end
-    local zh, ph = compact and 14 or 20, compact and 24 or 46
-    local py = zh + 6
-    local cy, ey = py + ph + 3, py + ph + 10
+    local padX, padY = framed and 12 or 0, framed and 8 or 0
+    local iw = w - 2 * padX
+    local zh, ph, py, cy, ey
+    if framed then
+        zh, ph = 14, 20
+        py = padY + zh + 5
+        cy, ey = py + ph + 3, py + ph + 4
+        f.tStart = Text(f, 10, T.muted, "LEFT", "mono")
+        f.tStart:SetPoint("BOTTOMLEFT", padX, 6)
+        f.tEnd = Text(f, 10, T.muted, "RIGHT", "mono")
+        f.tEnd:SetPoint("BOTTOMRIGHT", -padX, 6)
+    else
+        zh, ph = compact and 14 or 20, compact and 24 or 46
+        py = zh + 6
+        cy, ey = py + ph + 3, py + ph + 10
+    end
     local rects = Pool(Rect(f))
     local texts = Pool(function()
         local t = Text(f, 11, T.muted, "LEFT", "strong")
@@ -681,18 +683,27 @@ function UI.Strip(parent, w, h, compact, framed)
         marks.Reset()
         crests.Reset()
         span = max(60, span or ((recap["end"] or recap.start) - recap.start))
-        local function X(sec) return min(w, max(0, sec / span * w)) end
+        local function X(sec) return padX + min(iw, max(0, sec / span * iw)) end
         local zones = recap.zones or {}
         for i = 1, #zones do
             local z = zones[i]
             local x0, x1 = X(z.at), X(z.at + z.secs)
-            R(x0 + (i > 1 and 1 or 0), 0, x1 - x0 - (i > 1 and 1 or 0), zh, T.fg, i % 2 == 0 and 0.07 or 0.12)
-            if x1 - x0 > #z.name * 6.4 + 12 then Label(x0 + 7, 2, z.name, "TOPLEFT", T.fg) end
+            R(x0 + (i > 1 and 1 or 0), padY, x1 - x0 - (i > 1 and 1 or 0), zh, T.fg, i % 2 == 0 and 0.07 or 0.12)
+            if x1 - x0 > #z.name * 6.4 + 12 then
+                Label(x0 + (framed and 6 or 7), padY + (framed and 1 or 2), z.name, "TOPLEFT", T.fg)
+            end
         end
         local b = recap.buckets
+        local anyXP = false
+        if b and b.xp then
+            for i = 1, #b.xp do
+                if b.xp[i] > 0 then anyXP = true break end
+            end
+        end
         if b and b.xp and #b.xp > 0 then
             local top = 1
             for i = 1, #b.xp do top = max(top, b.xp[i]) end
+            local secW = X(b.secs) - padX
             for i = 1, #b.xp do
                 local x0 = X((i - 1) * b.secs)
                 local bw = X(i * b.secs) - x0
@@ -704,19 +715,39 @@ function UI.Strip(parent, w, h, compact, framed)
                 end
                 local c = b.combat and b.combat[i] or 0
                 if c > 0 and bw > 0 then
-                    R(x0, cy, min(w - x0, max(1.5, X(b.secs) * min(1, c / b.secs))), 3, T.accentDeep)
+                    R(x0, cy, min(padX + iw - x0, max(1.5, secW * min(1, c / b.secs))), 3, T.accentDeep)
                 end
             end
         end
-        R(0, py + ph, w, 1, T.line2)
+        if framed and not anyXP then
+            local gap = 3
+            local tw = (iw - 23 * gap) / 24
+            for i = 0, 23 do
+                R(padX + i * (tw + gap), py + ph - 3, tw, 3, T.fg, 0.06)
+            end
+        end
+        R(padX, py + ph, iw, 1, T.line2)
         local levels = recap.levels or {}
+        local moments = recap.moments or {}
+        local leftCut, rightCut, hitStart, hitEnd
+        if framed then
+            self.tStart:SetText(Clock(recap.start))
+            self.tEnd:SetText(Clock(recap.start + span))
+            leftCut = padX + (self.tStart:GetStringWidth() or 48) + 8
+            rightCut = w - padX - (self.tEnd:GetStringWidth() or 48) - 8
+        end
+        local function MarkSpan(x0, x1)
+            if not framed then return end
+            if x0 < leftCut then hitStart = true end
+            if x1 > rightCut then hitEnd = true end
+        end
         for i = 1, #levels do
             local at = X(levels[i].at)
-            R(at - 0.5, 0, 1, ey + 4, T.fg, 0.45)
+            R(at - 0.5, padY, 1, ey + 4 - padY, T.fg, 0.45)
             R(at - 4, ey + 3, 8, 8, T.fg, 1, pi / 4)
-            Label(at + 8, ey + 3, tostring(levels[i].level), "TOPLEFT", T.fg)
+            local lbl = Label(at + 8, ey + 3, tostring(levels[i].level), "TOPLEFT", T.fg)
+            MarkSpan(at - 4, at + 8 + (lbl:GetStringWidth() or 18))
         end
-        local moments = recap.moments or {}
         for i = 1, #moments do
             local m = moments[i]
             local at = X(m.at)
@@ -727,17 +758,24 @@ function UI.Strip(parent, w, h, compact, framed)
                 g:ClearAllPoints()
                 g:SetPoint("TOP", f, "TOPLEFT", at, -(ey + 1))
                 Tint(g, T.fg, 1)
+                MarkSpan(at - 6, at + 6)
             elseif m.kind == "feat" then
                 local g = crests.Get()
                 local def = ns.Feats and ns.Feats.Def(m.feat)
                 g:Set(def and def.crest, nil, max(1, min(5, m.tier or 1)), 0)
                 g:ClearAllPoints()
                 g:SetPoint("TOP", f, "TOPLEFT", at, -(ey - 4))
+                MarkSpan(at - 9, at + 9)
             elseif m.kind == "boss" or m.kind == "discovery" then
                 R(at - 1.5, ey + 6, 3, 3, T.muted)
+                MarkSpan(at - 2, at + 2)
             end
         end
-        if not compact then
+        if framed then
+            self.tStart:SetShown(not hitStart)
+            self.tEnd:SetShown(not hitEnd)
+        end
+        if not compact and not framed then
             Label(0, h - 13, Clock(recap.start))
             local t1 = Label(w, h - 13, Clock(recap.start + span), "TOPRIGHT")
             t1:SetJustifyH("RIGHT")
@@ -761,7 +799,7 @@ local VIOLET = T.s4
 --- The route card. Set takes a sheet: aspect (width over height, 0.4 to 2.5), points (x, y pairs with the long side at
 --- 1000, y up), breaks (the 1-based index of the first point of each leg after the first), air (true at a point reached
 --- by a teleport or flight) and marks ({ point index, "level" or "death" }, only the addon's own recap has them).
---- fadeRight blends the right 40% into the panel colour and omits its own border, for a card inside a framed hero.
+--- fadeRight blends the right 46% into the panel colour and omits its own border, for a card inside a framed hero.
 function UI.Route(parent, w, h, fadeRight)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(w, h)
@@ -778,10 +816,10 @@ function UI.Route(parent, w, h, fadeRight)
         t:SetSize(w, 1)
     end
     if fadeRight then
-        local fade = UI.Gradient(f, "HORIZONTAL", T.panel, 0, T.panel, 1, "ARTWORK", 4)
+        local fade = UI.Gradient(f, "HORIZONTAL", T.panel, 0, T.panel, 1, "ARTWORK", 6)
         fade:SetPoint("TOPRIGHT")
         fade:SetPoint("BOTTOMRIGHT")
-        fade:SetWidth(w * 0.4)
+        fade:SetWidth(w * 0.46)
     else
         Border(f, T.line)
     end
@@ -792,7 +830,11 @@ function UI.Route(parent, w, h, fadeRight)
         ln:SetThickness(2)
         return ln
     end)
-    local dots = Pool(function() return Fill(f, T.fg, 1, "OVERLAY") end)
+    local dots = Pool(function()
+        if fadeRight then return Fill(f, T.fg, 1, "ARTWORK", 2) end
+        return Fill(f, T.fg, 1, "OVERLAY")
+    end)
+    local padR = fadeRight and 28 or ROUTE_PAD
     f.empty = Text(f, 13, T.muted, "CENTER")
     f.empty:SetPoint("CENTER")
     f.empty:SetText("No path recorded")
@@ -828,11 +870,11 @@ function UI.Route(parent, w, h, fadeRight)
         local n = pts and floor(#pts / 2) or 0
         self.empty:SetShown(n < 2)
         if n >= 2 then
-            local aw, ah = w - 2 * ROUTE_PAD, h - 2 * ROUTE_PAD
+            local aw, ah = w - ROUTE_PAD - padR, h - 2 * ROUTE_PAD
             local aspect = max(0.4, min(2.5, tonumber(sheet.aspect) or 1))
             local sw, sh = aw, aw / aspect
             if sh > ah then sw, sh = ah * aspect, ah end
-            local ox, oy = (w - sw) / 2, (h - sh) / 2
+            local ox, oy = ROUTE_PAD + (aw - sw) / 2, (h - sh) / 2
             local long = 1000
             local sx, sy = sw / (aspect >= 1 and long or long * aspect), sh / (aspect >= 1 and long / aspect or long)
             local function P(i) return ox + pts[2 * i - 1] * sx, oy + pts[2 * i] * sy end

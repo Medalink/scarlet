@@ -150,6 +150,8 @@ function ns.DungeonsPage(parent, ui)
     for i = 1, 6 do
         local tile = ui.Tile(overview, TW, TILE_H)
         tile:SetPoint("TOPLEFT", ((i - 1) % TILE_COLS) * TW, -floor((i - 1) / TILE_COLS) * TILE_H)
+        if i % TILE_COLS == 0 then tile.rightHair:Hide() end
+        if i > TILE_COLS then tile.bottomHair:Hide() end
         tiles[i] = tile
     end
     local tileEdge = CreateFrame("Frame", nil, overview)

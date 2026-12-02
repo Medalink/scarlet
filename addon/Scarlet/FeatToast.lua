@@ -181,12 +181,15 @@ local function Paint(item)
     plate.ambient:SetVertexColor(color[1], color[2], color[3], 0.26)
     plate.ambient:SetShown(item.plus == nil)
     plate.label:SetText(item.label or "")
+    plate.chip:SetShown(item.chip ~= nil)
+    if item.chip then plate.chip:Set(item.tier) end
+    plate.name:SetWidth(0)
     plate.name:SetText(item.name or "")
+    local maxW = W - 92 - 12 - (item.chip and ((plate.chip:GetWidth() or 0) + 8) or 0)
+    if (plate.name:GetStringWidth() or 0) > maxW then plate.name:SetWidth(maxW) end
     plate.plus:SetText(item.plus or "")
     plate.plus:SetShown(item.plus ~= nil)
     plate.crest:SetShown(item.plus == nil)
-    plate.chip:SetShown(item.chip ~= nil)
-    if item.chip then plate.chip:Set(item.tier) end
     plate.detail:SetText(item.detail or "")
 end
 
