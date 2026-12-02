@@ -271,12 +271,16 @@ local function Play(item)
     Hold()
 end
 
+local AfterCombat
+
 local function Pump()
     if active or #queue == 0 or not Enabled() then return end
     local now = GetTime()
     if now < holdUntil then return end
     if ns.Alerts.Quiet() then
-        if not InCombatLockdown() and not retrying then
+        if InCombatLockdown() then
+            ns.Defer("FeatToast", AfterCombat)
+        elseif not retrying then
             retrying = true
             C_Timer.After(RETRY, function()
                 retrying = false
@@ -473,7 +477,7 @@ function Toast.Test()
     Pump()
 end
 
-function Events.PLAYER_REGEN_ENABLED()
+function AfterCombat()
     if #queue == 0 then return end
     holdUntil = max(holdUntil, GetTime() + AFTER_COMBAT)
     C_Timer.After(AFTER_COMBAT + 0.05, Pump)
