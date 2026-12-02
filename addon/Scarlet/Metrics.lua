@@ -94,16 +94,16 @@ local STATS = {
 
 local stats          -- key -> last value written this session; nil until the baseline
 local statWhy        -- strongest reason seen since the last scan
-local statPending, statDue = false, false
+local statPending = false
 local WHY_RANK = { o = 1, a = 2, t = 3, g = 4, l = 5 }
+local StatLater
 
 local function StatScan()
     statPending = false
     if InCombatLockdown() then
-        statDue = true -- some values are hidden in combat; read them after
+        ns.Defer("Metrics:stats", StatLater)
         return
     end
-    statDue = false
     local why = stats and (statWhy or "o") or "s"
     statWhy = nil
     stats = stats or {}
@@ -117,6 +117,8 @@ local function StatScan()
         end
     end
 end
+
+StatLater = function() C_Timer.After(1, StatScan) end
 
 local function StatDirty(why)
     if not statWhy or WHY_RANK[why] > WHY_RANK[statWhy] then statWhy = why end
@@ -200,15 +202,15 @@ end
 -- is the client's own text: a number, or money with |T...|t coin icons.
 
 local wsNamed = {}
-local wsDue, wsNext = false, 0
+local wsNext = 0
 local WS_EVERY = 60
+local StatisticsSoon
 
 local function StatisticsScan()
     if InCombatLockdown() then
-        wsDue = true
+        ns.Defer("Metrics:statistics", StatisticsSoon)
         return
     end
-    wsDue = false
     wsNext = GetTime() + WS_EVERY
     if not ns.char then return end
     local list, count, get = _G.GetStatisticsCategoryList, _G.GetCategoryNumAchievements, _G.GetStatistic
@@ -245,7 +247,7 @@ local function StatisticsScan()
 end
 
 local wsQueued = false
-local function StatisticsSoon()
+function StatisticsSoon()
     if wsQueued then return end
     wsQueued = true
     C_Timer.After(math.max(1, wsNext - GetTime()), function()
@@ -557,11 +559,6 @@ local function Probe()
 end
 
 -- Lifecycle ----------------------------------------------------------------------
-
-function H.PLAYER_REGEN_ENABLED()
-    if statDue then C_Timer.After(1, StatScan) end
-    if wsDue then StatisticsSoon() end
-end
 
 local entered = false
 function H.PLAYER_ENTERING_WORLD()
