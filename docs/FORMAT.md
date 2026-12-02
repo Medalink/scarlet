@@ -87,7 +87,15 @@ A field the client marked secret is written as `?`. Missing values are empty.
 | `SN` | spellID, name | Spell name, written once per session the first time the spell appears. A spell a session uses and never names gets its `SN` from the companion at upload, with the name the client's `DBCache.bin` holds |
 | `IN` | itemID, name | Item name, written once per session the first time the item appears. An item a session uses and never names gets its `IN` from the companion at upload, with the name the client's `DBCache.bin` holds |
 | `K` | npcID, by, key | A mob died to your group. by: `1` you or your pet, `0` a party member, `2` a mob you or your pet had on its threat list died without the client reporting the killing blow (pet, DoT or other). key is the corpse key of the creature (see "Corpse key"), empty for a player. Lines before 2026-11-22 have no key |
-| `KP` | npcID, instanceMapID, x, y, z | Where a creature died inside an instance, right after its `K` line. instanceMapID is the last `Z`'s. x, y and z are world yards times 10, rounded to integers; z is empty when there is no height. A `K` line has one `KP` at most, and the companion is its only writer: it reads the place from the game's combat log file, which holds it only with advanced combat logging on (`LG`), and writes it to a `K` inside an instance (the last `Z` has an instanceType other than `none`) when the log holds the death of a creature with that instanceMapID in its GUID within 5 seconds of the `K`, nearest first, each death used once. Inside an instance the Forever client hides the creature, so the `K` there is `K ? ?` and any creature's death matches it; a `K` that names its npcID takes only a death of that npcID. The line's npcID is the one in the log's GUID, so the `KP` names a creature its `K` could not. The place is the creature's last position in the log before it died, z is empty since the log has no height, and the line's time is the `K`'s plus 1 ms. A player's position in the log is never read. The companion keeps these lines in a derived file of its own beside the exported history and never changes an exported line. Sharing group `combat` |
+| `KP` | npcID, instanceMapID, x, y, z | Where a creature died inside an instance, right after its `K` line. instanceMapID is the last `Z`'s. x, y and z are world yards times 10, rounded to integers; z is empty when there is no height. A `K` line has one `KP` at most, and the companion is its only writer: it reads the place from the game's combat log file, which holds it only with advanced combat logging on (`LG`), and writes it to a `K` inside an instance (the last `Z` has an instanceType other than `none`) when the log holds the death of a creature with that instanceMapID in its GUID within 5 seconds of the `K`, nearest first, each death used once. Inside an instance the Forever client hides the creature, so the `K` there is `K ? ?` and any creature's death matches it; a `K` that names its npcID takes only a death of that npcID. The line's npcID is the one in the log's GUID, so the `KP` names a creature its `K` could not. The place is the creature's last position in the log before it died, z is empty since the log has no height, and the line's time is the `K`'s plus 1 ms. `KP` never reads a player's position (`FD` does). The companion keeps these lines in a derived file of its own beside the exported history and never changes an exported line. Sharing group `combat` |
+| `FT` | fight, kind, encounterIDs, difficultyID, groupSize, success, seconds, instanceKey, events, name | A fight read from the combat log, one line per fight, written first. See "Combat log fights". fight is the fight's number in the session, from 1; it is never part of any key. kind is `e` for a boss encounter and `t` for any other fight. An encounter fight carries encounterIDs (comma-joined when encounters overlap), difficultyID and groupSize from `ENCOUNTER_START`, success `1` or `0` (`1` only when every encounter in it succeeded) and name (the encounters' names joined by ` + `); a `t` fight leaves those six empty. seconds is the fight's length, one decimal: the log's own fight time for an encounter, else from the first to the last event of the fight. instanceKey names the dungeon run or open-world shard the creatures belong to (see "Fight identity"), empty when no creature appears. events counts the damage, healing, miss, absorb and death events the fight's totals were built from. The line's time is the fight's start, UTC, to the millisecond. Written by the companion only. Sharing group `combatlog` |
+| `FP` | fight, p, playerGUID, Name-Surname, classFile, specID, level, activeSeconds, logger | A combatant of fight `fight`: a player with at least one damage, healing (done or received), absorb, damage-taken, interrupt, dispel, resurrect or death event in it. p is the player's number in this fight, from 1, in order of first appearance, and is what every other `F` line uses to name the player. playerGUID is the log's GUID, `Player-<server>-<8 hex>`. Name-Surname is the log's name with its suffix cut off (see "Combatants"). classFile is the class token from this session's `DP` or `DX` line for that name, else empty; the log gives none. specID is the number `COMBATANT_INFO` gives (encounter fights only, else empty), level the player's level as the log's advanced block shows it (empty when never shown), activeSeconds the seconds from the player's first to last damage or healing event, one decimal (empty when it did neither). logger is `1` on the one player whose client wrote the log (the session's own character), else empty. Sharing group `combatlog` |
+| `FZ` | fight, p, stats, talents, gear, auras | The player's `COMBATANT_INFO` at the start of an encounter fight, one line per player, only in encounter fights. stats is the 22 numbers that follow the first (which is dropped) in the log's order, comma-joined, a `0` written empty; the last is armor. talents is `nodeID:entryID:rank` triples, comma-joined, in the log's order. gear is one `slot:itemID:enchant:gems:bonus` per equipped slot, comma-joined, slot being the log's position from 1 (an empty slot is left out): enchant is the first enchant ID (empty for none), gems the gem item IDs joined by `+`, bonus the bonus IDs joined by `+`; trailing empty subfields are left off. auras is the auras on the player at the pull, as `spellID` or `spellID:stacks` (stacks above 1), comma-joined; the caster is dropped. Sharing group `combatlog` |
+| `FS` | fight, kind, p, by, spellID, amount, over, count, crits, misses, absorbed | A per-spell total of one player in the fight. kind: `d` damage done, `h` healing done, `a` absorbs (damage a shield the player cast soaked, spellID the shield), `t` damage taken, `c` casts. amount is damage as the log gives it (`d`, `t`), healing without overheal (`h`), the absorbed amount (`a`). over is overkill (`d`, `t`) or overheal (`h`), empty for `0`. count is the number of hits, heals, absorbs or casts. crits counts the critical hits and heals, misses the events the log reports as a miss, dodge, parry, block, resist, immune, absorb, deflect, evade or reflect, absorbed the damage a shield took off the hits of a `d` or `t` row. by is empty for the player's own spell and the npcID of the pet that cast it (`d`, `h`, `a`) or of the creature that hit the player (`t`). spellID `0` is a melee swing. A `c` row is written only for a spell the player has no `d`, `h` or `a` row for, so utility casts show and attack casts do not double count. Pets, guardians and totems count for their owner: the log names the owner in the advanced block and in `SPELL_SUMMON`. Zero fields are empty. Sharing group `combatlog` |
+| `FE` | fight, npcID, seen, died, damage | A creature kind the group fought in the fight. seen counts the distinct creatures of that npcID, died how many of them died in it, damage the damage players did to them (overkill left out). Written for creatures that took damage from a player or died in the fight, never for a player's pet. Sharing group `combatlog` |
+| `FI` | fight, kind, p, spellID, extraSpellID, count | Interrupts, dispels and resurrections by a player in the fight. kind: `i` interrupt (extraSpellID the spell interrupted), `x` dispel (the aura removed), `s` steal (the aura taken), `r` resurrect (extraSpellID empty). spellID is the player's spell, count how many times. Sharing group `combatlog` |
+| `FD` | fight, p, seconds, x, y, uiMapID, hits | A player died in the fight. seconds is from the fight's start, one decimal. x and y are the player's last position in the log, within 30 seconds before the death, world yards times 10, rounded (as `KP`); empty when none. uiMapID is the log's map id for that position, not an instance id. hits is the last up to 5 hits the player took in the 10 seconds before dying, newest first, comma-joined `spellID:amount:overkill:by` with trailing empty subfields left off. by is the npcID of the creature, or `p` and the number of a group player (`p3`), else empty. A hit by the environment has its type (`Falling`, `Lava`, and so on) where the spellID goes. Sharing group `combatlog` |
+| `FA` | fight, p, type, spellID, seconds, applies, maxStacks | Aura uptime of a player in the fight: `seconds` the aura was on the player inside the fight, one decimal. type is `b` buff or `d` debuff. applies counts the `SPELL_AURA_APPLIED` events inside the fight, maxStacks the highest stack count a dose event showed (empty for none). Only auras with at least one apply in the fight, at least 5 seconds of uptime and at least 20 % of the fight's length are written, the 20 longest per player. See "Combat log fights". Sharing group `combatlog` |
 | `N` | npcID, name | Name for an npcID, written once per session the first time it is seen, killed or looted (before its `NS`, `K` or `LO` line), when the client gives the name. A creature a session refers to and never names, such as one only a `KP` names, gets its `N` from the companion at upload, with the name the client's own creature cache holds; the exported history is not changed |
 | `NS` | npcID, level, classification, creatureType, typeID, family, familyID, reaction, uiMapID, cellX, cellY | A creature you saw on your target, mouseover or a nameplate, or, when the client hides unit tokens (dungeons), listed by the damage meter or read from its tooltip out of combat (where typeID, family, familyID and reaction are empty, and uiMapID/cellX/cellY record where you stood when the fight ended or tooltip was read). level is `-1` when the client hides it (`??`) or empty when unknown on a meter/tooltip sighting; classification the client's (`normal`, `elite`, `rare`, `rareelite`, `worldboss`, `trivial`, `minus`); creatureType and family are the client's names with their ids (empty when it has none); reaction is the client's 1 to 8 toward you. Pets, guardians, totems and other player-controlled units are skipped. uiMapID, cellX and cellY are where YOU stood when you saw it, not where the creature was: cells are 0.015 of the map (`x * 10000 / 150`, rounded down). Written once per npc per character and again when a new level is seen for it (the character keeps up to 6000 npcs; past that an npc is written once a session; a full unit sighting still supersedes a meter/tooltip one), at most 1200 creatures a session. The creature's `N` line is written first. The companion also writes an `NS` at upload, for a creature a session refers to that has no `NS` with a creatureType and that the damage meter did not list: level, reaction, uiMapID, cellX and cellY empty, classification, creatureType, typeID, family and familyID from the client's creature cache (family only for the ids Scarlet has verified); the exported history is not changed |
 | `D` | | You died. A second death event within 3 seconds of the last one is the same death and writes nothing (lines before 2026-11-22 could hold such a death twice, with its `DL` and `DR` lines) |
@@ -507,7 +515,8 @@ its session (`S`) and character.
 object. Every client computes the same key for the same creature or object, with no salt of its own, so the `K`
 line of the member who killed it, the `LO` line of each member who opened it and the `LW` lines they sent all
 carry one key, and a reader counts the corpse once. This is decision 3 of the loot explorer design (2026-11-22),
-taken as the design recommends. The GUID itself is still never stored.
+taken as the design recommends. The GUID itself is still never stored; the `FT` instanceKey keeps only its server,
+instance and zone fields.
 
 The algorithm never changes, because addon versions in one group must agree. Take the GUID string as the client
 gives it (`Creature-0-4478-1-77-3456-0000A1B2C3`) and run two accumulators over its bytes, both starting at 0:
@@ -528,6 +537,118 @@ prime and every product stays below 2^53, so plain Lua 5.1 numbers compute it ex
   read the key together with the time, as `again` does (the same key within 5 minutes is one read).
 - The message sent to the group is unchanged (version `1`). A receiver hashes the GUID in it and keeps only the
   key.
+
+## Combat log fights
+
+`FT`, `FP`, `FZ`, `FS`, `FE`, `FI`, `FD` and `FA` are written by the companion only, from the combat log file the
+game writes with advanced combat logging on (`LG`), the way it writes `KP`. The addon writes none of them, and the
+companion keeps them in a derived file of its own beside the exported history without changing an exported line. They
+are per-fight totals, never single events. All eight codes are in one sharing group, `combatlog`, which
+scarlet-web adds before the companion's `scarlet-part` revision writes the lines (see AGENTS.md for the order). The
+owner's call, 2026-12-02: parse and upload everything with combat and the combat log; other players' names are
+real, and chat stays out.
+
+The lines of one fight all carry the fight's start as their time, in the order `FT`, `FP`, `FZ`, `FS`, `FE`, `FI`,
+`FD`, `FA`. Times are UTC epoch milliseconds, as in every companion line (the log's own time carries an offset in
+hours, `-6` for UTC-6, and is converted). Durations are seconds with one decimal, positions are world yards times 10
+as in `KP`. The log hides nothing from its own client, so no field is `?`; a value the log does not give is empty.
+
+### Whose session
+
+A log file holds one segment per `COMBAT_LOG_VERSION` line, and each segment is written by one client. Its logger is
+the `Player-` unit whose unit flags have the affiliation-mine bit (`0x1`) set; take the one with most events in the
+segment. Segments of one file can have different loggers. The lines of a fight go to the derived file of the character
+whose Name-Surname matches that unit, placed by the fight's start in that character's sessions (`S` and `ES`): the
+session whose span holds the start, taking the next `S` as the end of a session with no `ES`. A fight that no session
+holds is still written and stands without a session. A segment with no such unit writes nothing. The logger is not
+always in the fight: `FP` marks it with `1` only when it took part.
+
+### Combatants
+
+Player names in the log end in the realm style suffix, `Name-Surname-Normal-US`. Name-Surname is the first two parts
+of the name split on `-`, so the suffix goes whether or not a region follows `Normal`. A name with fewer than two
+parts is kept whole. A player's GUID is `Player-<server>-<8 hex>` and the same player has the same GUID in every
+fight and every upload; join players across fights by it, not by name.
+
+A pet, guardian or totem counts for its owner. The owner comes from the `ownerGUID` of the advanced block of any
+event the pet's GUID is the info unit of, and from `SPELL_SUMMON`; an owner that is itself owned is followed up to 3
+steps. An event with no known owner is not attributed to anyone. The pet's creature npcID goes in `by`.
+
+### Fights
+
+Encounters come from `ENCOUNTER_START` and `ENCOUNTER_END`, paired by encounterID. Encounters whose spans overlap are
+one fight with their IDs comma-joined, because their combat is one stream (two bosses fought together). Everything
+else is cut into `t` fights by a gap of quiet: a fight is a run of damage, miss, absorb and death events with a
+group-affiliated source or destination (unit flags `& 7` is not 0) where no two neighbours are more than 15 seconds
+apart, and no event of it falls inside an encounter's span. A `t` fight is written only when it has an enemy creature
+that fought the group (it damaged or missed a group member, or took damage or a miss from one) and at least 6 events;
+it starts at its first event and ends at its last. Healing alone never opens a fight. Before the size rule, gaps of 15 and
+20 seconds gave 76 and 65 `t` fights in a 4.5 hour dungeon log; 15 was taken so a pull and its cleanup are not joined.
+
+Only events inside the fight count toward its totals. A player counts as a combatant when the log shows them in the
+fight, in the group or not: a player (or the player's pet) that damages an enemy creature the group fought, or takes
+damage from one, is in it, and so is a player who heals, absorbs for or is healed in it. Totals `d`, `h`, `a`, `c`
+and `FI` are of a player source, `t` and `FD` of a player destination. Take the field layout of the log (version 22) from this table; an
+index is the field's position after the event name at 0:
+
+| Event | Fields |
+| --- | --- |
+| all but `COMBAT_LOG_VERSION`, `ENCOUNTER_*`, `COMBATANT_INFO` | 1 sourceGUID, 2 sourceName, 3 sourceFlags, 4 raidFlags, 5 destGUID, 6 destName, 7 destFlags, 8 raidFlags |
+| `SPELL_*`, `RANGE_*` | 9 spellID, 10 name, 11 school; the advanced block starts at 12 for damage, heal, energize, drain and `SPELL_CAST_SUCCESS` |
+| `SWING_*` | the advanced block starts at 9 |
+| `ENVIRONMENTAL_DAMAGE` | the advanced block starts at 9, then the type (`Falling`) |
+| advanced block, 19 fields (this build's count) | 0 infoGUID, 1 ownerGUID (`0000000000000000` for none), 14 positionX, 15 positionY, 16 uiMapID, 18 level; the rest (health, power, armor, absorb, and so on) is not read. The info unit is the destination for most events, the source for `SWING_DAMAGE` and `SPELL_CAST_SUCCESS` |
+| damage suffix, counted from the block's first field | 19 amount, 20 base amount, 21 overkill (`-1` for none), 22 school, 23 resisted, 24 blocked, 25 absorbed, 26 critical |
+| `ENVIRONMENTAL_DAMAGE` suffix | 19 type (`Falling`), 20 amount, 21 base amount, 22 overkill, 23 school, 24 resisted, 25 blocked, 26 absorbed |
+| heal suffix | 19 amount (includes the overheal), 20 base amount, 21 overheal, 22 absorbed, 23 critical |
+| `SPELL_MISSED`, `SWING_MISSED` | the miss type, the first field after the prefix (12 and 9) |
+| `SPELL_ABSORBED` | 19 fields (the hit was a swing): 9 absorberGUID, 13 shield spellID, 16 absorbed amount. 22 fields (the hit was a spell): 9 its spellID, 12 absorberGUID, 16 shield spellID, 19 absorbed amount. The absorber is the shield's caster |
+| `SPELL_INTERRUPT`, `SPELL_DISPEL`, `SPELL_STOLEN` | 9 spellID, 12 the spell interrupted, dispelled or stolen |
+| `SPELL_AURA_*` | 9 spellID, 12 `BUFF` or `DEBUFF`, 13 the stack count on `SPELL_AURA_APPLIED_DOSE` |
+| `SPELL_SUMMON` | 1 the owner, 5 the pet |
+| `ENCOUNTER_START` | 1 encounterID, 2 name, 3 difficultyID, 4 groupSize, 5 instance |
+| `ENCOUNTER_END` | 1 encounterID, 2 name, 3 difficultyID, 4 groupSize, 5 success, 6 the fight's length in milliseconds |
+| `UNIT_DIED` | 5 destGUID is who died |
+
+Count `SWING_DAMAGE` and never `SWING_DAMAGE_LANDED`: the log writes both for one hit and the pair counts a hit
+twice (557,374 against 557,879 summed over a dungeon log). An effective heal is amount minus overheal. Unit flags:
+`& 7` is the group (mine, party, raid), `0x400` a player, `0x800` an NPC, `0x1000` a pet, `0x2000` a guardian.
+
+### Fight identity
+
+One fight is seen by every group member who writes a log, and each of them uploads it. To count it once, take the
+instance key and the time, never the fight number:
+
+- instanceKey is `server-instanceID-zoneUID`, the third to fifth parts of the GUID of the fight's creatures
+  (`Creature-0-<server>-<instanceID>-<zoneUID>-<npcID>-<spawn>`), the value most of the fight's creature events
+  carry. Open-world creatures have instanceID `0`, so their key names only the shard: it never separates two fights
+  by itself. A dungeon run has its own key, so a second run of one dungeon is another key.
+- Encounter fights are the same fight when the instanceKey and the encounterIDs are equal and the starts are within
+  30 seconds.
+- `t` fights are the same fight when the instanceKey is equal, their spans (start to start plus seconds), widened by
+  30 seconds, overlap and they share at least one playerGUID. Two clients cut trash differently, since each logs only
+  what is in its range, so one `t` fight can overlap several of another's. A reader merges the overlap, taking each
+  player's totals from the upload whose `FS` rows for that player have the largest summed count.
+- `fight` is the number inside one upload and is never compared.
+
+### Totals, deaths and auras
+
+`FS` rows are sums, one per kind, player, `by` and spell. `FD` is written for a player's `UNIT_DIED` in a fight; the
+last hits are the player's damage-taken events in the 10 seconds before it. `FE` counts creatures, not kills in the
+log. `FA` reads the aura events on a player (`SPELL_AURA_APPLIED`, `_REMOVED`, `_APPLIED_DOSE`, `_REFRESH`): the
+aura is on from its first applied, dose or refresh event until its removal, and one still on at the end of the log
+ends there. Uptime is the part of that inside the fight. An aura only refreshed or stacked in the fight has no apply
+in it and is not written, and neither is one that stays on the whole fight from before its start; for an encounter
+that aura is in the `auras` of `FZ`, for a `t` fight it is not recorded, since only encounters carry
+`COMBATANT_INFO`. At most 20 auras per player are written, longest uptime first, so a long buff list cannot make a
+fight huge.
+
+### Size
+
+On a 4.5 hour five-player dungeon log (132,559 lines, 2.6 hours with no 60 second gaps) the fights came to 312 KB of text and 45.8
+KB after zstd (level 19), 10 KB per hour of log or 18 KB per hour of play, and 3 % of the log's own zstd size. A 2.6
+hour open-world log gave 56.6 KB and 8.8 KB after zstd, 3 KB per hour. `FS` is two thirds of the text, `FA` an
+eighth, `FP` a ninth.
 
 ## What is sent to your group
 
@@ -627,8 +748,8 @@ it carries its own loot messages.
 ## What is never recorded
 
 Chat text, whispers, mail subjects and bodies, auction notification text, the text of UI errors and of other addons' Lua errors (Scarlet's own errors are kept in `ER`, without local values), system messages (but for the server's hardcore death notice, `HD`), subtitles and widget tooltips, support ticket and report text, who a report was about,
-other players' GUIDs, account names, and battle.net identifiers. A creature's or object's GUID is not recorded either; its corpse key, a hash of it, is. Other players
-appear only by name in `GM` lines, for the players you group with (owner's call,
+account names, and battle.net identifiers. Other players' GUIDs are recorded only in `FP` lines, with the players' names, for the players in a fight the combat log shows (owner's call, 2026-12-02: "I want everything with combat and the combat log parsed and uploaded"). A creature's or object's GUID is not recorded either; its corpse key, a hash of it, is, and the `FT` instanceKey keeps three of its fields. Other players
+appear by name in `GM` lines, for the players you group with (owner's call,
 2026-11-19), in `ML` lines (the recipient of mail you send, the sender of mail
 you take) and in `TR` lines (your trade partner). Loot rolls and receipts name
 the group members who made them, in `LT` and `LD` lines (owner's call,
