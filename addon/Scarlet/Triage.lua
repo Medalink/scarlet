@@ -337,6 +337,14 @@ local function Offering()
     return (chip and chip:IsShown()) or (drawer and drawer:IsShown())
 end
 
+local function OfferAgain()
+    if pending and lastFree then Triage.Space(lastFree) end
+end
+
+local function OfferAfterCombat()
+    if pending then C_Timer.After(1, OfferAgain) end
+end
+
 --- Called with the free slot count at every bag change (Economy's BagSpace, the one that writes BG lines) and the BG
 --- reason when it has one. Offers the drawer once when the bags are full or have 2 slots free, and again after they
 --- have had 5 free; an item that did not fit (`w`) offers it again.
@@ -352,6 +360,7 @@ function Triage.Space(free, reason)
     if not (armed or overflow) or Offering() then return end
     if Quiet() then
         pending = true
+        ns.Defer("Triage:bags", OfferAfterCombat)
         return
     end
     armed, pending = false, false
@@ -378,13 +387,6 @@ function H.AUCTION_HOUSE_CLOSED() Left() end
 
 function H.BAG_UPDATE_DELAYED()
     if drawer and drawer:IsShown() then Render() end
-end
-
-function H.PLAYER_REGEN_ENABLED()
-    if not pending then return end
-    C_Timer.After(1, function()
-        if pending and lastFree then Triage.Space(lastFree) end
-    end)
 end
 
 ns.Listen(frame, H, "Triage")
