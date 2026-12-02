@@ -291,10 +291,13 @@ local function Clear()
     if card then card:Hide() end
 end
 
+local Retry
+
 local function Try()
     if not (death and death.ready) then return StopTicker() end
     if not Enabled() or not IsDead() then return StopTicker() end
     if ns.Alerts.Quiet() then
+        if InCombatLockdown() then ns.Defer("Autopsy:card", Retry) end
         if not ticker then ticker = C_Timer.NewTicker(RETRY, Try) end
         return
     end
@@ -305,7 +308,7 @@ local function Try()
     card:Show()
 end
 
-local function Retry()
+function Retry()
     if death and death.ready and not (card and card:IsShown()) then C_Timer.After(0.2, Try) end
 end
 
@@ -381,7 +384,6 @@ function H.PLAYER_UNGHOST()
 end
 
 function H.ENCOUNTER_END() Retry() end
-function H.PLAYER_REGEN_ENABLED() Retry() end
 
 ns.Listen(frame, H, "Autopsy")
 
