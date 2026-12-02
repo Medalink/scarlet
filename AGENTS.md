@@ -7,8 +7,9 @@ The WoW Forever addon that records what a character does. [README.md](README.md)
 
 ## Rules
 
-- No unit or feature tests. `ship` runs the gates: LuaLS at Hint level over `addon/` with `.luarc.json`, and every
-  `addon/Scarlet/*.lua` compiled by `luajit -bl` (Lua 5.1).
+- No unit or feature tests. `ship` runs the gates: LuaLS at Hint level over `addon/` with `.luarc.json`, every
+  `addon/Scarlet/*.lua` compiled by `luajit -bl` (Lua 5.1), and the guardrails (`node tools/guardrails/check.mjs`, the
+  checks named in Forever API traps below). Run the guardrails before committing.
 - A new line code ships in this order: FORMAT.md here first, then its row in scarlet-web's `docs/groups.tsv` at once,
   then the `scarlet-part` revision in scarlet-app. scarlet-web's `part-groups` gate reads FORMAT.md on this repo's
   GitHub main and fails both ways, on a code in no group and on a group code FORMAT.md lacks, so the row never ships
@@ -27,30 +28,30 @@ The WoW Forever addon that records what a character does. [README.md](README.md)
   Blizzard), the addons whose data Scarlet records or reads prices from (`docs/ADDONS.md`, "Imported history" in
   `docs/FORMAT.md`, the Loot HUD's price sources in the README), OpenMap, BugGrabber (Scarlet reads its own errors from
   BugGrabber's announcements), and the sites it publishes to (CurseForge, Wago, GitHub).
+- A feature that is off costs nothing: no events, hooks, tickers or frames are built for it until it is turned on. A new
+  setting defaults off; an existing setting keeps its default. Enforced by judgment only.
 - Land every change with `ship`. Open no pull request and run no push to main by hand.
 
 ## Forever API traps
 
-Forever runs the modern client (Interface 16001, Lua 5.1). Check every change against this list.
+Forever runs the modern client (Interface 16001, Lua 5.1). Check every change against this table. "guardrails" is
+`node tools/guardrails/check.mjs`, a `ship` gate. An exception is a comment on the line or the line above,
+`-- guardrails-allow: <check> [until YYYY-MM-DD] by <approver>: <reason>`; a tag that is malformed, past its date or
+excuses nothing fails the run.
 
-- Call the `C_` function a removed or deprecated global points to, with no fallback to the old name (`C_Spell.GetSpellName`,
-  not `GetSpellInfo`). Read its signature in Blizzard's API documentation first: the returns often differ. Deprecated
-  globals such as `SendChatMessage` and `DoEmote` are Lua wrappers that call the `C_ChatInfo` function, so hook only the
-  `C_` one.
-- Unit, aura, chat and combat values can be secret in instances and fights. Pass each through `issecretvalue()` (Core's
-  `ns.Plain`, or a local `Str`/`Num` like Capture.lua's) before any arithmetic, comparison, `format` or table index.
-- Check `InCombatLockdown()` before touching a secure frame or calling `CheckInteractDistance`, which raises the
-  blocked-action popup even inside `pcall`. Check `C_ChatInfo.InChatMessagingLockdown()` before sending chat.
-- `UnitName`, `UnitFactionGroup` and `UnitLevel` can be nil at file load on a cold login. Read them in `PLAYER_LOGIN`,
-  `PLAYER_ENTERING_WORLD` or later.
-- A world map overlay takes its level from `WorldMapFrame:GetPinFrameLevelsManager()`, never the canvas level plus a
-  constant: Blizzard's pins start near 2000.
-- Names are First Surname with a space. `Enum.BagIndex.Keyring` is -1. `GetLootSourceInfo(slot)` returns guid, count
-  pairs. `C_TaxiMap.GetTaxiNodesForMap` reports flight points the character has not found as reachable.
-- Change a client setting (CVar) only behind an option whose label names it, and set it back when Scarlet no longer needs
-  it, as `Capture.lua` does with `advancedCombatLogging`.
-- An `OnUpdate` handler adds up `elapsed` and works once a step has passed (`DRAG_STEP`), or the code uses
-  `C_Timer.NewTicker`. Addon forums reject a handler that works every frame.
+| Rule | Enforced by |
+| --- | --- |
+| Call the `C_` function a removed or deprecated global points to, with no fallback to the old name (`C_Spell.GetSpellName`, not `GetSpellInfo`). | guardrails `forever-api`, for the names in `tools/guardrails/forever-lacks.txt` (rebuild it with `forever-lacks.mjs` after a client update). A call, an alias, `_G.X`, `_G["X"]` or `hooksecurefunc("X")` fails; a test of the global (`if X then`, `type(X)`) or a local of that name passes. Not seen: `_G[name]` with a computed name; a local declared in another scope of the file counts. |
+| Read a replacement's signature in Blizzard's API documentation first: the returns often differ. | judgment only |
+| Deprecated globals such as `SendChatMessage` and `DoEmote` are Lua wrappers that call the `C_ChatInfo` function, so hook only the `C_` one. | judgment only |
+| Wait for the end of combat with `ns.Defer(key, fn)` (Core.lua), never by registering `PLAYER_REGEN_ENABLED`. A file that registers `PLAYER_REGEN_DISABLED` too, to track combat or record a fight, may register both. | guardrails `regen-deferral`: a `RegisterEvent` argument, a handler-table key or the event name stored anywhere else fails. Not seen: an event name built at runtime; in a file that registers both, every frame passes. |
+| Unit, aura, chat and combat values can be secret in instances and fights. Pass each through `issecretvalue()` (Core's `ns.Plain`, or a local `Str`/`Num` like Capture.lua's) before any arithmetic, comparison, `format` or table index. | judgment only |
+| Check `InCombatLockdown()` before touching a secure frame or calling `CheckInteractDistance`, which raises the blocked-action popup even inside `pcall`. Check `C_ChatInfo.InChatMessagingLockdown()` before sending chat. | judgment only |
+| `UnitName`, `UnitFactionGroup` and `UnitLevel` can be nil at file load on a cold login. Read them in `PLAYER_LOGIN`, `PLAYER_ENTERING_WORLD` or later. | judgment only |
+| A world map overlay takes its level from `WorldMapFrame:GetPinFrameLevelsManager()`, never the canvas level plus a constant: Blizzard's pins start near 2000. | judgment only |
+| Names are First Surname with a space. `Enum.BagIndex.Keyring` is -1. `GetLootSourceInfo(slot)` returns guid, count pairs. `C_TaxiMap.GetTaxiNodesForMap` reports flight points the character has not found as reachable. | judgment only |
+| Change a client setting (CVar) only behind an option whose label names it, and set it back when Scarlet no longer needs it, as `Capture.lua` does with `advancedCombatLogging`. | judgment only |
+| An `OnUpdate` handler adds up `elapsed` and works once a step has passed (`DRAG_STEP`), or the code uses `C_Timer.NewTicker`. Addon forums reject a handler that works every frame. | judgment only |
 
 ## Fixed data
 
