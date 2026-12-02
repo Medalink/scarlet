@@ -130,17 +130,17 @@ local function Standing(p, data)
     return id
 end
 
-local due, queued, started = false, false, false
+local queued, started = false, false
+local Soon
 
 local function Scan()
     queued = false
     local p = REP and Store()
     if not p then return end
     if InCombatLockdown() then
-        due = true
+        ns.Defer("Progress", Soon)
         return
     end
-    due = false
     local done = {}
     local n = Num(Call(REP.GetNumFactions))
     if n then
@@ -168,7 +168,7 @@ local function Scan()
     firstScan = false
 end
 
-local function Soon()
+function Soon()
     if queued or not started then return end
     queued = true
     C_Timer.After(3, Scan)
@@ -180,10 +180,6 @@ function H.FACTION_STANDING_CHANGED(factionID)
     local p = Store()
     if p and Num(factionID) then p.ids[factionID] = true end
     Soon()
-end
-
-function H.PLAYER_REGEN_ENABLED()
-    if due then Soon() end
 end
 
 -- Renown -------------------------------------------------------------------------------
