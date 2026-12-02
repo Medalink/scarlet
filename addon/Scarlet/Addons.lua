@@ -72,7 +72,6 @@ local db, chunks
 local buf, bufN = {}, 0
 local parts = {}
 local chunkT, lastG
-local pendingSeal = false
 
 local function Prune()
     local total = 0
@@ -92,10 +91,9 @@ end
 local function Seal(force)
     if bufN == 0 or not db then return end
     if not force and InCombatLockdown() and bufN < HARD_LINES then
-        pendingSeal = true
+        ns.Defer("Addons:Seal", Seal)
         return
     end
-    pendingSeal = false
     local enc, z = ns.Encode(concat(buf, "\n", 1, bufN))
     db.seq = db.seq + 1
     chunks[#chunks + 1] = { q = db.seq, c = ns.charKey or "?", s = ns.session or 0, t = chunkT, n = bufN, e = enc, z = z }
@@ -526,7 +524,6 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_LOGOUT")
-frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" then
         if name == ADDON then
@@ -542,8 +539,6 @@ frame:SetScript("OnEvent", function(_, event, name)
         C_Timer.After(START_DELAY, function()
             for _, e in ipairs(REGISTRY) do TryStart(e, 1) end
         end)
-    elseif event == "PLAYER_REGEN_ENABLED" then
-        if pendingSeal then Seal() end
     elseif event == "PLAYER_LOGOUT" then
         Seal(true)
     end
