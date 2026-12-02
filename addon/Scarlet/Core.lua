@@ -1254,6 +1254,35 @@ function ns.Listen(frame, handlers, label, lazy)
     end
 end
 
+local combatQueue = CreateFrame("Frame")
+local deferKeys, deferFns, drainKeys, drainFns = {}, {}, {}, {}
+
+local function DrainCombatQueue()
+    combatQueue:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    local keys, fns = deferKeys, deferFns
+    deferKeys, deferFns, drainKeys, drainFns = drainKeys, drainFns, keys, fns
+    for i = 1, #keys do
+        local key = keys[i]
+        local fn = fns[key]
+        keys[i], fns[key] = nil, nil
+        xpcall(fn, ns.Report)
+    end
+end
+
+-- guardrails-allow: regen-deferral by owner: the combat queue that every deferral goes through
+ns.Listen(combatQueue, { PLAYER_REGEN_ENABLED = DrainCombatQueue }, "Core", { PLAYER_REGEN_ENABLED = true })
+
+--- Runs fn once combat ends. A later Defer with the same key replaces fn and keeps its place; fn may Defer again for
+--- the next combat end. Callers check InCombatLockdown() first: a Defer made out of combat waits for the next fight.
+function ns.Defer(key, fn)
+    if deferFns[key] == nil then
+        deferKeys[#deferKeys + 1] = key
+        -- guardrails-allow: regen-deferral by owner: the combat queue registers only while an entry waits
+        if #deferKeys == 1 then combatQueue:RegisterEvent("PLAYER_REGEN_ENABLED") end
+    end
+    deferFns[key] = fn
+end
+
 local MAIL_INFO = _G.Enum and _G.Enum.PlayerInteractionType and _G.Enum.PlayerInteractionType.MailInfo or 17
 
 local function DispatchMailClosed(_, _, kind)
