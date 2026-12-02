@@ -88,10 +88,12 @@ local function Prune()
     end
 end
 
+local SealDue
+
 local function Seal(force)
     if bufN == 0 or not db then return end
     if not force and InCombatLockdown() and bufN < HARD_LINES then
-        ns.Defer("Addons:Seal", Seal)
+        ns.Defer("Addons:Seal", SealDue)
         return
     end
     local enc, z = ns.Encode(concat(buf, "\n", 1, bufN))
@@ -101,6 +103,10 @@ local function Seal(force)
     bufN, chunkT = 0, nil
     db.bufT, db.bufC, db.bufS = nil, nil, nil
     Prune()
+end
+
+function SealDue()
+    if bufN >= CHUNK_LINES then Seal() end
 end
 
 -- The text of a sealed chunk, or nil when this client cannot read it.
