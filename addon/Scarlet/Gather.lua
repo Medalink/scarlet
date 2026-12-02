@@ -1182,7 +1182,7 @@ function Gather.Init(ui)
     Opt()
     LoadSession()
     ReadZone()
-    BuildHud()
+    if Opt().enabled then BuildHud() end
 end
 
 function Gather.OnFontChanged()
