@@ -31,7 +31,7 @@ local METERS = { -- letter, Enum.DamageMeterType field, stat key, top spells
     { "v", "AvoidableDamageTaken", "avoidableDamage", true },
     { "e", "EnemyDamageTaken", nil, false },
 }
-local TOP_SPELLS, TOP_SOURCES, TOP_ENEMIES, TOP_DEATHS = 5, 10, 5, 10
+local TOP_SPELLS, TOP_SOURCES, TOP_ENEMIES, TOP_DEATHS = 5, 10, 15, 10
 local DISPLAY_TYPE = Enum.DamageMeterSourceDisplayType
 local ENEMY_DISPLAY = DISPLAY_TYPE and Plain(DISPLAY_TYPE.Enemy) and DISPLAY_TYPE.Enemy or 2
 local spellRows = {}
@@ -110,12 +110,21 @@ local function EnemyBreakdown(sources)
     end
     table.sort(rows, function(a, b) return a.totalAmount > b.totalAmount end)
     local out = {}
-    for i = 1, math.min(TOP_ENEMIES, #rows) do
+    for i = 1, #rows do
         local src = rows[i]
         local npc = Plain(src.sourceCreatureID) and type(src.sourceCreatureID) == "number" and src.sourceCreatureID > 0
             and src.sourceCreatureID
-        local who = npc or Str(src.classFilename) or "p"
-        out[#out + 1] = who .. ":" .. floor(src.totalAmount)
+        if npc then
+            local name = Str(src.name)
+            if name then
+                ns.NameNpc(npc, nil, name)
+                ns.Dg.EnemySeen(npc, name, Plain(src.classification) and src.classification or nil,
+                    Plain(src.deathTimeSeconds) and src.deathTimeSeconds or nil)
+            end
+        end
+        if i <= TOP_ENEMIES then
+            out[#out + 1] = (npc or Str(src.classFilename) or "p") .. ":" .. floor(src.totalAmount)
+        end
     end
     return table.concat(out, ",")
 end
@@ -184,6 +193,7 @@ local function MeterSnapshot(fightSecs)
                             local per = fightSecs and total / math.max(fightSecs, 1)
                                 or (Plain(src.amountPerSecond) and src.amountPerSecond) or 0
                             Emit("DM", letter, floor(total), Round1(per), Round1(secs), Segment())
+                            ns.Dg.Combat(letter, floor(total))
                             if stat then Add(stat, total) end
                             if top then TopSpells(letter, current, meterType, guid) end
                         elseif grouped and others < TOP_SOURCES and Plain(src.sourceDisplayType)

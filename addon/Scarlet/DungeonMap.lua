@@ -36,10 +36,6 @@ local function OnFloor(fl, x, y)
     return px, py
 end
 
-local function Norm(name)
-    return type(name) == "string" and name:lower():gsub("%W", "") or ""
-end
-
 --- The Map tab, width wide. :Set(id, data, record) draws it and returns its height; OnHeight(h) is called when a click
 --- on the floor picker changes it.
 function ns.DungeonMap(parent, ui, width)
@@ -190,17 +186,6 @@ function ns.DungeonMap(parent, ui, width)
         span:SetText(format("%d x %d yd", floor(spanY + 0.5), floor(spanX + 0.5)))
     end
 
-    local function BossStats()
-        local byName = {}
-        local list = rec and rec.bosses
-        if type(list) == "table" then
-            for _, b in pairs(list) do
-                if type(b) == "table" and b.name then byName[Norm(b.name)] = b end
-            end
-        end
-        return byName
-    end
-
     function panel:Layout()
         local floors = data and data.floors or {}
         local usable = {}
@@ -266,7 +251,8 @@ function ns.DungeonMap(parent, ui, width)
                     pin:ClearAllPoints()
                     pin:SetPoint("CENTER", pic, "TOPLEFT", p[3] * width, -p[4] * PH)
                     pin.num:SetText(p[1])
-                    pin.name = data.bosses[p[1]]
+                    local boss = data.bosses[p[1]]
+                    pin.name = boss and boss.name
                 end
             end
             if fl.yards and count > 0 then
@@ -317,18 +303,17 @@ function ns.DungeonMap(parent, ui, width)
             head:ClearAllPoints()
             head:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
             y = y + HEAD_H
-            local stats = BossStats()
             local where = {}
             for _, p in ipairs(data.pins or {}) do where[p[1]] = floors[p[2]] and (floors[p[2]].name or ("Floor " .. p[2])) end
-            for n, name in ipairs(bosses) do
+            for n, boss in ipairs(bosses) do
                 local r = rows.Get()
                 r:ClearAllPoints()
                 r:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
                 r:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -y)
                 r.num:SetText(n)
-                r.name:SetText(name)
+                r.name:SetText(boss.name)
                 r.where:SetText(where[n] or "")
-                local b = stats[Norm(name)]
+                local b = ns.Dg.BossRecord(rec, boss)
                 local kills = b and b.kills or 0
                 r.kills:SetText(kills > 0 and format("%d kill%s", kills, kills == 1 and "" or "s") or "")
                 y = y + ROW_H

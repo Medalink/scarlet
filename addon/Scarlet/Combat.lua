@@ -163,6 +163,13 @@ function H.PLAYER_UNGHOST()
     selfResSeen = {}
 end
 
+if _G.ResetInstances then
+    hooksecurefunc("ResetInstances", function()
+        Emit("IX")
+        if ns.Dg then ns.Dg.Reset() end
+    end)
+end
+
 local GetTime = GetTime
 local floor = math.floor
 

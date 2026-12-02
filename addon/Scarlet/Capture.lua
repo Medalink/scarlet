@@ -342,6 +342,7 @@ local function Zone()
     if Str(sub) then Subzone() else C_Timer.After(5, Subzone) end
     Ov.Zone(Str(zone), Str(itype), Num(inst))
     ns.Dg.Zone(Str(instName), Str(itype), Num(inst))
+    ns.Dg.Subzone(Str(sub))
     if ns.Squad then ns.Squad.Zone(Str(itype), Num(inst)) end
     -- A position with every zone line, so events after a login, hearth or
     -- flight link to a place on this map, not the last one walked on.
@@ -382,9 +383,15 @@ local Sighted -- defined below, once the small readers exist
 
 local function Learn(unit)
     local isPlayer = UnitIsPlayer(unit)
-    if not Plain(isPlayer) or isPlayer then return end
+    if Plain(isPlayer) and isPlayer then return end
     local id = NpcID(UnitGUID(unit))
-    if type(id) ~= "number" then return end
+    if insideInstance then
+        local class = UnitClassification(unit)
+        if Plain(class) and (class == "rare" or class == "rareelite") then
+            ns.Dg.RareSpotted(type(id) == "number" and id or nil, Str(UnitName(unit)))
+        end
+    end
+    if not Plain(isPlayer) or type(id) ~= "number" then return end
     if not names[id] then
         local name = UnitName(unit)
         if Plain(name) and name then names[id] = name end
@@ -411,9 +418,12 @@ end
 local reported, engaged, nEngaged = {}, {}, 0
 local KILL_WAIT = 0.5
 
-local function NameNpc(id, guid)
+local function NameNpc(id, guid, fallbackName)
     if type(id) ~= "number" or named[id] then return end
     local name = names[id]
+    if not name and Plain(fallbackName) and type(fallbackName) == "string" and fallbackName ~= "" then
+        name = fallbackName
+    end
     if not name and UnitTokenFromGUID and Plain(guid) then
         local token = UnitTokenFromGUID(guid)
         if Plain(token) then
@@ -456,7 +466,7 @@ local function EmitKill(id, by, guid)
     local key = ns.CorpseKey(guid)
     if key then Emit("K", id, by, key) else Emit("K", id, by) end
     EmitKillPlace(id)
-    ns.Dg.Kill(id, names[id])
+    if type(id) == "number" then ns.Dg.Kill(id, names[id]) else ns.Dg.KillCount() end
     if ns.Farm then ns.Farm.Kill(id, by) end
 end
 
@@ -892,6 +902,10 @@ end
 -- Rebuild from the client's aura list: new ones are added, missing ones end.
 local AURA_FILTERS = { "HELPFUL", "HARMFUL" }
 local function AuraScan(initial)
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then
+        auraStale = true
+        return
+    end
     auraStale = false
     wipe(auraSeen)
     for _, filter in ipairs(AURA_FILTERS) do
@@ -1220,12 +1234,36 @@ function H.ENCOUNTER_START(id, name, difficulty, size)
     Emit("E", 1, id, difficulty, size, name)
 end
 
-function H.ENCOUNTER_END(id, name, _, _, success)
+function H.ENCOUNTER_END(id, name, _, _, success, status)
     local secs = encStart and Round1(GetTime() - encStart) or nil
-    Emit("E", 0, id, success, secs or "")
-    encStart = nil
     local won = success == 1 or success == true
-    ns.Dg.Boss(Num(id), Str(name), won, secs)
+    local bossEntry = insideInstance and Num(id) and ns.Dg.FindBoss(insideInstance, Num(id), Str(name)) or nil
+    local bossNpc = bossEntry and bossEntry.npc
+    local parts, bossHp, highest = {}, nil, nil
+    if Plain(status) and type(status) == "table" then
+        for i = 1, math.min(#status, 8) do
+            local u = status[i]
+            local npc = Plain(u) and type(u) == "table" and Num(u.creatureID)
+            if npc then
+                NameNpc(npc, nil, Str(u.creatureName))
+                local hp = Num(u.remainingHealthPercent)
+                if hp then
+                    hp = Round1(hp)
+                    parts[#parts + 1] = npc .. ":" .. (string.format("%.1f", hp):gsub("%.0$", ""))
+                    if bossNpc and npc == bossNpc then bossHp = hp end
+                    if not highest or hp > highest then highest = hp end
+                end
+            end
+        end
+    end
+    local wipeHp = bossHp or highest
+    if #parts > 0 then
+        Emit("E", 0, id, success, secs or "", table.concat(parts, ","))
+    else
+        Emit("E", 0, id, success, secs or "")
+    end
+    encStart = nil
+    ns.Dg.Boss(Num(id), Str(name), won, secs, not won and wipeHp or nil)
     if won then BossKill(id, name) end
 end
 

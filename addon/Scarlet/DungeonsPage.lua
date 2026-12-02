@@ -23,8 +23,12 @@ local function Call(fn, ...)
     return nil
 end
 
-local function Norm(name)
-    return type(name) == "string" and name:lower():gsub("%W", "") or ""
+local SetPortrait = _G.SetPortraitTextureFromCreatureDisplayID
+
+local function Portrait(tex, display)
+    local ok = false
+    if display and SetPortrait then ok = pcall(SetPortrait, tex, display) end
+    tex:SetShown(ok)
 end
 
 local function Levels(d)
@@ -173,11 +177,21 @@ function ns.DungeonsPage(parent, ui)
         for _, tile in ipairs(tiles) do tile:SetShown(on) end
         tileEdge:SetShown(on)
         if not on then return 30 end
-        local needed = Dg.Needed(entry.id)
-        local total = entry.data and #entry.data.bosses or 0
+        local wingBosses = Dg.WingBosses(entry.id)
+        local total = #wingBosses
+        local pb = Dg.Pb(rec)
+        local pbWing
+        for name, p in pairs(rec.wingPb or {}) do
+            if p == pb then pbWing = name end
+        end
+        local needed = (not Dg.Wings(entry.id) or pbWing) and Dg.Needed(entry.id, pbWing) or nil
         local kinds, kills = 0, 0
+        for _, b in ipairs(wingBosses) do
+            local br = Dg.BossRecord(rec, b)
+            if br and br.kills > 0 then kinds = kinds + 1 end
+        end
         for _, b in pairs(rec.bosses or {}) do
-            if b.kills > 0 then kinds = kinds + 1 end
+            if total == 0 and b.kills > 0 then kinds = kinds + 1 end
             kills = kills + b.kills
         end
         local creatures, species = 0, 0
@@ -187,18 +201,35 @@ function ns.DungeonsPage(parent, ui)
         end
         tiles[1]:Set("Runs", Num(rec.runs), rec.last and ns.Ago(rec.last) or "")
         tiles[2]:Set("Time inside", Duration(rec.secs), Duration(rec.secs / rec.runs) .. " a run")
-        tiles[3]:Set("Fastest run", rec.best and Duration(rec.best) or "None yet",
-            needed and "with " .. Plural(needed, "boss", "bosses") .. " killed" or "")
+        local pbNote = needed and "with " .. Plural(needed, "boss", "bosses") .. " killed" or ""
+        if pbWing and pb then pbNote = pbWing .. ", " .. pbNote end
+        tiles[3]:Set("Fastest run", pb and Duration(pb.s) or "None yet", pbNote)
         tiles[4]:Set("Bosses killed", total > 0 and format("%d of %d", kinds, total) or Num(kinds), Plural(kills, "kill"))
         tiles[5]:Set("Deaths", Num(rec.deaths), format("%.1f a run", rec.deaths / rec.runs))
         tiles[6]:Set("Creatures killed", Num(creatures), Plural(species, "kind"))
         local items = {}
         for i, run in ipairs(rec.recent or {}) do
-            local done = needed and run.b >= needed
+            local need = Dg.Needed(entry.id, run.w)
+            local done = need and Dg.Cleared(entry.id, run) >= need
             local text = format("%s, %s", Duration(run.s), Plural(run.b, "boss", "bosses"))
+            if run.w and Dg.Wings(entry.id) then
+                local w = Dg.WingNamed(entry.id, run.w)
+                text = (w and w.short or run.w) .. ", " .. text
+            end
             if run.d > 0 then text = text .. ", " .. Plural(run.d, "death") end
+            local mobs = Dg.Mobs(run)
+            if mobs > 0 then text = text .. ", " .. Plural(mobs, "creature") end
+            local rares = 0
+            for _, r in pairs(run.rares or {}) do
+                if r.killed then rares = rares + 1 end
+            end
+            if rares > 0 then text = text .. ", " .. Plural(rares, "rare") end
+            if run.subzones and #run.subzones > 0 then text = text .. ", " .. Plural(#run.subzones, "area") end
             local color = T.rest
-            if done then color = rec.best and run.s == rec.best and T.up or T.accent end
+            if done then
+                local best = Dg.Pb(rec, run.w)
+                color = best and best.t == run.t and T.up or T.accent
+            end
             items[i] = { label = ns.DayTime(run.t), value = run.s, text = text, color = color }
         end
         recent:Set(items)
@@ -208,13 +239,32 @@ function ns.DungeonsPage(parent, ui)
     local bosses = Panel()
     local bsEmpty = EmptyLine(bosses, "No bosses are listed for this instance")
     local bsHead = {}
-    for _, col in ipairs({ { "Kills", -122, 50 }, { "Wipes", -66, 50 }, { "Best", 0, 62 } }) do
+    for _, col in ipairs({ { "Kills", -172, 44 }, { "Wipes", -124, 44 }, { "Split", -62, 58 }, { "Fight", 0, 58 } }) do
         local t = Text(bosses, 12, T.muted, "RIGHT")
-        t:SetPoint("TOPRIGHT", col[2], 0)
+        t.col = col[2]
         t:SetWidth(col[3])
         t:SetText(col[1])
         bsHead[#bsHead + 1] = t
     end
+    local wingPick = {}
+    local wingPills = ui.Pool(function()
+        local b = CreateFrame("Button", nil, bosses)
+        b:SetHeight(22)
+        b.bg = Fill(b, T.fg, 0.07)
+        b.bg:SetAllPoints()
+        b.line = Fill(b, T.accent, 1, "ARTWORK")
+        b.line:SetPoint("BOTTOMLEFT")
+        b.line:SetPoint("BOTTOMRIGHT")
+        b.line:SetHeight(2)
+        b.text = Text(b, 12, T.muted, "CENTER")
+        b.text:SetAllPoints()
+        b:SetScript("OnClick", function(self)
+            wingPick[selected] = self.wing
+            dirty = true
+            page:Refresh()
+        end)
+        return b
+    end)
     local bossRows = ui.Pool(function()
         local r = CreateFrame("Frame", nil, bosses)
         r:SetHeight(ROW)
@@ -222,62 +272,111 @@ function ns.DungeonsPage(parent, ui)
         r.num = Text(r, 12, T.muted, "RIGHT")
         r.num:SetPoint("LEFT")
         r.num:SetWidth(20)
+        r.port = r:CreateTexture(nil, "ARTWORK")
+        r.port:SetSize(22, 22)
+        r.port:SetPoint("LEFT", 28, 0)
         r.name = Text(r, 14, T.text)
-        r.name:SetPoint("LEFT", 28, 0)
-        r.name:SetPoint("RIGHT", -180, 0)
+        r.name:SetPoint("LEFT", 56, 0)
+        r.name:SetPoint("RIGHT", -222, 0)
         r.kills = Text(r, 13, T.fg, "RIGHT")
-        r.kills:SetPoint("RIGHT", -122, 0)
-        r.kills:SetWidth(50)
+        r.kills:SetPoint("RIGHT", -172, 0)
+        r.kills:SetWidth(44)
         r.wipes = Text(r, 13, T.muted, "RIGHT")
-        r.wipes:SetPoint("RIGHT", -66, 0)
-        r.wipes:SetWidth(50)
+        r.wipes:SetPoint("RIGHT", -124, 0)
+        r.wipes:SetWidth(44)
+        r.split = Text(r, 13, T.fg, "RIGHT")
+        r.split:SetPoint("RIGHT", -62, 0)
+        r.split:SetWidth(58)
         r.best = Text(r, 13, T.fg, "RIGHT")
         r.best:SetPoint("RIGHT")
-        r.best:SetWidth(62)
+        r.best:SetWidth(58)
         return r
     end)
 
     local function RenderBosses(entry, rec)
         bossRows.Reset()
-        local found = {}
-        for id, b in pairs(rec and rec.bosses or {}) do found[#found + 1] = { id = id, b = b, key = Norm(b.name) } end
-        sort(found, function(a, b) return a.id < b.id end)
-        local byKey = {}
-        for _, f in ipairs(found) do
-            if f.key ~= "" then byKey[f.key] = f end
+        wingPills.Reset()
+        local id = entry.id
+        local wings = Dg.Wings(id)
+        local pick = wings and wingPick[id] or nil
+        local py = 0
+        if wings then
+            local x = 0
+            local function Pill(label, wing)
+                local p = wingPills.Get()
+                p.wing = wing
+                p.text:SetText(label)
+                local w = max(44, (p.text:GetStringWidth() or 30) + 22)
+                p:SetWidth(w)
+                p:ClearAllPoints()
+                p:SetPoint("TOPLEFT", bosses, "TOPLEFT", x, 0)
+                x = x + w + 6
+                local on = wing == pick
+                p.line:SetShown(on)
+                p.bg:SetVertexColor(T.fg[1], T.fg[2], T.fg[3], on and 0.16 or 0.07)
+                local c = on and T.fg or T.muted
+                p.text:SetTextColor(c[1], c[2], c[3])
+            end
+            Pill("All", nil)
+            for _, w in ipairs(wings) do Pill(w.short or w.name, w.name) end
+            py = 32
         end
-        local y = 22
-        local function Row(number, name, b)
+        wingPills.Finish()
+        for _, t in ipairs(bsHead) do
+            t:ClearAllPoints()
+            t:SetPoint("TOPRIGHT", t.col, -py)
+        end
+        local shown = {}
+        local y = py + 22
+        local rows = 0
+        local function Row(number, name, display, b)
             local r = bossRows.Get()
+            rows = rows + 1
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", bosses, "TOPLEFT", 0, -y)
             r:SetPoint("TOPRIGHT", bosses, "TOPRIGHT", 0, -y)
             r.num:SetText(number or "")
             r.name:SetText(name)
+            Portrait(r.port, display)
             local kills = b and b.kills or 0
             local c = kills > 0 and T.fg or T.text
             r.name:SetTextColor(c[1], c[2], c[3])
             r.kills:SetText(kills > 0 and Num(kills) or "-")
             r.wipes:SetText(b and b.wipes > 0 and Num(b.wipes) or "-")
+            r.split:SetText(b and b.split and Duration(b.split) or "-")
             r.best:SetText(b and b.best and Duration(b.best) or "-")
             y = y + ROW
         end
-        for n, name in ipairs(entry.data and entry.data.bosses or {}) do
-            local f = byKey[Norm(name)]
-            if f then f.used = true end
-            Row(n, name, f and f.b)
+        for n, boss in ipairs(Dg.WingBosses(id, pick)) do
+            local b = Dg.BossRecord(rec, boss)
+            if b then shown[b] = true end
+            Row(n, boss.name, boss.display, b)
         end
-        for _, f in ipairs(found) do
-            if not f.used then Row(nil, f.b.name or ("Encounter " .. f.id), f.b) end
+        if not pick then
+            for _, r in ipairs(Dg.WingRares(id)) do
+                local b = r.id and Dg.BossRecord(rec, r)
+                if b then
+                    shown[b] = true
+                    Row("R", r.name, r.display, b)
+                end
+            end
+        end
+        local extra = {}
+        for eid, b in pairs(rec and rec.bosses or {}) do
+            if not shown[b] and not (Dg.FindBoss(id, eid, b.name)) then extra[#extra + 1] = { id = eid, b = b } end
+        end
+        sort(extra, function(a, b) return a.id < b.id end)
+        for _, e in ipairs(extra) do
+            Row(nil, e.b.name or ("Encounter " .. e.id), nil, e.b)
         end
         bossRows.Finish()
-        local any = y > 22
+        local any = rows > 0
         bsEmpty:SetShown(not any)
         for _, t in ipairs(bsHead) do t:SetShown(any) end
         if not any then
             bsEmpty:ClearAllPoints()
-            bsEmpty:SetPoint("TOPLEFT", 0, -6)
-            return 30
+            bsEmpty:SetPoint("TOPLEFT", 0, -(py + 6))
+            return py + 30
         end
         return y
     end
@@ -425,7 +524,8 @@ function ns.DungeonsPage(parent, ui)
             return
         end
         local text = format("%s, level %s", d.raid and "Raid" or "Dungeon", Levels(d))
-        if #d.bosses > 0 then text = text .. ", " .. Plural(#d.bosses, "boss", "bosses") end
+        local count = #Dg.WingBosses(entry.id)
+        if count > 0 then text = text .. ", " .. Plural(count, "boss", "bosses") end
         sub:SetText(text)
     end
 

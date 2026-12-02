@@ -1,0 +1,2266 @@
+{
+  "33": {
+    "bosses": [
+      {
+        "id": 2748,
+        "name": "Rethilgore",
+        "npc": 3914
+      },
+      {
+        "id": 2749,
+        "name": "Razorclaw the Butcher",
+        "npc": 3886
+      },
+      {
+        "id": 2750,
+        "name": "Baron Silverlaine",
+        "npc": 3887
+      },
+      {
+        "id": 2751,
+        "name": "Commander Springvale",
+        "npc": 4278
+      },
+      {
+        "id": 2752,
+        "name": "Odo the Blindwatcher",
+        "npc": 4279
+      },
+      {
+        "id": 2753,
+        "name": "Fenrus the Devourer",
+        "npc": 4274
+      },
+      {
+        "id": 2754,
+        "name": "Wolf Master Nandos",
+        "npc": 3927
+      },
+      {
+        "id": 2755,
+        "name": "Archmage Arugal",
+        "npc": 4275
+      }
+    ],
+    "rares": [
+      {
+        "npc": 3872,
+        "name": "Deathsworn Captain"
+      }
+    ]
+  },
+  "34": {
+    "bosses": [
+      {
+        "id": 2756,
+        "name": "Targorr the Dread",
+        "npc": 1696
+      },
+      {
+        "id": 2757,
+        "name": "Kam Deepfury",
+        "npc": 1666
+      },
+      {
+        "id": 2758,
+        "name": "Hamhock",
+        "npc": 1717
+      },
+      {
+        "id": 2759,
+        "name": "Dextren Ward",
+        "npc": 1663
+      },
+      {
+        "id": 2760,
+        "name": "Bazil Thredd",
+        "npc": 1716
+      }
+    ],
+    "rares": [
+      {
+        "npc": 1720,
+        "name": "Bruegal Ironknuckle"
+      }
+    ]
+  },
+  "36": {
+    "bosses": [
+      {
+        "id": 2741,
+        "name": "Rhahk'Zor",
+        "npc": 644,
+        "display": 14403
+      },
+      {
+        "id": 2742,
+        "name": "Sneed",
+        "npc": 643,
+        "display": 1269
+      },
+      {
+        "id": 3676,
+        "name": "Miner Johnson",
+        "rare": true,
+        "npc": 3586
+      },
+      {
+        "id": 2743,
+        "name": "Gilnid",
+        "npc": 1763,
+        "display": 7124
+      },
+      {
+        "id": 2744,
+        "name": "Captain Greenskin",
+        "npc": 647,
+        "display": 7113
+      },
+      {
+        "id": 2745,
+        "name": "Mr. Smite",
+        "npc": 646,
+        "display": 2026
+      },
+      {
+        "id": 2746,
+        "name": "Cookie",
+        "npc": 645,
+        "display": 1305
+      },
+      {
+        "id": 2747,
+        "name": "Edwin VanCleef",
+        "npc": 639,
+        "display": 2029
+      }
+    ]
+  },
+  "43": {
+    "bosses": [
+      {
+        "id": 585,
+        "name": "Lady Anacondra",
+        "npc": 3671,
+        "display": 4313
+      },
+      {
+        "id": 586,
+        "name": "Lord Cobrahn",
+        "npc": 3669,
+        "display": 4213
+      },
+      {
+        "id": 587,
+        "name": "Kresh",
+        "npc": 3653,
+        "display": 5126
+      },
+      {
+        "id": 588,
+        "name": "Lord Pythas",
+        "npc": 3670,
+        "display": 4214
+      },
+      {
+        "id": 589,
+        "name": "Skum",
+        "npc": 3674,
+        "display": 4203
+      },
+      {
+        "id": 590,
+        "name": "Lord Serpentis",
+        "npc": 3673,
+        "display": 4215
+      },
+      {
+        "id": 591,
+        "name": "Verdan the Everliving",
+        "npc": 5775,
+        "display": 4256
+      },
+      {
+        "id": 592,
+        "name": "Mutanus the Devourer",
+        "npc": 3654,
+        "display": 4088
+      }
+    ],
+    "rares": [
+      {
+        "npc": 5912,
+        "name": "Deviate Faerie Dragon"
+      },
+      {
+        "npc": 3652,
+        "name": "Trigore the Lasher"
+      },
+      {
+        "npc": 3672,
+        "name": "Boahn"
+      }
+    ]
+  },
+  "47": {
+    "bosses": [
+      {
+        "id": 2773,
+        "name": "Roogug",
+        "npc": 6168
+      },
+      {
+        "id": 2774,
+        "name": "Aggem Thorncurse",
+        "npc": 4424
+      },
+      {
+        "id": 2775,
+        "name": "Death Speaker Jargba",
+        "npc": 4428
+      },
+      {
+        "id": 2776,
+        "name": "Overlord Ramtusk",
+        "npc": 4420
+      },
+      {
+        "id": 2777,
+        "name": "Agathelos the Raging",
+        "npc": 4422
+      },
+      {
+        "id": 2778,
+        "name": "Charlga Razorflank",
+        "npc": 4421
+      }
+    ],
+    "rares": [
+      {
+        "npc": 4425,
+        "name": "Blind Hunter"
+      },
+      {
+        "npc": 4842,
+        "name": "Earthcaller Halmgar"
+      }
+    ]
+  },
+  "48": {
+    "bosses": [
+      {
+        "id": 2916,
+        "name": "Ghamoo-ra",
+        "npc": 4887
+      },
+      {
+        "id": 2915,
+        "name": "Lady Sarevess",
+        "npc": 4831
+      },
+      {
+        "id": 2914,
+        "name": "Geilhast",
+        "npc": 6243
+      },
+      {
+        "id": 2913,
+        "name": "Lorgus Jett",
+        "npc": 12902
+      },
+      {
+        "id": 2912,
+        "name": "Old Serra'kis",
+        "npc": 4830
+      },
+      {
+        "id": 2911,
+        "name": "Twilight Lord Kelris",
+        "npc": 4832
+      },
+      {
+        "id": 2910,
+        "name": "Aku'mai",
+        "npc": 4829
+      }
+    ]
+  },
+  "70": {
+    "bosses": [
+      {
+        "id": 547,
+        "name": "Revelosh",
+        "npc": 6910,
+        "display": 5945
+      },
+      {
+        "id": 548,
+        "name": "The Lost Dwarves",
+        "npc": 6906,
+        "display": 5710
+      },
+      {
+        "id": 549,
+        "name": "Ironaya",
+        "npc": 7228,
+        "display": 6089
+      },
+      {
+        "id": 1887,
+        "name": "Obsidian Sentinel",
+        "npc": 7023,
+        "display": 5285
+      },
+      {
+        "id": 551,
+        "name": "Ancient Stone Keeper",
+        "npc": 7206,
+        "display": 10798
+      },
+      {
+        "id": 552,
+        "name": "Galgann Firehammer",
+        "npc": 7291,
+        "display": 6059
+      },
+      {
+        "id": 553,
+        "name": "Grimlok",
+        "npc": 4854,
+        "display": 11165
+      },
+      {
+        "id": 554,
+        "name": "Archaedas",
+        "npc": 2748,
+        "display": 5988
+      }
+    ],
+    "rares": [
+      {
+        "npc": 7057,
+        "name": "Digmaster Shovelphlange"
+      }
+    ]
+  },
+  "90": {
+    "bosses": [
+      {
+        "id": 2768,
+        "name": "Grubbis",
+        "npc": 7361,
+        "display": 6533
+      },
+      {
+        "id": 2769,
+        "name": "Viscous Fallout",
+        "npc": 7079
+      },
+      {
+        "id": 2770,
+        "name": "Electrocutioner 6000",
+        "npc": 6235
+      },
+      {
+        "id": 2771,
+        "name": "Crowd Pummeler 9-60",
+        "npc": 6229
+      },
+      {
+        "id": 2772,
+        "name": "Mekgineer Thermaplugg",
+        "npc": 7800
+      }
+    ],
+    "rares": [
+      {
+        "npc": 6228,
+        "name": "Dark Iron Ambassador"
+      }
+    ]
+  },
+  "109": {
+    "bosses": [
+      {
+        "id": 3582,
+        "name": "Atal'alarion",
+        "npc": 8580
+      },
+      {
+        "id": 3583,
+        "name": "Avatar of Hakkar",
+        "npc": 8443,
+        "display": 8053
+      },
+      {
+        "id": 3584,
+        "name": "Shade of Eranikus",
+        "npc": 5709,
+        "display": 7806
+      },
+      {
+        "id": 3585,
+        "name": "Hazzas",
+        "npc": 5722
+      },
+      {
+        "id": 3586,
+        "name": "Morphaz",
+        "npc": 5719
+      },
+      {
+        "id": 3587,
+        "name": "Weaver",
+        "npc": 5720
+      },
+      {
+        "id": 3588,
+        "name": "Dreamscythe",
+        "npc": 5721
+      },
+      {
+        "id": 3589,
+        "name": "Jammal'an the Prophet",
+        "npc": 5710,
+        "display": 6708
+      }
+    ]
+  },
+  "129": {
+    "bosses": [
+      {
+        "id": 2780,
+        "name": "Tuten'kash",
+        "npc": 7355
+      },
+      {
+        "id": 2781,
+        "name": "Plaguemaw the Rotting",
+        "npc": 7356
+      },
+      {
+        "id": 2782,
+        "name": "Mordresh Fire Eye",
+        "npc": 7357
+      },
+      {
+        "id": 2783,
+        "name": "Ragglesnout",
+        "rare": true,
+        "npc": 7354
+      },
+      {
+        "id": 2784,
+        "name": "Glutton",
+        "npc": 8567
+      },
+      {
+        "id": 2785,
+        "name": "Amnennar the Coldbringer",
+        "npc": 7358
+      }
+    ]
+  },
+  "189": {
+    "bosses": [
+      {
+        "id": 444,
+        "name": "Interrogator Vishas",
+        "wing": "Scarlet Monastery - Graveyard",
+        "npc": 3983
+      },
+      {
+        "id": 2779,
+        "name": "Bloodmage Thalnos",
+        "wing": "Scarlet Monastery - Graveyard",
+        "npc": 4543
+      },
+      {
+        "id": 446,
+        "name": "Houndmaster Loksey",
+        "wing": "Scarlet Monastery - Library",
+        "npc": 3974
+      },
+      {
+        "id": 447,
+        "name": "Arcanist Doan",
+        "wing": "Scarlet Monastery - Library",
+        "npc": 6487
+      },
+      {
+        "id": 448,
+        "name": "Herod",
+        "wing": "Scarlet Monastery - Armory",
+        "npc": 3975
+      },
+      {
+        "id": 449,
+        "name": "High Inquisitor Fairbanks",
+        "wing": "Scarlet Monastery - Cathedral",
+        "npc": 4542
+      },
+      {
+        "id": 450,
+        "name": "High Inquisitor Whitemane",
+        "wing": "Scarlet Monastery - Cathedral",
+        "npc": 3977,
+        "display": 2043
+      }
+    ],
+    "wings": [
+      {
+        "name": "Scarlet Monastery - Graveyard",
+        "short": "SM Graveyard",
+        "minLevel": 30,
+        "maxLevel": 38,
+        "subzones": [
+          "Graveyard",
+          "Forlorn Cloister",
+          "Chamber of Atonement"
+        ]
+      },
+      {
+        "name": "Scarlet Monastery - Library",
+        "short": "SM Library",
+        "minLevel": 33,
+        "maxLevel": 41,
+        "subzones": [
+          "Library",
+          "Huntsman's Cloister",
+          "Gallery of Treasures",
+          "Athenaeum"
+        ]
+      },
+      {
+        "name": "Scarlet Monastery - Armory",
+        "short": "SM Armory",
+        "minLevel": 36,
+        "maxLevel": 44,
+        "subzones": [
+          "Armory",
+          "Footman's Armory",
+          "Hall of Champions"
+        ]
+      },
+      {
+        "name": "Scarlet Monastery - Cathedral",
+        "short": "SM Cathedral",
+        "minLevel": 38,
+        "maxLevel": 46,
+        "subzones": [
+          "Cathedral",
+          "Chapel Gardens",
+          "Scarlet Cathedral"
+        ]
+      }
+    ],
+    "separateWings": true,
+    "rares": [
+      {
+        "npc": 6490,
+        "name": "Azshir the Sleepless",
+        "wing": "Scarlet Monastery - Graveyard"
+      },
+      {
+        "npc": 6488,
+        "name": "Fallen Champion",
+        "wing": "Scarlet Monastery - Graveyard"
+      },
+      {
+        "npc": 6489,
+        "name": "Ironspine",
+        "wing": "Scarlet Monastery - Graveyard"
+      }
+    ]
+  },
+  "209": {
+    "bosses": [
+      {
+        "id": 593,
+        "name": "Hydromancer Velratha",
+        "npc": 7795,
+        "display": 6685
+      },
+      {
+        "id": 594,
+        "name": "Gahz'rilla",
+        "npc": 7273,
+        "display": 7271
+      },
+      {
+        "id": 595,
+        "name": "Antu'sul",
+        "npc": 8127,
+        "display": 7353
+      },
+      {
+        "id": 596,
+        "name": "Theka the Martyr",
+        "npc": 7272,
+        "display": 6696
+      },
+      {
+        "id": 597,
+        "name": "Witch Doctor Zum'rah",
+        "npc": 7271,
+        "display": 6434
+      },
+      {
+        "id": 598,
+        "name": "Nekrum Gutchewer",
+        "npc": 7796,
+        "display": 6690
+      },
+      {
+        "id": 599,
+        "name": "Shadowpriest Sezz'ziz",
+        "npc": 7275
+      },
+      {
+        "id": 600,
+        "name": "Chief Ukorz Sandscalp",
+        "npc": 7267,
+        "display": 6439
+      }
+    ],
+    "rares": [
+      {
+        "npc": 10082,
+        "name": "Zerillis"
+      },
+      {
+        "npc": 10080,
+        "name": "Sandarr Dunereaver"
+      },
+      {
+        "npc": 10081,
+        "name": "Dustwraith"
+      }
+    ]
+  },
+  "229": {
+    "bosses": [
+      {
+        "id": 267,
+        "name": "Highlord Omokk",
+        "wing": "Lower Blackrock Spire",
+        "npc": 9196,
+        "display": 11565
+      },
+      {
+        "id": 268,
+        "name": "Shadow Hunter Vosh'gajin",
+        "wing": "Lower Blackrock Spire",
+        "npc": 9236,
+        "display": 9732
+      },
+      {
+        "id": 269,
+        "name": "War Master Voone",
+        "wing": "Lower Blackrock Spire",
+        "npc": 9237
+      },
+      {
+        "id": 270,
+        "name": "Mother Smolderweb",
+        "wing": "Lower Blackrock Spire",
+        "npc": 10596
+      },
+      {
+        "id": 271,
+        "name": "Urok Doomhowl",
+        "wing": "Lower Blackrock Spire",
+        "npc": 10584,
+        "display": 11583
+      },
+      {
+        "id": 272,
+        "name": "Quartermaster Zigris",
+        "wing": "Lower Blackrock Spire",
+        "npc": 9736,
+        "display": 9738
+      },
+      {
+        "id": 274,
+        "name": "Halycon",
+        "wing": "Lower Blackrock Spire",
+        "npc": 10220,
+        "display": 9567
+      },
+      {
+        "id": 273,
+        "name": "Gizrul the Slavener",
+        "wing": "Lower Blackrock Spire",
+        "npc": 10268,
+        "display": 9564
+      },
+      {
+        "id": 275,
+        "name": "Overlord Wyrmthalak",
+        "wing": "Lower Blackrock Spire",
+        "npc": 9568,
+        "display": 8711
+      },
+      {
+        "id": 3062,
+        "name": "Pyroguard Emberseer",
+        "wing": "Upper Blackrock Spire",
+        "npc": 9816
+      },
+      {
+        "id": 3063,
+        "name": "Warchief Rend Blackhand",
+        "wing": "Upper Blackrock Spire",
+        "npc": 10429
+      },
+      {
+        "id": 3068,
+        "name": "The Beast",
+        "wing": "Upper Blackrock Spire",
+        "npc": 10430
+      },
+      {
+        "id": 3069,
+        "name": "General Drakkisath",
+        "wing": "Upper Blackrock Spire",
+        "npc": 10363
+      },
+      {
+        "id": 3070,
+        "name": "Lord Valthalak",
+        "wing": "Upper Blackrock Spire",
+        "npc": 16042
+      }
+    ],
+    "wings": [
+      {
+        "name": "Lower Blackrock Spire",
+        "short": "LBRS",
+        "minLevel": 55,
+        "maxLevel": 60,
+        "subzones": [
+          "Hordemar City",
+          "Mok'Doom",
+          "Tazz'Alor",
+          "Tazz'Alaor",
+          "Skitterweb Tunnels",
+          "Halycon's Lair",
+          "Chamber of Battle",
+          "Smolderthorn"
+        ]
+      },
+      {
+        "name": "Upper Blackrock Spire",
+        "short": "UBRS",
+        "minLevel": 59,
+        "maxLevel": 60,
+        "subzones": [
+          "Dragonspire Hall",
+          "The Rookery",
+          "Rookery",
+          "Hall of Binding",
+          "Blackrock Stadium",
+          "The Furnace",
+          "Hall of Ascension",
+          "Spire Throne"
+        ]
+      }
+    ],
+    "rares": [
+      {
+        "npc": 9218,
+        "name": "Spirestone Battle Lord",
+        "wing": "Lower Blackrock Spire"
+      },
+      {
+        "npc": 9219,
+        "name": "Spirestone Butcher",
+        "wing": "Lower Blackrock Spire"
+      },
+      {
+        "npc": 9217,
+        "name": "Spirestone Lord Magus",
+        "wing": "Lower Blackrock Spire"
+      },
+      {
+        "npc": 9596,
+        "name": "Bannok Grimaxe",
+        "wing": "Lower Blackrock Spire"
+      },
+      {
+        "npc": 10376,
+        "name": "Crystal Fang",
+        "wing": "Lower Blackrock Spire"
+      },
+      {
+        "npc": 9718,
+        "name": "Ghok Bashguud",
+        "wing": "Lower Blackrock Spire"
+      },
+      {
+        "npc": 10263,
+        "name": "Burning Felguard",
+        "wing": "Lower Blackrock Spire"
+      },
+      {
+        "npc": 10509,
+        "name": "Jed Runewatcher",
+        "wing": "Upper Blackrock Spire"
+      }
+    ]
+  },
+  "230": {
+    "bosses": [
+      {
+        "id": 227,
+        "name": "High Interrogator Gerstahn",
+        "npc": 9018,
+        "display": 8761
+      },
+      {
+        "id": 228,
+        "name": "Lord Roccor",
+        "npc": 9025,
+        "display": 5781
+      },
+      {
+        "id": 229,
+        "name": "Houndmaster Grebmar",
+        "npc": 9319,
+        "display": 9212
+      },
+      {
+        "id": 230,
+        "name": "Ring of Law",
+        "npc": 9027,
+        "display": 9329
+      },
+      {
+        "id": 231,
+        "name": "Pyromancer Loregrain",
+        "npc": 9024,
+        "display": 8762
+      },
+      {
+        "id": 232,
+        "name": "Lord Incendius",
+        "npc": 9017,
+        "display": 1204
+      },
+      {
+        "id": 233,
+        "name": "Warder Stilgiss",
+        "npc": 9041,
+        "display": 9089
+      },
+      {
+        "id": 234,
+        "name": "Fineous Darkvire",
+        "npc": 9056,
+        "display": 8704
+      },
+      {
+        "id": 235,
+        "name": "Bael'Gar",
+        "npc": 9016,
+        "display": 12162
+      },
+      {
+        "id": 236,
+        "name": "General Angerforge",
+        "npc": 9033,
+        "display": 8756
+      },
+      {
+        "id": 237,
+        "name": "Golem Lord Argelmach",
+        "npc": 8983,
+        "display": 8759
+      },
+      {
+        "id": 238,
+        "name": "Hurley Blackbreath",
+        "npc": 9537,
+        "display": 8658
+      },
+      {
+        "id": 239,
+        "name": "Phalanx",
+        "npc": 9502,
+        "display": 8177
+      },
+      {
+        "id": 240,
+        "name": "Ribbly Screwspigot",
+        "npc": 9543
+      },
+      {
+        "id": 241,
+        "name": "Plugger Spazzring",
+        "npc": 9499,
+        "display": 8652
+      },
+      {
+        "id": 2791,
+        "name": "The Vault",
+        "npc": 9438
+      },
+      {
+        "id": 242,
+        "name": "Ambassador Flamelash",
+        "npc": 9156,
+        "display": 8329
+      },
+      {
+        "id": 243,
+        "name": "The Seven",
+        "npc": 9039,
+        "display": 8687
+      },
+      {
+        "id": 244,
+        "name": "Magmus",
+        "npc": 9938,
+        "display": 12162
+      },
+      {
+        "id": 2789,
+        "name": "Princess Moira Bronzebeard",
+        "npc": 8929
+      },
+      {
+        "id": 2790,
+        "name": "Emperor Dagran Thaurissan",
+        "npc": 9019,
+        "display": 8807
+      }
+    ],
+    "rares": [
+      {
+        "npc": 8984,
+        "name": "Panzor the Invincible"
+      },
+      {
+        "npc": 9042,
+        "name": "Verek"
+      },
+      {
+        "npc": 9476,
+        "name": "Watchman Doomgrip"
+      }
+    ]
+  },
+  "249": {
+    "bosses": [
+      {
+        "id": 1084,
+        "name": "Onyxia",
+        "npc": 10184,
+        "display": 8570
+      }
+    ]
+  },
+  "289": {
+    "bosses": [
+      {
+        "id": 2805,
+        "name": "Kirtonos",
+        "npc": 10506
+      },
+      {
+        "id": 2804,
+        "name": "Jandice Barov",
+        "npc": 10503
+      },
+      {
+        "id": 2811,
+        "name": "Rattlegore",
+        "npc": 11622
+      },
+      {
+        "id": 2809,
+        "name": "Marduk Blackpool",
+        "npc": 10433
+      },
+      {
+        "id": 2813,
+        "name": "Vectus",
+        "npc": 10432
+      },
+      {
+        "id": 3055,
+        "name": "Kormok",
+        "npc": 16118
+      },
+      {
+        "id": 2810,
+        "name": "Ras Frostwhisperer",
+        "npc": 10508
+      },
+      {
+        "id": 2803,
+        "name": "Instructor Malicia",
+        "npc": 10505
+      },
+      {
+        "id": 2802,
+        "name": "Doctor Theolen Krastinov",
+        "npc": 11261
+      },
+      {
+        "id": 2808,
+        "name": "Lorekeeper Polkelt",
+        "npc": 10901
+      },
+      {
+        "id": 2812,
+        "name": "The Ravenian",
+        "npc": 10507
+      },
+      {
+        "id": 2807,
+        "name": "Lord Alexei Barov",
+        "npc": 10504
+      },
+      {
+        "id": 2806,
+        "name": "Lady Illucia Barov",
+        "npc": 10502
+      },
+      {
+        "id": 2801,
+        "name": "Darkmaster Gandling",
+        "npc": 1853
+      }
+    ]
+  },
+  "309": {
+    "bosses": [
+      {
+        "id": 785,
+        "name": "High Priestess Jeklik",
+        "npc": 14517
+      },
+      {
+        "id": 784,
+        "name": "High Priest Venoxis",
+        "npc": 14507
+      },
+      {
+        "id": 786,
+        "name": "High Priestess Mar'li",
+        "npc": 14510
+      },
+      {
+        "id": 787,
+        "name": "Bloodlord Mandokir",
+        "npc": 11382
+      },
+      {
+        "id": 788,
+        "name": "Edge of Madness",
+        "npc": 15082
+      },
+      {
+        "id": 789,
+        "name": "High Priest Thekal",
+        "npc": 14509
+      },
+      {
+        "id": 790,
+        "name": "Gahz'ranka",
+        "npc": 15114
+      },
+      {
+        "id": 791,
+        "name": "High Priestess Arlokk",
+        "npc": 14515
+      },
+      {
+        "id": 792,
+        "name": "Jin'do the Hexxer",
+        "npc": 11380
+      },
+      {
+        "id": 793,
+        "name": "Hakkar",
+        "npc": 14834
+      }
+    ]
+  },
+  "329": {
+    "bosses": [
+      {
+        "id": 473,
+        "name": "Hearthsinger Forresten",
+        "wing": "Stratholme - Main Gate",
+        "npc": 10558,
+        "display": 10482
+      },
+      {
+        "id": 474,
+        "name": "Timmy the Cruel",
+        "wing": "Stratholme - Main Gate",
+        "npc": 10808,
+        "display": 571
+      },
+      {
+        "id": 476,
+        "name": "Malor the Zealous",
+        "wing": "Stratholme - Main Gate",
+        "npc": 11032
+      },
+      {
+        "id": 475,
+        "name": "Cannon Master Willey",
+        "wing": "Stratholme - Main Gate",
+        "npc": 10997
+      },
+      {
+        "id": 477,
+        "name": "Archivist Galford",
+        "wing": "Stratholme - Main Gate",
+        "npc": 10811
+      },
+      {
+        "id": 478,
+        "name": "Balnazzar",
+        "wing": "Stratholme - Main Gate",
+        "npc": 10813
+      },
+      {
+        "id": 472,
+        "name": "The Unforgiven",
+        "wing": "Stratholme - Main Gate",
+        "npc": 10516,
+        "display": 10771
+      },
+      {
+        "id": 479,
+        "name": "Baroness Anastari",
+        "wing": "Stratholme - Service Entrance",
+        "npc": 10436,
+        "display": 10698
+      },
+      {
+        "id": 480,
+        "name": "Nerub'enkan",
+        "wing": "Stratholme - Service Entrance",
+        "npc": 10437,
+        "display": 9793
+      },
+      {
+        "id": 481,
+        "name": "Maleki the Pallid",
+        "wing": "Stratholme - Service Entrance",
+        "npc": 10438,
+        "display": 10546
+      },
+      {
+        "id": 482,
+        "name": "Magistrate Barthilas",
+        "wing": "Stratholme - Service Entrance",
+        "npc": 10435,
+        "display": 10433
+      },
+      {
+        "id": 483,
+        "name": "Ramstein the Gorger",
+        "wing": "Stratholme - Service Entrance",
+        "npc": 10439,
+        "display": 12818
+      },
+      {
+        "id": 484,
+        "name": "Baron Rivendare",
+        "wing": "Stratholme - Service Entrance",
+        "npc": 10440
+      },
+      {
+        "id": 2795,
+        "name": "Black Guard Swordsmith",
+        "wing": "Stratholme - Service Entrance",
+        "npc": 11121
+      },
+      {
+        "id": 2796,
+        "name": "Crimson Hammersmith",
+        "wing": "Stratholme - Main Gate",
+        "npc": 11120
+      },
+      {
+        "id": 2797,
+        "name": "Ezra Grimm",
+        "wing": "Stratholme - Main Gate",
+        "npc": 11058
+      },
+      {
+        "id": 2798,
+        "name": "Postmaster Malown",
+        "wing": "Stratholme - Main Gate",
+        "npc": 11143,
+        "display": 10669
+      },
+      {
+        "id": 2799,
+        "name": "Skul",
+        "wing": "Stratholme - Main Gate",
+        "rare": true,
+        "npc": 10393
+      },
+      {
+        "id": 2800,
+        "name": "Stonespine",
+        "wing": "Stratholme - Service Entrance",
+        "rare": true,
+        "npc": 10809
+      }
+    ],
+    "wings": [
+      {
+        "name": "Stratholme - Main Gate",
+        "short": "Strat Live",
+        "minLevel": 58,
+        "maxLevel": 60,
+        "subzones": [
+          "Crusader's Square",
+          "King's Square",
+          "Festival Lane",
+          "Market Row",
+          "The Scarlet Bastion",
+          "Elders' Square",
+          "Hall of Arms"
+        ]
+      },
+      {
+        "name": "Stratholme - Service Entrance",
+        "short": "Strat Undead",
+        "minLevel": 58,
+        "maxLevel": 60,
+        "subzones": [
+          "The Gauntlet",
+          "Slaughter Square",
+          "Slaughter House",
+          "Plaguewood",
+          "Service Entrance",
+          "The Hoard"
+        ]
+      }
+    ]
+  },
+  "349": {
+    "bosses": [
+      {
+        "id": 422,
+        "name": "Noxxion",
+        "wing": "Maraudon - Orange",
+        "npc": 13282,
+        "display": 11172
+      },
+      {
+        "id": 423,
+        "name": "Razorlash",
+        "wing": "Maraudon - Orange",
+        "npc": 12258,
+        "display": 12389
+      },
+      {
+        "id": 427,
+        "name": "Tinkerer Gizlock",
+        "wing": "Maraudon - Inner",
+        "npc": 13601,
+        "display": 7125
+      },
+      {
+        "id": 424,
+        "name": "Lord Vyletongue",
+        "wing": "Maraudon - Purple",
+        "npc": 12236,
+        "display": 12334
+      },
+      {
+        "id": 425,
+        "name": "Celebras the Cursed",
+        "wing": "Maraudon - Purple",
+        "npc": 12225,
+        "display": 12350
+      },
+      {
+        "id": 426,
+        "name": "Landslide",
+        "wing": "Maraudon - Inner",
+        "npc": 12203,
+        "display": 12293
+      },
+      {
+        "id": 428,
+        "name": "Rotgrip",
+        "wing": "Maraudon - Inner",
+        "npc": 13596,
+        "display": 13589
+      },
+      {
+        "id": 429,
+        "name": "Princess Theradras",
+        "wing": "Maraudon - Inner",
+        "npc": 12201,
+        "display": 12292
+      }
+    ],
+    "wings": [
+      {
+        "name": "Maraudon - Purple",
+        "short": "Mara Purple",
+        "minLevel": 46,
+        "maxLevel": 53,
+        "subzones": [
+          "Wicked Grotto",
+          "The Wicked Grotto"
+        ]
+      },
+      {
+        "name": "Maraudon - Orange",
+        "short": "Mara Orange",
+        "minLevel": 46,
+        "maxLevel": 53,
+        "subzones": [
+          "Foulspore Cavern"
+        ]
+      },
+      {
+        "name": "Maraudon - Inner",
+        "short": "Mara Princess",
+        "minLevel": 48,
+        "maxLevel": 55,
+        "subzones": [
+          "Earth Song Falls",
+          "Zaetar's Grave",
+          "Poison Falls"
+        ]
+      }
+    ],
+    "rares": [
+      {
+        "npc": 12257,
+        "name": "Meshlok the Harvester",
+        "wing": "Maraudon - Orange"
+      }
+    ]
+  },
+  "389": {
+    "bosses": [
+      {
+        "id": 2732,
+        "name": "Oggleflint",
+        "npc": 11517
+      },
+      {
+        "id": 2733,
+        "name": "Taragaman the Hungerer",
+        "npc": 11520
+      },
+      {
+        "id": 2734,
+        "name": "Jergosh the Invoker",
+        "npc": 11518
+      },
+      {
+        "id": 2735,
+        "name": "Bazzalan",
+        "npc": 11519
+      }
+    ]
+  },
+  "409": {
+    "bosses": [
+      {
+        "id": 663,
+        "name": "Lucifron",
+        "npc": 12118,
+        "display": 13031
+      },
+      {
+        "id": 664,
+        "name": "Magmadar",
+        "npc": 11982,
+        "display": 10193
+      },
+      {
+        "id": 665,
+        "name": "Gehennas",
+        "npc": 12259,
+        "display": 13030
+      },
+      {
+        "id": 666,
+        "name": "Garr",
+        "npc": 12057,
+        "display": 12110
+      },
+      {
+        "id": 667,
+        "name": "Shazzrah",
+        "npc": 12264,
+        "display": 13032
+      },
+      {
+        "id": 668,
+        "name": "Baron Geddon",
+        "npc": 12056,
+        "display": 12129
+      },
+      {
+        "id": 669,
+        "name": "Sulfuron Harbinger",
+        "npc": 12098,
+        "display": 13030
+      },
+      {
+        "id": 670,
+        "name": "Golemagg the Incinerator",
+        "npc": 11988,
+        "display": 11986
+      },
+      {
+        "id": 671,
+        "name": "Majordomo Executus",
+        "npc": 12018,
+        "display": 12029
+      },
+      {
+        "id": 672,
+        "name": "Ragnaros",
+        "npc": 11502,
+        "display": 11121
+      }
+    ]
+  },
+  "429": {
+    "separateWings": true,
+    "bosses": [
+      {
+        "id": 343,
+        "name": "Zevrim Thornhoof",
+        "wing": "Dire Maul - East",
+        "npc": 11490,
+        "display": 11335
+      },
+      {
+        "id": 344,
+        "name": "Hydrospawn",
+        "wing": "Dire Maul - East",
+        "npc": 13280,
+        "display": 5489
+      },
+      {
+        "id": 345,
+        "name": "Lethtendris",
+        "wing": "Dire Maul - East",
+        "npc": 14327
+      },
+      {
+        "id": 2792,
+        "name": "Pusillin",
+        "wing": "Dire Maul - East",
+        "npc": 14354
+      },
+      {
+        "id": 346,
+        "name": "Alzzin the Wildshaper",
+        "wing": "Dire Maul - East",
+        "npc": 11492,
+        "display": 14416
+      },
+      {
+        "id": 350,
+        "name": "Tendris Warpwood",
+        "wing": "Dire Maul - West",
+        "npc": 11489,
+        "display": 14383
+      },
+      {
+        "id": 347,
+        "name": "Illyanna Ravenoak",
+        "wing": "Dire Maul - West",
+        "npc": 11488,
+        "display": 11270
+      },
+      {
+        "id": 348,
+        "name": "Magister Kalendris",
+        "wing": "Dire Maul - West",
+        "npc": 11487,
+        "display": 14384
+      },
+      {
+        "id": 349,
+        "name": "Immol'thar",
+        "wing": "Dire Maul - West",
+        "npc": 11496,
+        "display": 14173
+      },
+      {
+        "id": 361,
+        "name": "Prince Tortheldrin",
+        "wing": "Dire Maul - West",
+        "npc": 11486,
+        "display": 11256
+      },
+      {
+        "id": 362,
+        "name": "Guard Mol'dar",
+        "wing": "Dire Maul - North",
+        "npc": 14326,
+        "display": 11561
+      },
+      {
+        "id": 363,
+        "name": "Stomper Kreeg",
+        "wing": "Dire Maul - North",
+        "npc": 14322,
+        "display": 11545
+      },
+      {
+        "id": 364,
+        "name": "Guard Fengus",
+        "wing": "Dire Maul - North",
+        "npc": 14321,
+        "display": 11561
+      },
+      {
+        "id": 365,
+        "name": "Guard Slip'kik",
+        "wing": "Dire Maul - North",
+        "npc": 14323,
+        "display": 11561
+      },
+      {
+        "id": 366,
+        "name": "Captain Kromcrush",
+        "wing": "Dire Maul - North",
+        "npc": 14325,
+        "display": 11564
+      },
+      {
+        "id": 367,
+        "name": "Cho'Rush the Observer",
+        "wing": "Dire Maul - North",
+        "npc": 14324,
+        "display": 11537
+      },
+      {
+        "id": 368,
+        "name": "King Gordok",
+        "wing": "Dire Maul - North",
+        "npc": 11501,
+        "display": 11583
+      },
+      {
+        "id": 2793,
+        "name": "Lord Hel'nurath",
+        "wing": "Dire Maul - West",
+        "npc": 14506
+      },
+      {
+        "id": 2794,
+        "name": "Tsu'zee",
+        "wing": "Dire Maul - West",
+        "rare": true,
+        "npc": 11467
+      }
+    ],
+    "wings": [
+      {
+        "name": "Dire Maul - East",
+        "short": "DM East",
+        "minLevel": 54,
+        "maxLevel": 60,
+        "subzones": [
+          "Warpwood Quarter",
+          "The Shrine of Eldretharr",
+          "Conservatory"
+        ]
+      },
+      {
+        "name": "Dire Maul - West",
+        "short": "DM West",
+        "minLevel": 56,
+        "maxLevel": 60,
+        "subzones": [
+          "Capital Gardens",
+          "Court of the Highborne",
+          "Prison of Immol'thar",
+          "The Athenaeum"
+        ]
+      },
+      {
+        "name": "Dire Maul - North",
+        "short": "DM North",
+        "minLevel": 56,
+        "maxLevel": 60,
+        "subzones": [
+          "Gordok Commons",
+          "Gordok's Seat"
+        ]
+      }
+    ]
+  },
+  "469": {
+    "bosses": [
+      {
+        "id": 610,
+        "name": "Razorgore the Untamed",
+        "npc": 12435,
+        "display": 10115
+      },
+      {
+        "id": 611,
+        "name": "Vaelastrasz the Corrupt",
+        "npc": 13020,
+        "display": 13992
+      },
+      {
+        "id": 612,
+        "name": "Broodlord Lashlayer",
+        "npc": 12017,
+        "display": 14308
+      },
+      {
+        "id": 613,
+        "name": "Firemaw",
+        "npc": 11983,
+        "display": 6377
+      },
+      {
+        "id": 614,
+        "name": "Ebonroc",
+        "npc": 14601,
+        "display": 6377
+      },
+      {
+        "id": 615,
+        "name": "Flamegor",
+        "npc": 11981,
+        "display": 6377
+      },
+      {
+        "id": 616,
+        "name": "Chromaggus",
+        "npc": 14020,
+        "display": 14367
+      },
+      {
+        "id": 617,
+        "name": "Nefarian",
+        "npc": 11583,
+        "display": 11380
+      }
+    ]
+  },
+  "509": {
+    "bosses": [
+      {
+        "id": 718,
+        "name": "Kurinnaxx",
+        "npc": 15348,
+        "display": 15742
+      },
+      {
+        "id": 719,
+        "name": "General Rajaxx",
+        "npc": 15341,
+        "display": 15376
+      },
+      {
+        "id": 720,
+        "name": "Moam",
+        "npc": 15340,
+        "display": 15392
+      },
+      {
+        "id": 721,
+        "name": "Buru the Gorger",
+        "npc": 15370,
+        "display": 15654
+      },
+      {
+        "id": 722,
+        "name": "Ayamiss the Hunter",
+        "npc": 15369,
+        "display": 15431
+      },
+      {
+        "id": 723,
+        "name": "Ossirian the Unscarred",
+        "npc": 15339,
+        "display": 15432
+      }
+    ]
+  },
+  "531": {
+    "bosses": [
+      {
+        "id": 709,
+        "name": "The Prophet Skeram",
+        "npc": 15263,
+        "display": 15345
+      },
+      {
+        "id": 710,
+        "name": "Silithid Royalty",
+        "npc": 15511,
+        "display": 15656
+      },
+      {
+        "id": 711,
+        "name": "Battleguard Sartura",
+        "npc": 15516,
+        "display": 15583
+      },
+      {
+        "id": 712,
+        "name": "Fankriss the Unyielding",
+        "npc": 15510,
+        "display": 15743
+      },
+      {
+        "id": 713,
+        "name": "Viscidus",
+        "npc": 15299,
+        "display": 15686
+      },
+      {
+        "id": 714,
+        "name": "Princess Huhuran",
+        "npc": 15509,
+        "display": 15739
+      },
+      {
+        "id": 715,
+        "name": "Twin Emperors",
+        "npc": 15276,
+        "display": 15778
+      },
+      {
+        "id": 716,
+        "name": "Ouro",
+        "npc": 15517,
+        "display": 15509
+      },
+      {
+        "id": 717,
+        "name": "C'thun",
+        "npc": 15727,
+        "display": 15556
+      }
+    ]
+  },
+  "533": {
+    "bosses": [
+      {
+        "id": 1107,
+        "name": "Anub'Rekhan",
+        "npc": 15956,
+        "display": 15931
+      },
+      {
+        "id": 1110,
+        "name": "Grand Widow Faerlina",
+        "npc": 15953,
+        "display": 15940
+      },
+      {
+        "id": 1116,
+        "name": "Maexxna",
+        "npc": 15952,
+        "display": 15928
+      },
+      {
+        "id": 1117,
+        "name": "Noth the Plaguebringer",
+        "npc": 15954,
+        "display": 16590
+      },
+      {
+        "id": 1112,
+        "name": "Heigan the Unclean",
+        "npc": 15936,
+        "display": 16309
+      },
+      {
+        "id": 1115,
+        "name": "Loatheb",
+        "npc": 16011,
+        "display": 16110
+      },
+      {
+        "id": 1113,
+        "name": "Instructor Razuvious",
+        "npc": 16061,
+        "display": 16582
+      },
+      {
+        "id": 1109,
+        "name": "Gothik the Harvester",
+        "npc": 16060,
+        "display": 16279
+      },
+      {
+        "id": 1121,
+        "name": "The Four Horsemen",
+        "npc": 16064,
+        "display": 10729
+      },
+      {
+        "id": 1118,
+        "name": "Patchwerk",
+        "npc": 16028,
+        "display": 16174
+      },
+      {
+        "id": 1111,
+        "name": "Grobbulus",
+        "npc": 15931,
+        "display": 16035
+      },
+      {
+        "id": 1108,
+        "name": "Gluth",
+        "npc": 15932,
+        "display": 16064
+      },
+      {
+        "id": 1120,
+        "name": "Thaddius",
+        "npc": 15928,
+        "display": 16137
+      },
+      {
+        "id": 1119,
+        "name": "Sapphiron",
+        "npc": 15989
+      },
+      {
+        "id": 1114,
+        "name": "Kel'Thuzad",
+        "npc": 15990,
+        "display": 15945
+      }
+    ],
+    "name": "Naxxramas",
+    "raid": true,
+    "minLevel": 60,
+    "maxLevel": 60
+  },
+  "2784": {
+    "bosses": [
+      {
+        "id": 3023,
+        "name": "Grimroot"
+      },
+      {
+        "id": 3028,
+        "name": "Destructor's Wraith"
+      },
+      {
+        "id": 3029,
+        "name": "Zilbagob"
+      },
+      {
+        "id": 3030,
+        "name": "Pyranis"
+      },
+      {
+        "id": 3024,
+        "name": "Diathorus the Seeker"
+      },
+      {
+        "id": 3031,
+        "name": "Hellscream's Phantom"
+      },
+      {
+        "id": 3080,
+        "name": "Azgaloth"
+      }
+    ],
+    "name": "Demon Fall Canyon",
+    "raid": false,
+    "minLevel": 55,
+    "maxLevel": 60
+  },
+  "2856": {
+    "bosses": [
+      {
+        "id": 3185,
+        "name": "Balnazzar",
+        "npc": 10813
+      },
+      {
+        "id": 3187,
+        "name": "Beatrix"
+      },
+      {
+        "id": 3196,
+        "name": "Beastmaster"
+      },
+      {
+        "id": 3186,
+        "name": "Solistrasza"
+      },
+      {
+        "id": 3197,
+        "name": "Mason"
+      },
+      {
+        "id": 3188,
+        "name": "Reborn Council"
+      },
+      {
+        "id": 3190,
+        "name": "Lillian Voss"
+      },
+      {
+        "id": 3189,
+        "name": "Caldoran"
+      }
+    ],
+    "name": "Scarlet Enclave",
+    "raid": true,
+    "minLevel": 60,
+    "maxLevel": 60
+  },
+  "2875": {
+    "bosses": [
+      {
+        "id": 3141,
+        "name": "Harbinger of Sin"
+      },
+      {
+        "id": 3146,
+        "name": "Creeping Malison"
+      },
+      {
+        "id": 3144,
+        "name": "Three Little Wolves"
+      },
+      {
+        "id": 3145,
+        "name": "Dark Rider"
+      },
+      {
+        "id": 3143,
+        "name": "Kharon"
+      },
+      {
+        "id": 3152,
+        "name": "Unk'omon"
+      },
+      {
+        "id": 3168,
+        "name": "Hans and Greta"
+      },
+      {
+        "id": 3169,
+        "name": "The Ugly Goblin"
+      },
+      {
+        "id": 3170,
+        "name": "Kaigy Maryla"
+      },
+      {
+        "id": 3171,
+        "name": "Sairuh Maryla"
+      },
+      {
+        "id": 3172,
+        "name": "Barian Maryla"
+      }
+    ],
+    "name": "Karazhan Crypts",
+    "raid": false,
+    "minLevel": 60,
+    "maxLevel": 60
+  },
+  "2959": {
+    "bosses": [
+      {
+        "id": 3298,
+        "name": "Arcane Anomaly"
+      },
+      {
+        "id": 3299,
+        "name": "Fel Ancient"
+      },
+      {
+        "id": 3300,
+        "name": "Mana Devourer"
+      },
+      {
+        "id": 3301,
+        "name": "Mana Elemental"
+      },
+      {
+        "id": 3302,
+        "name": "Unstable Sentinel"
+      },
+      {
+        "id": 3310,
+        "name": "Lyn the Ignored"
+      },
+      {
+        "id": 3311,
+        "name": "Atrexis the Grave Knight"
+      },
+      {
+        "id": 3312,
+        "name": "Mana Wraith"
+      },
+      {
+        "id": 3303,
+        "name": "Shade of the Archmage",
+        "npc": 246020
+      }
+    ]
+  },
+  "2970": {
+    "bosses": [
+      {
+        "id": 3474,
+        "name": "Zul'Alai"
+      },
+      {
+        "id": 3475,
+        "name": "Var'Taka"
+      },
+      {
+        "id": 3476,
+        "name": "Captain Dreadrise"
+      },
+      {
+        "id": 3478,
+        "name": "Deathless Guardians"
+      },
+      {
+        "id": 3511,
+        "name": "Primeval Elemental"
+      },
+      {
+        "id": 3479,
+        "name": "Min'loth the Serpent",
+        "npc": 260243
+      }
+    ]
+  },
+  "2974": {
+    "bosses": [
+      {
+        "id": 3315,
+        "name": "Withermaw"
+      },
+      {
+        "id": 3316,
+        "name": "Impaan the Imprisoner"
+      },
+      {
+        "id": 3327,
+        "name": "Elder Shaman Bloodmane"
+      },
+      {
+        "id": 3322,
+        "name": "Bonesnout the Unbroken"
+      },
+      {
+        "id": 3334,
+        "name": "Varrox Bleakhoof",
+        "npc": 247234
+      },
+      {
+        "id": 3323,
+        "name": "Blackmaw Behemoth"
+      },
+      {
+        "id": 3336,
+        "name": "Unbound Spirit"
+      }
+    ]
+  },
+  "2994": {
+    "bosses": [
+      {
+        "id": 3403,
+        "name": "Overseer Wrex"
+      },
+      {
+        "id": 3410,
+        "name": "Tidemistress Ca'zass"
+      },
+      {
+        "id": 3418,
+        "name": "Katerina the Cleaner"
+      },
+      {
+        "id": 3415,
+        "name": "The Questioner"
+      },
+      {
+        "id": 3409,
+        "name": "Blazeroar",
+        "npc": 255702
+      }
+    ]
+  },
+  "2998": {
+    "bosses": [
+      {
+        "id": 3480,
+        "name": "Saltspine"
+      },
+      {
+        "id": 3481,
+        "name": "Shadetooth"
+      },
+      {
+        "id": 3644,
+        "name": "Highland Horror"
+      },
+      {
+        "id": 3482,
+        "name": "Relic Guardian",
+        "npc": 260326
+      }
+    ]
+  },
+  "2999": {
+    "bosses": [
+      {
+        "id": 3353,
+        "name": "Witherfang"
+      },
+      {
+        "id": 3357,
+        "name": "The Abandoned"
+      },
+      {
+        "id": 3355,
+        "name": "The Butcher"
+      },
+      {
+        "id": 3408,
+        "name": "Lordaeron Captain"
+      },
+      {
+        "id": 3411,
+        "name": "Viktor the Vile"
+      },
+      {
+        "id": 3412,
+        "name": "Bjork"
+      },
+      {
+        "id": 3354,
+        "name": "Rath'mael",
+        "npc": 250657
+      }
+    ]
+  },
+  "3001": {
+    "bosses": [
+      {
+        "id": 3498,
+        "name": "Titanosaur"
+      },
+      {
+        "id": 3499,
+        "name": "Ravasaur Hunters"
+      },
+      {
+        "id": 3500,
+        "name": "Thunderhoof"
+      },
+      {
+        "id": 3501,
+        "name": "Venomridge"
+      },
+      {
+        "id": 3507,
+        "name": "Direhorn Matriarch"
+      },
+      {
+        "id": 3503,
+        "name": "Cinder"
+      },
+      {
+        "id": 3504,
+        "name": "King Op"
+      },
+      {
+        "id": 3597,
+        "name": "Snowtalon"
+      },
+      {
+        "id": 3505,
+        "name": "Bolt"
+      },
+      {
+        "id": 3600,
+        "name": "Vitrix"
+      },
+      {
+        "id": 3502,
+        "name": "Nanaya",
+        "npc": 261809
+      }
+    ]
+  },
+  "3039": {
+    "bosses": [
+      {
+        "id": 3450,
+        "name": "Slavecrusher Grox"
+      },
+      {
+        "id": 3452,
+        "name": "Twilight Commander Zarmok"
+      },
+      {
+        "id": 3453,
+        "name": "Handler Ashka"
+      },
+      {
+        "id": 3449,
+        "name": "Nar'gurk"
+      },
+      {
+        "id": 3451,
+        "name": "Overseer Mugg"
+      }
+    ]
+  },
+  "3065": {
+    "bosses": [
+      {
+        "id": 3493,
+        "name": "Faldrim Anvilmar"
+      },
+      {
+        "id": 3495,
+        "name": "Infurnus"
+      },
+      {
+        "id": 3494,
+        "name": "Plunder"
+      },
+      {
+        "id": 3496,
+        "name": "Durgen Dirgehammer"
+      }
+    ]
+  },
+  "3109": {
+    "bosses": [],
+    "name": "Manor Mistmantle",
+    "raid": false,
+    "minLevel": 20,
+    "maxLevel": 30
+  }
+}
