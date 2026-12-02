@@ -1,14 +1,12 @@
 local _, ns = ...
 
-local floor, max, min, format = math.floor, math.max, math.min, string.format
+local floor, max, format = math.floor, math.max, string.format
 
 local PIC_W, PIC_H, GRID_W, GRID_H, CELL = 1002, 668, 4, 3, 256
-local WORLD = 17066.67
 local OPENMAP_ART = "Interface\\AddOns\\OpenMap\\Media\\Textures\\Forever\\"
 local ART = { drawn = OPENMAP_ART .. "MapDungeonDrawn\\", minimap = OPENMAP_ART .. "MapDungeonMinimap\\" }
 local PICK_H, PICK_GAP, ROW_H, HEAD_H, NOTE_H = 22, 6, 24, 28, 22
-local PLOT_H, PLOT_PAD, GRID = 190, 16, 40
-local PIN, DOT = 17, 6
+local PIN = 17
 local SHADE, TINT = 0.34, 0.62
 
 local function OpenMapLoaded()
@@ -24,16 +22,6 @@ local function Source(fl, i)
     if tile == nil then return nil end
     if fl.kind == "blizzard" then return tile end
     return ART[fl.kind] .. tile
-end
-
-local function OnFloor(fl, x, y)
-    local yards = fl.yards
-    if not yards then return nil end
-    local across = yards[3]
-    local px = ((WORLD - y / 10) - yards[1]) / across
-    local py = ((WORLD - x / 10) - yards[2]) / (across * PIC_H / PIC_W)
-    if px < 0 or px > 1 or py < 0 or py > 1 then return nil end
-    return px, py
 end
 
 --- The Map tab, width wide. :Set(id, data, record) draws it and returns its height; OnHeight(h) is called when a click
@@ -91,11 +79,6 @@ function ns.DungeonMap(parent, ui, width)
         end)
         return f
     end)
-    local dots = ui.Pool(function()
-        local d = Dot(pic, T.accentSoft, 0.8, "OVERLAY", 1)
-        d:SetSize(DOT, DOT)
-        return d
-    end)
 
     local picks = ui.Pool(function()
         local b = CreateFrame("Button", nil, panel)
@@ -117,29 +100,6 @@ function ns.DungeonMap(parent, ui, width)
     end)
 
     local noPic = Text(panel, 13, T.muted)
-    local info = Text(panel, 12, T.muted)
-
-    local plot = CreateFrame("Frame", nil, panel)
-    plot:SetSize(width, PLOT_H)
-    Fill(plot, T.panel, 1, "BACKGROUND"):SetAllPoints()
-    for gx = GRID, width - 1, GRID do
-        local t = Fill(plot, T.fg, 0.035, "BACKGROUND", 1)
-        t:SetPoint("TOPLEFT", gx, 0)
-        t:SetSize(1, PLOT_H)
-    end
-    for gy = GRID, PLOT_H - 1, GRID do
-        local t = Fill(plot, T.fg, 0.035, "BACKGROUND", 1)
-        t:SetPoint("TOPLEFT", 0, -gy)
-        t:SetSize(width, 1)
-    end
-    Border(plot, T.line)
-    local span = Text(plot, 11.5, T.muted, "RIGHT")
-    span:SetPoint("BOTTOMRIGHT", -8, 6)
-    local plotDots = ui.Pool(function()
-        local d = Dot(plot, T.accentSoft, 0.8, "OVERLAY")
-        d:SetSize(DOT, DOT)
-        return d
-    end)
 
     local head = Text(panel, 16, T.fg, "LEFT", "display")
     head:SetText("Bosses")
@@ -163,28 +123,6 @@ function ns.DungeonMap(parent, ui, width)
         r.name:SetPoint("RIGHT", -240, 0)
         return r
     end)
-
-    local function DrawPlot(places)
-        plotDots.Reset()
-        local minX, maxX, minY, maxY
-        for k = 1, #places - 3, 4 do
-            local x, y = places[k + 1] / 10, places[k + 2] / 10
-            minX, maxX = min(minX or x, x), max(maxX or x, x)
-            minY, maxY = min(minY or y, y), max(maxY or y, y)
-        end
-        local spanY, spanX = maxY - minY, maxX - minX
-        local iw, ih = width - 2 * PLOT_PAD, PLOT_H - 2 * PLOT_PAD
-        local s = min(iw / max(spanY, 20), ih / max(spanX, 20))
-        local ox, oy = PLOT_PAD + (iw - spanY * s) / 2, PLOT_PAD + (ih - spanX * s) / 2
-        for k = 1, #places - 3, 4 do
-            local d = plotDots.Get()
-            d:ClearAllPoints()
-            d:SetPoint("CENTER", plot, "TOPLEFT", ox + (maxY - places[k + 2] / 10) * s,
-                -(oy + (maxX - places[k + 1] / 10) * s))
-        end
-        plotDots.Finish()
-        span:SetText(format("%d x %d yd", floor(spanY + 0.5), floor(spanX + 0.5)))
-    end
 
     function panel:Layout()
         local floors = data and data.floors or {}
@@ -227,11 +165,7 @@ function ns.DungeonMap(parent, ui, width)
         end
         picks.Finish()
 
-        local places = rec and rec.places
-        local count = type(places) == "table" and floor(#places / 4) or 0
         pins.Reset()
-        dots.Reset()
-        local onFloor = 0
         pic:SetShown(fl ~= nil)
         noPic:SetShown(fl == nil)
         if fl then
@@ -255,17 +189,6 @@ function ns.DungeonMap(parent, ui, width)
                     pin.name = boss and boss.name
                 end
             end
-            if fl.yards and count > 0 then
-                for k = 1, #places - 3, 4 do
-                    local px, py = OnFloor(fl, places[k + 1], places[k + 2])
-                    if px then
-                        onFloor = onFloor + 1
-                        local d = dots.Get()
-                        d:ClearAllPoints()
-                        d:SetPoint("CENTER", pic, "TOPLEFT", px * width, -py * PH)
-                    end
-                end
-            end
             y = y + PH + 8
         else
             noPic:ClearAllPoints()
@@ -274,27 +197,6 @@ function ns.DungeonMap(parent, ui, width)
             y = y + NOTE_H
         end
         pins.Finish()
-        dots.Finish()
-
-        local plotted = count > 0 and not (fl and fl.yards)
-        info:ClearAllPoints()
-        info:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
-        if count == 0 then
-            info:SetText("No kill places recorded yet")
-        elseif plotted then
-            info:SetText(format("Kill places: %d, drawn to scale in yards%s", count,
-                fl and ", as this floor has no map position" or ""))
-        else
-            info:SetText(format("Kill places on this floor: %d of %d", onFloor, count))
-        end
-        y = y + NOTE_H
-        plot:SetShown(plotted)
-        if plotted then
-            plot:ClearAllPoints()
-            plot:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
-            DrawPlot(places)
-            y = y + PLOT_H + 12
-        end
 
         rows.Reset()
         local bosses = data and data.bosses or {}

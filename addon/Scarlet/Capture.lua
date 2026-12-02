@@ -533,20 +533,9 @@ local function PlayerKill(guid, by)
         token and Str(UnitFactionGroup(token)) or "")
 end
 
-local function EmitKillPlace(id)
-    if not insideInstance or type(id) ~= "number" then return end
-    local x, y, _, z = WorldPos()
-    if type(x) ~= "number" or type(y) ~= "number" then return end
-    local px, py = floor(x * 10 + 0.5), floor(y * 10 + 0.5)
-    local pz = type(z) == "number" and floor(z * 10 + 0.5) or nil
-    Emit("KP", id, insideInstance, px, py, pz or "")
-    ns.Dg.Place(id, px, py, pz)
-end
-
 local function EmitKill(id, by, guid)
     local key = ns.CorpseKey(guid)
     if key then Emit("K", id, by, key) else Emit("K", id, by) end
-    EmitKillPlace(id)
     if type(id) == "number" then ns.Dg.Kill(id, names[id]) else ns.Dg.KillCount() end
     if ns.Farm then ns.Farm.Kill(id, by) end
 end

@@ -68,7 +68,6 @@
 ---@field npcs table<integer, integer>? kills by npc id
 ---@field nm table<integer, string>? names by npc id
 ---@field loot table<integer, integer>? counts by item id, first reads of corpses and objects only
----@field places integer[]? npc id, x, y, z for each kill, oldest first; x, y, z are world yards times 10, z 0 when none
 ---@field recent DungeonRun[]? newest first
 
 ---@class DungeonRareEntry
@@ -92,7 +91,7 @@ local tinsert, tremove = table.insert, table.remove
 local GetTime = GetTime
 local Plain = ns.Plain
 
-local INSTANCES, BOSSES, NPCS, LOOT, PLACES, RECENT = 80, 40, 300, 300, 400, 8
+local INSTANCES, BOSSES, NPCS, LOOT, RECENT = 80, 40, 300, 300, 8
 local RECOVERED, RARES, SUBZONES = 80, 24, 24
 local SAME_KILL_SECS = 5
 local FULL_SHARE = 0.75
@@ -556,18 +555,6 @@ function Dg.KillCount()
     Bank()
     Touch()
     run.mk = (run.mk or 0) + 1
-end
-
---- KP: where you stood when it died.
-function Dg.Place(npcID, x, y, z)
-    local rec = Current()
-    if not rec then return end
-    Touch()
-    local places = Table(rec, "places")
-    while #places > (PLACES - 1) * 4 do
-        for _ = 1, 4 do tremove(places, 1) end
-    end
-    places[#places + 1], places[#places + 2], places[#places + 3], places[#places + 4] = npcID, x, y, z or 0
 end
 
 --- A rare spawn was targeted or seen. npc and name are nil when the client withheld them.
