@@ -197,6 +197,7 @@ local function Quality(id, link)
     qualityDone[id] = true
     Emit("IQ", id, q)
 end
+ns.Quality = Quality
 
 -- Loot messages ------------------------------------------------------------------------
 -- The client's format strings (GlobalStrings) become Lua patterns here, so this works in

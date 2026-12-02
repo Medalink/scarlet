@@ -24,6 +24,7 @@ local floor = math.floor
 local concat = table.concat
 local Emit, Plain = ns.Emit, ns.Plain
 local ItemName, NpcID = ns.ItemName, ns.NpcID
+local ParseItemLink, GearLine, GearTip = ns.ParseItemLink, ns.GearLine, ns.GearTip
 
 local AH = C_AuctionHouse
 local ITEM = C_Item
@@ -776,32 +777,22 @@ end
 
 local gear, gearReady, gearDue = {}, false, false
 
-local function Parse(link)
-    link = Str(link)
-    local payload = link and link:match("item:([^|]*)")
-    if not payload then return end
-    local p = {}
-    for v in (payload .. ":"):gmatch("([^:]*):") do p[#p + 1] = v end
-    local id = tonumber(p[1])
-    if not id then return end
-    local gems = {}
-    for i = 3, 6 do
-        local g = tonumber(p[i])
-        if g and g > 0 then gems[#gems + 1] = g end
-    end
-    return id, tonumber(p[2]) or 0, concat(gems, ",")
-end
-
 local function GearScan(silent)
     for slot = 1, 19 do
-        local id, ench, gems = Parse(Call(_G.GetInventoryItemLink, "player", slot))
+        local link = Call(_G.GetInventoryItemLink, "player", slot)
+        local id, ench, gems = ParseItemLink(link)
         local was = gear[slot]
+        if silent then
+            local named = id or Num(Call(_G.GetInventoryItemID, "player", slot))
+            if named and named ~= 0 then GearLine(slot, named, link) end
+        end
         if id and was and was.id == id and not silent and (was.ench ~= ench or was.gems ~= gems) then
             ItemName(id)
             for g in gems:gmatch("%d+") do ItemName(tonumber(g)) end
             Emit("EN", slot, id, ench, gems, was.ench, was.gems)
         end
         gear[slot] = id and { id = id, ench = ench, gems = gems } or nil
+        if id then GearTip(slot, id, link) end
     end
 end
 

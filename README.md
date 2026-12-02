@@ -14,7 +14,7 @@ and best times for your guild.
   control taken, damage and healing meters, boss encounters, where in an instance each kill happened, duels and PvP kills.
 - **Progress:** experience by source (kills, quests, exploring) and level, levels and time per level, quests from
   accept to turn-in, reputation, skills, talents, achievements and Legacy points.
-- **Items and gold:** loot by corpse and by roll, what party members looted, gear changes, crafting, vendor and
+- **Items and gold:** loot by corpse and by roll, what party members looted, gear changes and the worn gear with its tooltips, crafting, vendor and
   auction house sales, mail, trades, repairs, and every copper earned and spent.
 - **People:** groups and how long you played with each person, the players you meet, guild and friends counts.
 - **The world:** creatures you see with their level and type, vendor stock, trainer lists, item facts.

@@ -675,22 +675,30 @@ local function CleanTip(text)
     return text
 end
 
-local function ItemTip(id)
-    local TT = C_TooltipInfo
-    if not TT or not TT.GetHyperlink then return end
-    local ok, data = pcall(TT.GetHyperlink, "item:" .. id)
+local function Pattern(fmt)
+    if type(fmt) ~= "string" then return end
+    fmt = fmt:gsub("%%%d?%$?s", "\001"):gsub("%%%d?%$?d", "\002")
+    fmt = fmt:gsub("([%(%)%.%+%-%*%?%[%]%^%$%%])", "%%%1")
+    fmt = fmt:gsub("\001", "(.+)"):gsub("\002", "(%%d+)")
+    return "^" .. fmt .. "$"
+end
+
+local ItemTip
+do
+local function TipText(fn, maxLines, maxChars, skip, ...)
+    local ok, data = pcall(fn, ...)
     if not ok or type(data) ~= "table" or not Plain(data) or type(data.lines) ~= "table" or not Plain(data.lines) then
         return
     end
     local out, chars = {}, 0
-    for i = 1, math.min(#data.lines, TIP_LINES) do
+    for i = 1, math.min(#data.lines, maxLines) do
         local line = data.lines[i]
         if type(line) == "table" and Plain(line) then
             for _, side in ipairs({ line.leftText, line.rightText }) do
                 local t = Str(side)
                 if t then
                     t = CleanTip(t)
-                    if t ~= "" and chars + #t <= TIP_CHARS then
+                    if t ~= "" and chars + #t <= maxChars and not (skip and t:match(skip)) then
                         out[#out + 1] = t
                         chars = chars + #t
                     end
@@ -698,7 +706,17 @@ local function ItemTip(id)
             end
         end
     end
-    if #out > 0 then Emit("IT", id, table.concat(out, " | ")) end
+    if #out > 0 then return table.concat(out, " | ") end
+end
+
+ns.TipText = TipText
+
+ItemTip = function(id)
+    local TT = C_TooltipInfo
+    if not TT or not TT.GetHyperlink then return end
+    local text = TipText(TT.GetHyperlink, TIP_LINES, TIP_CHARS, nil, "item:" .. id)
+    if text then Emit("IT", id, text) end
+end
 end
 
 local function ItemInfo(id)
@@ -851,6 +869,56 @@ local function ItemName(id)
         end
     end
     ItemInfo(id) -- after IN, so the II line has a name
+end
+
+do
+local GEAR_TIP_LINES, GEAR_TIP_CHARS = 24, 1200
+local gearNamed, gearTipped = {}, {}
+local DURABILITY = Pattern(_G.DURABILITY_TEMPLATE)
+
+local function ParseItemLink(link)
+    link = Str(link)
+    local payload = link and link:match("item:([^|]*)")
+    if not payload then return end
+    local p = {}
+    for v in (payload .. ":"):gmatch("([^:]*):") do p[#p + 1] = v end
+    local id = tonumber(p[1])
+    if not id then return end
+    local gems = {}
+    for i = 3, 6 do
+        local g = tonumber(p[i])
+        if g and g > 0 then gems[#gems + 1] = g end
+    end
+    return id, tonumber(p[2]) or 0, table.concat(gems, ",")
+end
+
+local function GearLine(slot, id, link, forced)
+    if not forced and id ~= 0 and gearNamed[slot] == id then return end
+    gearNamed[slot] = id ~= 0 and id or nil
+    if id == 0 then
+        gearTipped[slot] = nil
+        Emit("G", slot, 0, "", "", "", "", "")
+        return
+    end
+    local _, ench, gems = ParseItemLink(link)
+    local suffix, bonus, upgrade = LinkVariant(link)
+    ItemName(id)
+    for g in (gems or ""):gmatch("%d+") do ItemName(tonumber(g)) end
+    Emit("G", slot, id, suffix, bonus, upgrade, ench or "", gems or "")
+    if ns.Quality then ns.Quality(id, link) end
+end
+
+local function GearTip(slot, id, link)
+    local key = Str(link) or tostring(id)
+    if gearTipped[slot] == key then return end
+    gearTipped[slot] = key
+    local TT = C_TooltipInfo
+    if not TT or not TT.GetInventoryItem then return end
+    local text = ns.TipText(TT.GetInventoryItem, GEAR_TIP_LINES, GEAR_TIP_CHARS, DURABILITY, "player", slot)
+    if text then Emit("GT", slot, id, text) end
+end
+
+ns.ParseItemLink, ns.GearLine, ns.GearTip = ParseItemLink, GearLine, GearTip
 end
 
 -- Shared with the domain files loaded after this one (Combat.lua).
@@ -1605,9 +1673,12 @@ function H.QUEST_TURNED_IN(questID, xp, money)
 end
 
 function H.PLAYER_EQUIPMENT_CHANGED(slot)
+    if not Plain(slot) or type(slot) ~= "number" then return end
     local id = _G.GetInventoryItemID and _G.GetInventoryItemID("player", slot)
-    ItemName(id)
-    Emit("G", slot, id or 0, LinkVariant(_G.GetInventoryItemLink and _G.GetInventoryItemLink("player", slot)))
+    local link = _G.GetInventoryItemLink and _G.GetInventoryItemLink("player", slot)
+    id = Plain(id) and tonumber(id) or 0
+    ns.GearLine(slot, id, link, true)
+    if id ~= 0 then ns.GearTip(slot, id, link) end
 end
 
 -- alreadyEarned: the client re-announces account achievements this character
@@ -1616,15 +1687,6 @@ function H.ACHIEVEMENT_EARNED(id, alreadyEarned)
     if Plain(alreadyEarned) and alreadyEarned then return end
     Emit("AC", id)
     Add("achievements")
-end
-
--- Turns a client format string like "Your skill in %s has increased to %d." into a Lua pattern.
-local function Pattern(fmt)
-    if type(fmt) ~= "string" then return end
-    fmt = fmt:gsub("%%%d?%$?s", "\001"):gsub("%%%d?%$?d", "\002")
-    fmt = fmt:gsub("([%(%)%.%+%-%*%?%[%]%^%$%%])", "%%%1")
-    fmt = fmt:gsub("\001", "(.+)"):gsub("\002", "(%%d+)")
-    return "^" .. fmt .. "$"
 end
 
 local SKILL_UP = Pattern(SKILL_RANK_UP)
