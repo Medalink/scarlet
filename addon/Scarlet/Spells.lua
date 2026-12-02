@@ -168,7 +168,7 @@ local function Missing(a, b)
     return ids
 end
 
-local queued, due = false, false
+local queued = false
 local Scan
 
 local function Soon(delay)
@@ -203,10 +203,9 @@ function Scan()
     local s = Store()
     if not s or not SB then return end
     if InCombatLockdown() then
-        due = true
+        ns.Defer("Spells:book", Soon)
         return
     end
-    due = false
     local ids, vals = ReadPlayer()
     if not ids then return Retry() end
     -- A book that comes back smaller than the last one, or with ranks the last read had now
@@ -257,8 +256,9 @@ H.UNIT_PET = function() Soon(3) end
 -- combat.
 
 local BAR_SLOTS = 72
-local barQueued, barDue = false, false
+local barQueued = false
 local pushed = {}
+local BarSoon
 
 local function Action(slot)
     if not Call(ACTION.HasAction, slot) then return end
@@ -274,10 +274,9 @@ local function BarScan()
     local s = Store()
     if not s or not ACTION then return end
     if InCombatLockdown() then
-        barDue = true
+        ns.Defer("Spells:bar", BarSoon)
         return
     end
-    barDue = false
     local bar = ns.char.bar
     local first = not bar.done
     local slots = bar.slots
@@ -305,15 +304,10 @@ local function BarScan()
     for k in pairs(pushed) do pushed[k] = nil end
 end
 
-local function BarSoon()
+function BarSoon()
     if barQueued or not started then return end
     barQueued = true
     C_Timer.After(4, BarScan)
-end
-
-function H.PLAYER_REGEN_ENABLED()
-    if due then Soon(3) end
-    if barDue then BarSoon() end
 end
 
 function H.ACTIONBAR_SLOT_CHANGED(slot)
