@@ -227,33 +227,27 @@ local function Totals(kind)
     seen[kind] = true
 end
 
-local dirty, queued, due = {}, false, false
+local dirty, queued = {}, false
+local Dirty
 
 local function Run()
     queued = false
-    if InCombatLockdown() or inBattle then
-        due = true
+    if InCombatLockdown() then
+        ns.Defer("Collections", Dirty)
         return
     end
-    due = false
+    if inBattle then return end
     for kind in pairs(dirty) do
         dirty[kind] = nil
         Totals(kind)
     end
 end
 
-local function Dirty(...)
+function Dirty(...)
     for i = 1, select("#", ...) do dirty[(select(i, ...))] = true end
     if queued or not started then return end
     queued = true
     C_Timer.After(4, Run)
-end
-
-function H.PLAYER_REGEN_ENABLED()
-    if due and not queued then
-        queued = true
-        C_Timer.After(4, Run)
-    end
 end
 
 -- Items collected ----------------------------------------------------------------------
