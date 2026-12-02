@@ -5,9 +5,10 @@
 //   node tools/guardrails/check.mjs [file.lua ...]
 //
 // forever-api     A global Forever lacks although it documents a C_ function of that name (forever-lacks.txt, built
-//                 by forever-lacks.mjs). Calling, aliasing, storing, `_G.X`, `_G["X"]` and `hooksecurefunc("X", ...)`
-//                 count. Allowed: a test of the global (`if X then`, `not X`, `X == nil`, `type(X)`) and a local or
-//                 parameter of that name declared earlier in the file.
+//                 by forever-lacks.mjs). Calling, aliasing (`local X = X` too), storing, `_G.X`, `_G["X"]`,
+//                 `hooksecurefunc("X", ...)` and `hooksecurefunc(_G, "X", ...)` count. Allowed: a test of the global
+//                 (`if X then`, `not X`, `X == nil`, `type(X)`), a table key, and a local or parameter of that name
+//                 declared in an earlier statement of the file.
 // regen-deferral  PLAYER_REGEN_ENABLED registered to run work after combat; ns.Defer is the one way to wait for combat
 //                 to end. Registration is a RegisterEvent/RegisterUnitEvent argument, a handler-table key (ns.Listen
 //                 registers every key), or the event name stored anywhere else. A file that registers
@@ -19,7 +20,7 @@
 // Blind spots: a local declared anywhere earlier in the file counts, whatever its scope; names built at runtime
 // (`_G[name]`, "PLAYER_REGEN_" .. x) are not seen; a file with one frame tracking combat and another deferring passes.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,8 +29,21 @@ const ROOT = path.resolve(HERE, "..", "..");
 const CHECKS = new Set(["forever-api", "regen-deferral"]);
 const TAG = /^guardrails-allow:/;
 const TAG_FULL = /^guardrails-allow:\s+([\w-]+)(?:\s+until\s+(\d{4}-\d{2}-\d{2}))?\s+by\s+([^:]+?):\s*(\S.*)$/;
-const TEST_NEXT = new Set(["then", "==", "~="]);
 const UNREGISTER = new Set(["UnregisterEvent", "IsEventRegistered"]);
+const BINARY = ["..", "+", "-", "*", "/", "%", "^", "==", "~=", "<", ">", "<=", ">=", ".", ":", ","];
+const OPENS = new Map([["(", 1], ["{", 1], ["[", 1], [")", -1], ["}", -1], ["]", -1]]);
+const BLOCKS = new Map([["function", 1], ["if", 1], ["do", 1], ["repeat", 1], ["end", -1], ["until", -1]]);
+
+const isOp = (tok, ...values) => tok?.t === "op" && values.includes(tok.v);
+const isName = (tok, ...values) => tok?.t === "name" && values.includes(tok.v);
+const depthOf = (tok) => (tok.t === "op" ? OPENS.get(tok.v) : tok.t === "name" ? BLOCKS.get(tok.v) : 0) ?? 0;
+const continuesAfter = (tok) => isOp(tok, ...BINARY, "=", "#") || isName(tok, "and", "or", "not");
+const continuesBefore = (tok) => tok.t === "str" || isOp(tok, ...BINARY, "[", "{") || isName(tok, "and", "or");
+
+function validDate(day) {
+  const at = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day;
+}
 
 function lacks() {
   const out = new Map();
@@ -86,13 +100,21 @@ export function lex(src) {
       }
     }
     if (c === '"' || c === "'") {
+      const at = line;
       let j = i + 1;
       let v = "";
       while (j < src.length && src[j] !== c && src[j] !== "\n") {
-        if (src[j] === "\\") { v += src[j + 1] ?? ""; j += 2; } else { v += src[j]; j++; }
+        if (src[j] === "\\") {
+          if (src[j + 1] === "\n") line++;
+          v += src[j + 1] ?? "";
+          j += 2;
+        } else {
+          v += src[j];
+          j++;
+        }
       }
-      tokens.push({ t: "str", v, line });
-      i = j + 1;
+      tokens.push({ t: "str", v, line: at });
+      i = src[j] === "\n" ? j : j + 1;
       continue;
     }
     const name = /^[A-Za-z_]\w*/.exec(src.slice(i, i + 256));
@@ -111,7 +133,7 @@ function tags(file, comments, problems, today) {
   for (const c of comments) {
     if (!TAG.test(c.text)) continue;
     const m = TAG_FULL.exec(c.text);
-    if (!m || !CHECKS.has(m[1])) {
+    if (!m || !CHECKS.has(m[1]) || (m[2] && !validDate(m[2]))) {
       problems.push(`${file}:${c.line}: [tag] write it as "guardrails-allow: <${[...CHECKS].join("|")}> [until YYYY-MM-DD] by <approver>: <reason>"`);
       continue;
     }
@@ -134,41 +156,76 @@ function excused(byLine, line, check) {
 
 function foreverApi(tokens, missing, report) {
   const locals = new Set();
-  const declare = (k) => {
-    for (; k < tokens.length && tokens[k].t === "name"; k += 2) {
-      locals.add(tokens[k].v);
-      if (tokens[k + 1]?.v !== ",") break;
+  const pending = [];
+  const open = [];
+  const declared = (k) => {
+    const names = [];
+    while (tokens[k]?.t === "name") {
+      names.push(tokens[k].v);
+      if (!isOp(tokens[k + 1], ",")) return { names, next: k + 1 };
+      k += 2;
     }
+    return { names, next: k };
   };
+  const hooked = (k) => (isOp(tokens[k - 1], "(") && isName(tokens[k - 2], "hooksecurefunc"))
+    || (isOp(tokens[k - 1], ",") && isName(tokens[k - 2], "_G") && isOp(tokens[k - 3], "(")
+      && isName(tokens[k - 4], "hooksecurefunc"));
   for (let k = 0; k < tokens.length; k++) {
     const tok = tokens[k];
     const prev = tokens[k - 1];
-    if (tok.v === "local" && tok.t === "name") {
-      declare(tokens[k + 1]?.v === "function" ? k + 2 : k + 1);
+    for (let p = pending.length - 1; p >= 0; p--) {
+      const entry = pending[p];
+      const ends = isOp(tok, ";") || (tok.line > prev.line && !continuesAfter(prev) && !continuesBefore(tok));
+      if (entry.depth === 0 && ends) {
+        for (const n of entry.names) locals.add(n);
+        pending.splice(p, 1);
+      } else {
+        entry.depth += depthOf(tok);
+      }
+    }
+    if (tok.t === "op" && OPENS.get(tok.v) === 1) open.push(tok.v);
+    else if (tok.t === "op" && OPENS.get(tok.v) === -1) open.pop();
+    if (isName(tok, "local")) {
+      if (isName(tokens[k + 1], "function")) {
+        if (tokens[k + 2]?.t === "name") locals.add(tokens[k + 2].v);
+        continue;
+      }
+      const { names, next } = declared(k + 1);
+      if (!isOp(tokens[next], "=")) {
+        for (const n of names) locals.add(n);
+        continue;
+      }
+      pending.push({ names, depth: 0 });
+      k = next;
       continue;
     }
-    if (tok.v === "for" && tok.t === "name") { declare(k + 1); continue; }
-    if (tok.v === "function" && tok.t === "name") {
+    if (isName(tok, "for")) {
+      for (const n of declared(k + 1).names) locals.add(n);
+      continue;
+    }
+    if (isName(tok, "function")) {
       let j = k + 1;
-      while (j < tokens.length && tokens[j].v !== "(") j++;
-      for (j++; j < tokens.length && tokens[j].v !== ")"; j++) if (tokens[j].t === "name") locals.add(tokens[j].v);
+      while (j < tokens.length && !isOp(tokens[j], "(")) j++;
+      for (j++; j < tokens.length && !isOp(tokens[j], ")"); j++) if (tokens[j].t === "name") locals.add(tokens[j].v);
       continue;
     }
     let name;
     let start = k;
     let end = k;
     if (tok.t === "name" && missing.has(tok.v) && !locals.has(tok.v)) {
-      if (prev?.v === "." || prev?.v === ":") {
-        if (!(prev.v === "." && tokens[k - 2]?.v === "_G")) continue;
+      if (isOp(prev, ".", ":")) {
+        if (!(isOp(prev, ".") && isName(tokens[k - 2], "_G"))) continue;
         start = k - 2;
+      } else if (open.at(-1) === "{" && isOp(prev, "{", ",", ";") && isOp(tokens[k + 1], "=")) {
+        continue;
       }
       name = tok.v;
     } else if (tok.t === "str" && missing.has(tok.v)) {
-      if (prev?.v === "(" && tokens[k - 2]?.v === "hooksecurefunc") {
-        report(tok.line, `hooksecurefunc("${tok.v}") hooks a global Forever lacks; hook ${missing.get(tok.v)[0]}.${tok.v}`);
+      if (hooked(k)) {
+        report(tok.line, `hooksecurefunc hooks ${tok.v}, a global Forever lacks; hook ${missing.get(tok.v)[0]}.${tok.v}`);
         continue;
       }
-      if (!(prev?.v === "[" && tokens[k - 2]?.v === "_G" && tokens[k + 1]?.v === "]")) continue;
+      if (!(isOp(prev, "[") && isName(tokens[k - 2], "_G") && isOp(tokens[k + 1], "]"))) continue;
       name = tok.v;
       start = k - 2;
       end = k + 1;
@@ -176,8 +233,10 @@ function foreverApi(tokens, missing, report) {
     if (!name) continue;
     const before = tokens[start - 1];
     const after = tokens[end + 1];
-    const test = TEST_NEXT.has(after?.v) || before?.v === "not" || (before?.v === "(" && tokens[start - 2]?.v === "type")
-      || ((before?.v === "if" || before?.v === "elseif") && (after?.v === "and" || after?.v === "or"));
+    const called = after?.t === "str" || isOp(after, "(", ".", ":", "[", "{");
+    const test = !called && (isName(after, "then") || isOp(after, "==", "~=") || isName(before, "not")
+      || (isOp(before, "(") && isName(tokens[start - 2], "type"))
+      || (isName(before, "if", "elseif") && isName(after, "and", "or")));
     if (test) continue;
     report(tok.line, `${name} does not exist on Forever; call ${missing.get(name).map((ns) => `${ns}.${name}`).join(" or ")}`);
   }
@@ -191,8 +250,8 @@ function regenSites(tokens, event) {
     const prev = tokens[k - 1];
     const next = tokens[k + 1];
     if (tok.t === "str") {
-      if (prev?.v === "==" || prev?.v === "~=" || next?.v === "==" || next?.v === "~=") continue;
-      if (prev?.v === "(" && UNREGISTER.has(tokens[k - 2]?.v)) continue;
+      if (isOp(prev, "==", "~=") || isOp(next, "==", "~=")) continue;
+      if (isOp(prev, "(") && tokens[k - 2]?.t === "name" && UNREGISTER.has(tokens[k - 2].v)) continue;
     }
     sites.push(tok.line);
   }
@@ -233,7 +292,7 @@ export function check(files, today = new Date().toISOString().slice(0, 10)) {
   return problems;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const given = process.argv.slice(2);
   const files = given.length ? given.map((f) => path.resolve(f)) : luaFiles(path.join(ROOT, "addon"));
   const problems = check(files);
