@@ -1733,6 +1733,10 @@ if DoEmote then hooksecurefunc("DoEmote", OnEmote) end
 
 local function EnsureLogging()
     if not ns.opt.combatLog or not LoggingCombat or InCombatLockdown() then return end
+    local creaturePlacesInLog = C_CVar and Pack(C_CVar.GetCVar, "advancedCombatLogging")
+    if creaturePlacesInLog and Str(creaturePlacesInLog[2]) == "0" then
+        pcall(C_CVar.SetCVar, "advancedCombatLogging", "1")
+    end
     if not LoggingCombat() then
         LoggingCombat(true)
         Emit("LG", 1)
