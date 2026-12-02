@@ -390,7 +390,7 @@ end
 local function ItemIcon(itemID)
     if not itemID then return QUESTION_ICON end
     local api = _G.C_Item
-    return Call(api and api.GetItemIconByID, itemID) or Call(_G.GetItemIcon, itemID) or QUESTION_ICON
+    return Call(api and api.GetItemIconByID, itemID) or QUESTION_ICON
 end
 
 local function FormatRow(ui, row)
@@ -857,7 +857,7 @@ local function Lifetime()
 end
 
 local function ItemCount(itemID)
-    local fn = (_G.C_Item and _G.C_Item.GetItemCount) or _G.GetItemCount
+    local fn = _G.C_Item and _G.C_Item.GetItemCount
     local n = Num(Call(fn, itemID, false))
     return n and max(0, floor(n)) or 0
 end
