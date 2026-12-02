@@ -371,12 +371,26 @@ H.ZONE_CHANGED_INDOORS = Zone
 
 local names, named = {}, {}
 
-local function NpcID(guid)
-    if not Plain(guid) or type(guid) ~= "string" then return "?" end
-    local kind, _, _, _, _, id = strsplit("-", guid)
-    if kind == "Creature" or kind == "Vehicle" then return tonumber(id) or "?" end
-    if kind == "Player" then return "p" end
-    return kind or "?"
+local NpcID
+do
+    local memo, held, MEMO_CAP = {}, 0, 2048
+    function NpcID(guid)
+        if not Plain(guid) or type(guid) ~= "string" then return "?" end
+        local id = memo[guid]
+        if id then return id end
+        local kind, _, _, _, _, tail = strsplit("-", guid)
+        if kind == "Creature" or kind == "Vehicle" then
+            id = tonumber(tail) or "?"
+        elseif kind == "Player" then
+            id = "p"
+        else
+            id = kind or "?"
+        end
+        if held >= MEMO_CAP then wipe(memo) held = 0 end
+        memo[guid] = id
+        held = held + 1
+        return id
+    end
 end
 
 local Sighted -- defined below, once the small readers exist
@@ -765,20 +779,22 @@ local function LinkVariant(link)
     if not Str(link) then return "", "", "" end
     local body = link:match("|Hitem:([^|]+)") or link:match("^item:([^|]+)")
     if not body then return "", "", "" end
-    local f = { strsplit(":", body) }
-    local suffix = tonumber(f[7])
-    local bonus = {}
-    local n = tonumber(f[13]) or 0
-    for i = 1, math.min(n, 12) do
-        local b = tonumber(f[13 + i])
-        if b then bonus[#bonus + 1] = b end
+    local _, _, _, _, _, _, sfx, _, _, _, _, _, count, rest = strsplit(":", body, 14)
+    local suffix = tonumber(sfx)
+    local bonus
+    for _ = 1, math.min(tonumber(count) or 0, 12) do
+        if not rest then break end
+        local piece
+        piece, rest = strsplit(":", rest, 2)
+        local b = tonumber(piece)
+        if b then bonus = bonus and (bonus .. "," .. b) or tostring(b) end
     end
     local upgrade = ""
-    if #bonus > 0 and C_Item and C_Item.GetItemUpgradeInfo then
+    if bonus and C_Item and C_Item.GetItemUpgradeInfo then
         local ok, info = pcall(C_Item.GetItemUpgradeInfo, link)
         if ok and type(info) == "table" and Plain(info) then upgrade = Num(info.currentLevel) or "" end
     end
-    return suffix and suffix ~= 0 and suffix or "", table.concat(bonus, ","), upgrade
+    return suffix and suffix ~= 0 and suffix or "", bonus or "", upgrade
 end
 
 -- Creature sightings: NS <npcID> <level> <classification> <creatureType> <typeID> <family> <familyID>
@@ -1142,7 +1158,7 @@ end
 -- c profession window: reagents used and items made). Moves inside the
 -- bags net to zero and write nothing.
 
-local bagCounts, bagScratch = {}, {}
+local bagCounts, Bag = {}, { per = {}, dirty = {}, delta = {}, dirtyN = 0 }
 local bankScratch = {}
 local bagsReady = false
 local where, whereUntil
@@ -1156,20 +1172,34 @@ end
 local BAG_INDEX = _G.Enum and _G.Enum.BagIndex
 local LAST_BAG = math.max(NUM_BAG_SLOTS or 4, BAG_INDEX and BAG_INDEX.ReagentBag or 0)
 
-local function CountBags(out)
-    wipe(out)
-    for bag = 0, LAST_BAG do
-        local slots = C_Container.GetContainerNumSlots(bag) or 0
-        for slot = 1, slots do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info then
-                local id, n = info.itemID, info.stackCount
-                if Plain(id) and Plain(n) and id then out[id] = (out[id] or 0) + (n or 1) end
-            end
+function Bag.Read(bag, out)
+    local slots = C_Container.GetContainerNumSlots(bag) or 0
+    for slot = 1, slots do
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        if info then
+            local id, n = info.itemID, info.stackCount
+            if Plain(id) and Plain(n) and id then out[id] = (out[id] or 0) + (n or 1) end
         end
     end
 end
+
+local function CountBags(out)
+    wipe(out)
+    for bag = 0, LAST_BAG do Bag.Read(bag, out) end
+end
 ns.CountBags = CountBags
+
+function Bag.Snapshot()
+    wipe(bagCounts)
+    for bag = 0, LAST_BAG do
+        local per = Bag.per[bag]
+        if per then wipe(per) else per = {}; Bag.per[bag] = per end
+        Bag.Read(bag, per)
+        for id, n in pairs(per) do bagCounts[id] = (bagCounts[id] or 0) + n end
+    end
+    wipe(Bag.dirty)
+    Bag.dirtyN = 0
+end
 
 local SOUL_SHARD = 6265
 local STOCK = { SOUL_SHARD }
@@ -1264,18 +1294,51 @@ local function ReadBank()
     bankSig = nil
 end
 
+function H.BAG_UPDATE(bag)
+    if Plain(bag) and type(bag) == "number" and bag >= 0 and bag <= LAST_BAG and not Bag.dirty[bag] then
+        Bag.dirty[bag] = true
+        Bag.dirtyN = Bag.dirtyN + 1
+    end
+end
+
+function Bag.Recount()
+    wipe(Bag.delta)
+    if Bag.dirtyN == 0 then
+        for bag = 0, LAST_BAG do Bag.dirty[bag] = true end
+    end
+    for bag in pairs(Bag.dirty) do
+        local per = Bag.per[bag]
+        if per then
+            for id, n in pairs(per) do Bag.delta[id] = (Bag.delta[id] or 0) - n end
+            wipe(per)
+        else
+            per = {}
+            Bag.per[bag] = per
+        end
+        Bag.Read(bag, per)
+        for id, n in pairs(per) do Bag.delta[id] = (Bag.delta[id] or 0) + n end
+    end
+    wipe(Bag.dirty)
+    Bag.dirtyN = 0
+end
+
 function H.BAG_UPDATE_DELAYED()
     if not bagsReady then
-        CountBags(bagCounts)
+        Bag.Snapshot()
         bagsReady = true
         return
     end
-    CountBags(bagScratch)
+    Bag.Recount()
+    for id, d in pairs(Bag.delta) do
+        if d ~= 0 then
+            local held = (bagCounts[id] or 0) + d
+            bagCounts[id] = held > 0 and held or nil
+        end
+    end
     if whereUntil and GetTime() > whereUntil then where, whereUntil = nil, nil end
     local ctx = where or ""
-    for id, n in pairs(bagScratch) do
-        local d = n - (bagCounts[id] or 0)
-        if d ~= 0 then
+    for id, d in pairs(Bag.delta) do
+        if d ~= 0 and bagCounts[id] then
             ItemName(id)
             if ctx == "v" then
                 Emit("I", id, d, ctx, VendorNpc(), d < 0 and SellPrice(id) or "")
@@ -1285,18 +1348,17 @@ function H.BAG_UPDATE_DELAYED()
             if d < 0 and ctx == "v" then Add("sold", -d) end
         end
     end
-    for id, n in pairs(bagCounts) do
-        if not bagScratch[id] then
+    for id, d in pairs(Bag.delta) do
+        if d ~= 0 and not bagCounts[id] then
             ItemName(id)
             if ctx == "v" then
-                Emit("I", id, -n, ctx, VendorNpc(), SellPrice(id))
-                Add("sold", n)
+                Emit("I", id, d, ctx, VendorNpc(), SellPrice(id))
+                Add("sold", -d)
             else
-                Emit("I", id, -n, ctx)
+                Emit("I", id, d, ctx)
             end
         end
     end
-    bagCounts, bagScratch = bagScratch, bagCounts
     if stocked then SaveStock() else Restock() end
     if bankOpen then ReadBank() end
 end
@@ -1390,7 +1452,6 @@ function H.PLAYER_REGEN_ENABLED()
         TimerOff("combat")
     end
     if auraStale then AuraScan() end
-    ns.SealIfPending()
 end
 
 local encStart
@@ -1459,7 +1520,7 @@ local lastXP, lastMax, lastMoney
 -- source within XP_WINDOW seconds is used once; a quest or discovery wins over a kill. source k
 -- kill (id the npcID), q quest (id the questID), e discovery, o none found.
 local XP_WAIT, XP_WINDOW = 0.8, 1.5
-local xpSources, xpPending = {}, {}
+local xpSources, xpPending = {}, { armed = false }
 
 function ns.XPSource(kind, id)
     xpSources[#xpSources + 1] = { kind = kind, id = id, t = GetTime() }
@@ -1492,6 +1553,21 @@ local function FlushXP(p)
     while xpPending[1] and xpPending[1].done do table.remove(xpPending, 1) end
 end
 
+function xpPending.Due()
+    xpPending.armed = false
+    local p = xpPending[1]
+    while p do
+        local left = p.t + XP_WAIT - GetTime()
+        if left > 0.001 then
+            xpPending.armed = true
+            C_Timer.After(left, xpPending.Due)
+            return
+        end
+        if p.done then table.remove(xpPending, 1) else FlushXP(p) end
+        p = xpPending[1]
+    end
+end
+
 -- Registered only while the character levels (ns.Cap in Core.lua); at max level the client's bar is empty.
 function H.PLAYER_XP_UPDATE()
     local cur, max = UnitXP("player"), UnitXPMax("player")
@@ -1506,7 +1582,10 @@ function H.PLAYER_XP_UPDATE()
             Add("xp", gain)
             local p = { t = GetTime(), gain = gain, cur = cur, max = max }
             xpPending[#xpPending + 1] = p
-            C_Timer.After(XP_WAIT, function() FlushXP(p) end)
+            if not xpPending.armed then
+                xpPending.armed = true
+                C_Timer.After(XP_WAIT, xpPending.Due)
+            end
         end
     end
     lastXP, lastMax = cur, max
@@ -1609,7 +1688,9 @@ for _, key in ipairs({ "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_P
     "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED_SELF_MULTIPLE" }) do
     local fmt = _G[key]
     local prefix = type(fmt) == "string" and fmt:match("^(.-)%%")
-    if prefix and prefix ~= "" then LOOT_PREFIXES[#LOOT_PREFIXES + 1] = prefix end
+    if prefix and prefix ~= "" then
+        LOOT_PREFIXES[#LOOT_PREFIXES + 1] = "^" .. prefix:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+    end
 end
 
 -- Items bought, taken from the bank or mail, traded, won at auction or crafted
@@ -1621,8 +1702,7 @@ function H.CHAT_MSG_LOOT(text)
     if whereUntil and GetTime() > whereUntil then where, whereUntil = nil, nil end
     if where and NOT_LOOT[where] then return end
     for i = 1, #LOOT_PREFIXES do
-        local prefix = LOOT_PREFIXES[i]
-        if text:sub(1, #prefix) == prefix then
+        if text:find(LOOT_PREFIXES[i]) then
             local id = tonumber(text:match("|Hitem:(%d+)"))
             if not id then return end
             local count = tonumber(text:match("|h|rx(%d+)")) or 1
@@ -1998,7 +2078,7 @@ function H.PLAYER_ENTERING_WORLD(_, isReloadingUi)
         AuraScan(true)
         wasResting = IsResting()
         if Plain(wasResting) then Emit("RS", wasResting and 1 or 0) end
-        CountBags(bagCounts)
+        Bag.Snapshot()
         bagsReady = true
         Restock()
     end
@@ -2032,7 +2112,7 @@ function H.PLAYER_LOGOUT()
     if ns.WriteLogoutSystem then ns.WriteLogoutSystem() end
     Emit("ES")
     if ns.sessionG then Add("tracked", GetTime() - ns.sessionG) end
-    ns.Seal(true)
+    ns.Seal()
     if ns.db then
         ns.db.resume = rowT and { c = ns.charKey, at = time(), g = GetTime(), row = rowT, o = sessionStart,
             last = lastBefore, recap = Recap.Suspend(), feats = ns.Feats and ns.Feats.Suspend() or nil,

@@ -402,7 +402,7 @@ local function Counters(from)
     return out
 end
 
-local function Compose(row, counters, st, now, withOwn)
+local function Compose(row, counters, st, now, withOwn, keep)
     local zones = {}
     for i = 1, #st.zones do
         local z = st.zones[i]
@@ -412,23 +412,30 @@ local function Compose(row, counters, st, now, withOwn)
     local miles = ((counters.foot or 0) + (counters.walk or 0) + (counters.mount or 0) + (counters.swim or 0)) / 1760
     local title, rule = Recap.Title({ l0 = row.l0, l1 = row.l1, zone = zone, dungeon = inst, runs = row.r,
         quests = row.q, kills = row.k, miles = miles, zones = #zones, played = row.p })
-    local xp, combat = {}, {}
-    for i = 1, st.buckets do xp[i], combat[i] = floor(st.xp[i]), floor(st.combat[i]) end
-    local moments = {}
-    for i = 1, #st.moments do
-        local m = st.moments[i]
-        moments[i] = { at = floor(m.at), kind = m.kind, text = m.text, feat = m.feat, tier = m.tier }
+    local buckets, moments, levels, route
+    if keep then
+        buckets, moments, levels, route = keep.buckets, keep.moments, keep.levels, keep.route
+    else
+        local xp, combat = {}, {}
+        for i = 1, st.buckets do xp[i], combat[i] = floor(st.xp[i]), floor(st.combat[i]) end
+        buckets = { secs = st.secs, xp = xp, combat = combat }
+        moments = {}
+        for i = 1, #st.moments do
+            local m = st.moments[i]
+            moments[i] = { at = floor(m.at), kind = m.kind, text = m.text, feat = m.feat, tier = m.tier }
+        end
+        levels = {}
+        for i = 1, #st.levels do levels[i] = { level = st.levels[i].level, at = floor(st.levels[i].at) } end
+        route = Route(st)
     end
-    local levels = {}
-    for i = 1, #st.levels do levels[i] = { level = st.levels[i].level, at = floor(st.levels[i].at) } end
     local bests, own = {}, nil
     if withOwn then bests, own = Compare(row) end
     return {
         v = 1, character = ns.charKey, class = Class(), start = row.t, ["end"] = floor(st.wall + now),
         played = floor(row.p or 0), level = { row.l0, row.l1 }, zone = zone, title = { rule = rule, text = title },
         xp = { kills = row.xk or 0, dungeons = row.xd or 0, quests = row.xq or 0, explore = row.xe or 0, other = row.xo or 0 },
-        runs = row.r or 0, counters = counters, buckets = { secs = st.secs, xp = xp, combat = combat }, zones = zones,
-        levels = levels, moments = moments, route = Route(st), feats = { earned = {}, near = {} },
+        runs = row.r or 0, counters = counters, buckets = buckets, zones = zones,
+        levels = levels, moments = moments, route = route, feats = { earned = {}, near = {} },
         bests = bests, own = own, gold = { earned = row.g or 0, spent = row.s or 0 },
     }
 end
@@ -452,7 +459,8 @@ function Recap.View()
     local row = ns.Ov.Whole()
     if not row then return nil end
     local now = GetTime() - st.g0
-    local recap = Compose(row, Counters(ns.sess), st, now, true)
+    local keep = view and view.stamp == stamp and view.recap or nil
+    local recap = Compose(row, Counters(ns.sess), st, now, true, keep)
     if ns.Feats and ns.Feats.Changes then recap.feats = ns.Feats.Changes() end
     view = { stamp = stamp, at = floor(GetTime()), recap = recap }
     return recap

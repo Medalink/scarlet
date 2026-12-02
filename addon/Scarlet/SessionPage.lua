@@ -1,6 +1,6 @@
 local _, ns = ...
 
-local floor, max, min, format = math.floor, math.max, math.min, string.format
+local floor, max, min, abs, format = math.floor, math.max, math.min, math.abs, string.format
 
 local TAB_ROW = 34
 local PAGE_W, HERO_H, ROUTE_W, ROUTE_H = 655, 116, 180, 114
@@ -58,6 +58,12 @@ function ns.SessionPage(parent, ui)
     current = page
     local tab = "this"
     local drawn
+    local fresh = { sheet = 0, buckets = 0, strip = 0, span = 0, minute = 0 }
+    local memo = {}
+    local function ForgetDrawn()
+        for k, v in pairs(fresh) do memo[k] = v end
+    end
+    ForgetDrawn()
 
     local function Outline(f)
         local edge = CreateFrame("Frame", nil, f)
@@ -221,6 +227,9 @@ function ns.SessionPage(parent, ui)
     end
 
     local function DrawSpark(recap)
+        local key = recap.buckets or false
+        if memo.buckets == key then return end
+        memo.buckets = key
         local xp = recap.buckets and recap.buckets.xp
         local n = xp and #xp or 0
         spark:SetShown(true)
@@ -276,7 +285,19 @@ function ns.SessionPage(parent, ui)
         DrawSpark(recap)
     end
 
-    local function Draw(recap)
+    local STRIP_INNER = PAGE_W - 24
+
+    local function DrawStrip(recap)
+        local key = recap.buckets or false
+        local span = max(60, (recap["end"] or recap.start) - recap.start)
+        local minute = floor((recap.start + span) / 60)
+        if memo.strip == key and memo.minute == minute and abs(span - memo.span) * STRIP_INNER / span < 0.5 then return end
+        memo.strip, memo.span, memo.minute = key, span, minute
+        strip:Set(recap)
+    end
+
+    local function Draw(recap, live)
+        if not live then ForgetDrawn() end
         local c, played = recap.counters or {}, recap.played or 0
         local xp = Total(recap.xp or {})
         local xph = Rate(xp, played)
@@ -294,8 +315,12 @@ function ns.SessionPage(parent, ui)
         local jumps = Count(c.jumps or 0, "jump")
         tiles[4]:Set("Distance", ui.Distance(yards),
             yards > 0 and format("%s  ·  %d%% foot", jumps, floor(onFoot / yards * 100 + 0.5)) or jumps)
-        strip:Set(recap)
-        route:Set(recap.route and recap.route.sheet)
+        DrawStrip(recap)
+        local sheet = recap.route and recap.route.sheet or false
+        if memo.sheet ~= sheet then
+            memo.sheet = sheet
+            route:Set(sheet or nil)
+        end
         DrawFeats(recap)
         local rows = {}
         local function Add(label, secs, color)
@@ -336,7 +361,7 @@ function ns.SessionPage(parent, ui)
         started:SetText(format("Started %s · %s", ns.DayTime(recap.start), Duration(played)))
     end
 
-    local function Show(recap, none)
+    local function Show(recap, none, live)
         drawn = recap
         local on = recap ~= nil
         for _, f in ipairs({ hero, grid, strip }) do f:SetShown(on) end
@@ -356,7 +381,7 @@ function ns.SessionPage(parent, ui)
         travel:Show()
         combat:Show()
         combatLine:Show()
-        Draw(recap)
+        Draw(recap, live)
     end
 
     local combatView = CreateFrame("Frame", nil, page)
@@ -547,6 +572,7 @@ function ns.SessionPage(parent, ui)
     function page:Open(key, recap)
         if not SESSION_TABS[key] then return end
         tab = key
+        ForgetDrawn()
         tabs:Select(key, true)
         view:SetShown(key == "this" or key == "last")
         combatView:SetShown(key == "combat")
@@ -572,7 +598,7 @@ function ns.SessionPage(parent, ui)
     function page:Refresh()
         if tab == "this" then
             local recap = ns.Recap.View()
-            if recap ~= drawn then Show(recap, "Not recording yet.") end
+            if recap ~= drawn then Show(recap, "Not recording yet.", true) end
         elseif tab == "combat" then
             DrawCombat()
         elseif tab == "log" then

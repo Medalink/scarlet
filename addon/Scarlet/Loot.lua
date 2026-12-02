@@ -11,6 +11,7 @@
 local _, ns = ...
 
 local type, pcall, pairs, ipairs, tonumber, tostring = type, pcall, pairs, ipairs, tonumber, tostring
+local find, match = string.find, string.match
 local Emit, Plain, ItemName = ns.Emit, ns.Plain, ns.ItemName
 
 local frame = CreateFrame("Frame")
@@ -261,30 +262,52 @@ local function Build(key)
         return "\1" .. kind .. "\2"
     end)
     if n == 0 then return end
+    local lit = ""
+    for piece in marked:gsub("\1[sd]\2", "\1"):gmatch("[^\1]+") do
+        if #piece > #lit then lit = piece end
+    end
     marked = marked:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
     marked = marked:gsub("\1s\2", "(.-)"):gsub("\1d\2", "(%%d+)")
-    return "^" .. marked .. "$", order
+    return "^" .. marked .. "$", order, lit
 end
 
 local COMPILED = {}
 for _, spec in ipairs(SPECS) do
-    local pattern, order = Build(spec[1])
+    local pattern, order, lit = Build(spec[1])
     if pattern then
-        COMPILED[#COMPILED + 1] = { pattern = pattern, order = order, kind = spec[2], roles = spec[3], rtype = spec[4] }
+        COMPILED[#COMPILED + 1] = { pattern = pattern, order = order, lit = lit, kind = spec[2], roles = spec[3],
+            rtype = spec[4] }
     end
 end
 
 local function Parse(text)
     for i = 1, #COMPILED do
         local c = COMPILED[i]
-        local caps = { text:match(c.pattern) }
-        if caps[1] ~= nil then
-            local v = {}
-            for j = 1, #caps do
-                local role = c.roles[c.order[j]]
-                if role then v[role] = caps[j] end
+        if find(text, c.lit, 1, true) then
+            local order, roles = c.order, c.roles
+            if #order <= 3 then
+                local c1, c2, c3 = match(text, c.pattern)
+                if c1 ~= nil then
+                    local v = {}
+                    local role = roles[order[1]]
+                    if role then v[role] = c1 end
+                    role = order[2] and roles[order[2]]
+                    if role and c2 ~= nil then v[role] = c2 end
+                    role = order[3] and roles[order[3]]
+                    if role and c3 ~= nil then v[role] = c3 end
+                    return c, v
+                end
+            else
+                local caps = { match(text, c.pattern) }
+                if caps[1] ~= nil then
+                    local v = {}
+                    for j = 1, #caps do
+                        local role = roles[order[j]]
+                        if role then v[role] = caps[j] end
+                    end
+                    return c, v
+                end
             end
-            return c, v
         end
     end
 end

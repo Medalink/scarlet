@@ -10,8 +10,7 @@ local GetTime, time = GetTime, time
 local issecretvalue = issecretvalue or function(_) return false end
 
 local FORMAT_VERSION = 1
-local CHUNK_LINES = 1000      -- seal after this many lines, once out of combat
-local HARD_LINES = 4000       -- seal even in combat past this many
+local CHUNK_LINES = 1000
 local BUDGET_BYTES = 8000000  -- oldest chunks are dropped past this much payload
 local WARN_BYTES = 6000000    -- warn in chat that an export is due
 local LIVE_LINES = 40
@@ -42,7 +41,7 @@ local db, chunks
 local buf, bufN = {}, 0
 local parts = {}
 local chunkT, lastG
-local pendingSeal = false
+local sealQueued, storedBytes, bufDt = false, 0, 0
 local live, liveHead = {}, 0
 
 --- Hands an error that was caught or came from a coroutine to the client's error handler. Errors.lua replaces it.
@@ -212,8 +211,7 @@ function Cap.OnChange(fn)
 end
 
 local function Prune()
-    local total = 0
-    for i = 1, #chunks do total = total + #chunks[i].z end
+    local total = storedBytes
     local drop = 0
     while total > BUDGET_BYTES and drop < #chunks - 1 do
         drop = drop + 1
@@ -224,6 +222,7 @@ local function Prune()
         db.gaps = db.gaps or {}
         db.gaps[#db.gaps + 1] = { from = chunks[1].q, to = chunks[drop].q, at = time() }
         for _ = 1, drop do table.remove(chunks, 1) end
+        storedBytes = total
     end
     if total > WARN_BYTES and not db.warned then
         db.warned = true
@@ -247,24 +246,58 @@ end
 -- Shared with Addons.lua, whose chunks are compressed the same way.
 ns.Encode = Encode
 
-function ns.Seal(force)
-    if bufN == 0 or not db then return end
-    if not force and InCombatLockdown() and bufN < HARD_LINES then
-        pendingSeal = true
-        return
-    end
-    pendingSeal = false
-    local enc, z = ns.Encode(concat(buf, "\n", 1, bufN))
+local function Store(text, count)
+    local enc, z = ns.Encode(text)
     db.seq = db.seq + 1
-    chunks[#chunks + 1] = { q = db.seq, c = ns.charKey or "?", s = ns.session or 0, t = chunkT, n = bufN, e = enc, z = z }
-    wipe(buf)
-    bufN, chunkT = 0, nil
-    db.bufT, db.bufC, db.bufS = nil, nil, nil
+    chunks[#chunks + 1] = { q = db.seq, c = ns.charKey or "?", s = ns.session or 0, t = chunkT, n = count, e = enc, z = z }
+    storedBytes = storedBytes + #z
+end
+
+local function LineDt(line)
+    local dt, at = 0, 1
+    local b = strbyte(line, at)
+    while b and b >= 48 and b <= 57 do
+        dt = dt * 10 + (b - 48)
+        at = at + 1
+        b = strbyte(line, at)
+    end
+    return dt
+end
+
+local function SealHead(count)
+    Store(concat(buf, "\n", 1, count), count)
+    local rest = bufN - count
+    if rest > 0 then
+        local kept = 0
+        for i = count + 1, bufN do kept = kept + LineDt(buf[i]) end
+        local first = buf[count + 1]
+        buf[1] = (bufDt - kept + LineDt(first)) .. first:sub((find(first, "\t", 1, true)))
+        for i = 2, rest do buf[i] = buf[count + i] end
+        for i = rest + 1, bufN do buf[i] = nil end
+        bufN = rest
+    else
+        wipe(buf)
+        bufN, chunkT, bufDt = 0, nil, 0
+        db.bufT, db.bufC, db.bufS = nil, nil, nil
+    end
     Prune()
 end
 
-function ns.SealIfPending()
-    if pendingSeal then ns.Seal() end
+local function Drain()
+    sealQueued = false
+    if not db then return end
+    if bufN >= CHUNK_LINES then ns.Seal(CHUNK_LINES) end
+    if bufN >= CHUNK_LINES then
+        sealQueued = true
+        C_Timer.After(0, Drain)
+    end
+end
+
+--- Seals up to limit buffered lines (or all buffered lines) into one chunk now.
+function ns.Seal(limit)
+    if bufN == 0 or not db then return end
+    local count = type(limit) == "number" and limit < bufN and limit or bufN
+    SealHead(count)
 end
 
 local taps = {}
@@ -288,6 +321,7 @@ function ns.Emit(code, ...)
     local dt = floor((now - lastG) * 100 + 0.5)
     if dt < 0 then dt = 0 end
     lastG = lastG + dt / 100
+    bufDt = bufDt + dt
     parts[1], parts[2] = dt, code
     local n = select("#", ...)
     for i = 1, n do parts[i + 2] = Field((select(i, ...))) end
@@ -303,7 +337,10 @@ function ns.Emit(code, ...)
             xpcall(list[i], ns.Report, unpack(parts, 3, n + 2))
         end
     end
-    if bufN >= CHUNK_LINES then ns.Seal() end
+    if bufN >= CHUNK_LINES and not sealQueued then
+        sealQueued = true
+        C_Timer.After(0, Drain)
+    end
 end
 
 -- Newest first, for the Live page.
@@ -333,9 +370,7 @@ function ns.Pending()
 end
 
 function ns.StoredChunks()
-    local bytes = 0
-    for i = 1, #chunks do bytes = bytes + #chunks[i].z end
-    return #chunks, bytes
+    return #chunks, storedBytes
 end
 
 function ns.InitDB()
@@ -350,6 +385,8 @@ function ns.InitDB()
         if db.opt[k] == nil then db.opt[k] = v end
     end
     chunks = db.chunks
+    storedBytes = 0
+    for i = 1, #chunks do storedBytes = storedBytes + #chunks[i].z end
     ns.db = db
     ns.opt = db.opt
     -- A buffer left by the last session (reload, disconnect, or an addon
@@ -360,6 +397,7 @@ function ns.InitDB()
         db.seq = db.seq + 1
         chunks[#chunks + 1] = { q = db.seq, c = db.bufC or "?", s = db.bufS or 0, t = db.bufT, n = #db.buf,
             e = enc, z = z, r = 1 }
+        storedBytes = storedBytes + #z
         Prune()
     end
     db.buf = buf
@@ -1186,7 +1224,7 @@ function Perf.Report()
 
     out[#out + 1] = ""
     out[#out + 1] = "not timed: C_Timer callbacks, hooks on game functions, the Addons and Map event frames. "
-        .. "Core:Seal and Core:Encode are inside the handler that sealed and are left out of the total. "
+        .. "Core:Seal and Core:Encode are timed separately and left out of the handler total. "
         .. "Tickers and the map update are timed only when they started after profiling did."
     return concat(out, "\n")
 end

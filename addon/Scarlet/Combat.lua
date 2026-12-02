@@ -338,16 +338,16 @@ function H.UNIT_SPELLCAST_SENT(_, _, castGUID)
     local f, key = fight, CastKey(castGUID)
     if not f.on or not key then return end
     if f.openCasts >= MAX_OPEN_CASTS then f.casts, f.openCasts = {}, 0 end
-    f.casts[key] = { sentAt = GetTime() }
+    f.casts[key] = GetTime()
     f.openCasts = f.openCasts + 1
 end
 
 local function CastBegan(castGUID)
     local key = CastKey(castGUID)
     local c = fight.on and key and fight.casts[key]
-    if not c or c.timed then return end
-    c.timed = true
-    local ms = math.min(math.max((GetTime() - c.sentAt) * 1000, 0), MAX_LATENCY_MS)
+    if not c or c == true then return end
+    fight.casts[key] = true
+    local ms = math.min(math.max((GetTime() - c) * 1000, 0), MAX_LATENCY_MS)
     fight.latencies, fight.latencySum = fight.latencies + 1, fight.latencySum + ms
     if ms > fight.latencyMax then fight.latencyMax = ms end
 end

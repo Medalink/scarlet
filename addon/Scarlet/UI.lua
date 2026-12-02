@@ -1622,7 +1622,7 @@ SlashCmdList.SCARLET = function(msg)
         ns.Print(ns.opt.paused and "paused." or "recording.")
         ns.RefreshStatus()
     elseif cmd == "save" then
-        ns.Seal(true)
+        ns.Seal()
         ns.Print("saved the current chunk. It reaches disk on /reload or logout.")
     elseif cmd == "status" then
         local n, bytes = ns.StoredChunks()
