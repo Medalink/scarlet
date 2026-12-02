@@ -551,7 +551,6 @@ local function EmitKill(id, by, guid)
     local key = ns.CorpseKey(guid)
     if key then Emit("K", id, by, key) else Emit("K", id, by) end
     if type(id) == "number" then ns.Dg.Kill(id, names[id]) else ns.Dg.KillCount() end
-    if ns.Farm then ns.Farm.Kill(id, by) end
 end
 
 function H.PARTY_KILL(attacker, target)

@@ -68,7 +68,6 @@ WebsitePage.lua
 Alerts.lua
 Tooltips.lua
 Danger.lua
-Farm.lua
 Triage.lua
 Squad.lua
 Summary.lua
