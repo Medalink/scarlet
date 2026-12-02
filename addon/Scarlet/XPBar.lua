@@ -34,6 +34,7 @@ local RECENT_PINK = { 0xff / 255, 0xa3 / 255, 0xb8 / 255 }
 local SLICE_CUT_MIN = 4
 local LAND_SECS, LAND_MIN = 1.2, 8
 local POP_SECS, POP_IN, POP_HOLD, POP_SLIDE, POP_PAD = 2.4, 0.15, 1.8, 8, 5
+local FX_STEP = 1 / 60
 
 local STYLES = {
     m = { "body", T.muted }, n = { "body", T.text }, f = { "strong", T.fg }, a = { "strong", T.accentSoft },
@@ -316,6 +317,7 @@ function XPBar.NewView(parent)
         land:SetWidth(max(0.01, width))
     end
 
+    local since = 0
     fx:SetScript("OnUpdate", function(self, dt)
         local t = edge.age + dt
         edge.age = t
@@ -323,6 +325,9 @@ function XPBar.NewView(parent)
             self:Hide()
             return
         end
+        since = since + dt
+        if since < FX_STEP then return end
+        since = 0
         PlaceLand()
         land:SetAlpha(max(0, 1 - t / LAND_SECS))
         local fadeOut = max(0, 1 - (t - POP_HOLD) / (POP_SECS - POP_HOLD))
