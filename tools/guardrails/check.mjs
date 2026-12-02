@@ -28,17 +28,24 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
 const CHECKS = new Set(["forever-api", "regen-deferral"]);
 const TAG = /^guardrails-allow:/;
-const TAG_FULL = /^guardrails-allow:\s+([\w-]+)(?:\s+until\s+(\d{4}-\d{2}-\d{2}))?\s+by\s+([^:]+?):\s*(\S.*)$/;
+const TAG_FULL = /^guardrails-allow: ([\w-]+)(?: until (\d{4}-\d{2}-\d{2}))? by ([^:]+): (\S.*)$/;
 const UNREGISTER = new Set(["UnregisterEvent", "IsEventRegistered"]);
 const BINARY = ["..", "+", "-", "*", "/", "%", "^", "==", "~=", "<", ">", "<=", ">=", ".", ":", ","];
 const OPENS = new Map([["(", 1], ["{", 1], ["[", 1], [")", -1], ["}", -1], ["]", -1]]);
 const BLOCKS = new Map([["function", 1], ["if", 1], ["do", 1], ["repeat", 1], ["end", -1], ["until", -1]]);
+const STATEMENT = ["local", "return", "if", "for", "while", "repeat", "do", "end", "else", "elseif", "until", "break"];
+const KEYWORDS = new Set([...STATEMENT, "and", "or", "not", "then", "in", "function", "true", "false", "nil"]);
 
 const isOp = (tok, ...values) => tok?.t === "op" && values.includes(tok.v);
 const isName = (tok, ...values) => tok?.t === "name" && values.includes(tok.v);
 const depthOf = (tok) => (tok.t === "op" ? OPENS.get(tok.v) : tok.t === "name" ? BLOCKS.get(tok.v) : 0) ?? 0;
 const continuesAfter = (tok) => isOp(tok, ...BINARY, "=", "#") || isName(tok, "and", "or", "not");
 const continuesBefore = (tok) => tok.t === "str" || isOp(tok, ...BINARY, "[", "{") || isName(tok, "and", "or");
+const endsValue = (tok) => tok.t === "num" || tok.t === "str" || isOp(tok, ")", "]", "}", "...")
+  || (tok.t === "name" && (!KEYWORDS.has(tok.v) || isName(tok, "end", "true", "false", "nil")));
+const endsStatement = (tok, prev) => isOp(tok, ";") || isName(tok, ...STATEMENT)
+  || (tok.t === "name" && !KEYWORDS.has(tok.v) && endsValue(prev))
+  || (tok.line > prev.line && !continuesAfter(prev) && !continuesBefore(tok));
 
 function validDate(day) {
   const at = new Date(`${day}T00:00:00Z`);
@@ -173,9 +180,9 @@ function foreverApi(tokens, missing, report) {
   for (let k = 0; k < tokens.length; k++) {
     const tok = tokens[k];
     const prev = tokens[k - 1];
+    const ends = pending.length > 0 && endsStatement(tok, prev);
     for (let p = pending.length - 1; p >= 0; p--) {
       const entry = pending[p];
-      const ends = isOp(tok, ";") || (tok.line > prev.line && !continuesAfter(prev) && !continuesBefore(tok));
       if (entry.depth === 0 && ends) {
         for (const n of entry.names) locals.add(n);
         pending.splice(p, 1);
@@ -183,8 +190,9 @@ function foreverApi(tokens, missing, report) {
         entry.depth += depthOf(tok);
       }
     }
-    if (tok.t === "op" && OPENS.get(tok.v) === 1) open.push(tok.v);
-    else if (tok.t === "op" && OPENS.get(tok.v) === -1) open.pop();
+    const step = depthOf(tok);
+    if (step === 1) open.push(tok.v);
+    else if (step === -1) open.pop();
     if (isName(tok, "local")) {
       if (isName(tokens[k + 1], "function")) {
         if (tokens[k + 2]?.t === "name") locals.add(tokens[k + 2].v);
