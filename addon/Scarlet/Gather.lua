@@ -612,12 +612,12 @@ local function SaveSection(sec)
     Opt().panels[sec.key] = { x = Round2(sx - cx), y = Round2(sy - cy) }
 end
 
-local passThroughStale = false
+local ReapplyEditMode
 
 local function SetEditMode(on)
     if not hudView then return end
     local inCombat = InCombatLockdown()
-    passThroughStale = inCombat
+    if inCombat then ns.Defer("Gather:passThrough", ReapplyEditMode) end
     hud:SetFrameStrata(on and "DIALOG" or "BACKGROUND")
     for _, key in ipairs(SECTION_KEYS) do
         local sec = hudView[key]
@@ -629,6 +629,8 @@ local function SetEditMode(on)
     end
     hudView.endBtn:EnableMouse(not on)
 end
+
+ReapplyEditMode = function() SetEditMode(hudState.mode == "pinned") end
 
 local function DismissHud()
     if hudState.mode == "pinned" then
@@ -1147,10 +1149,6 @@ H.ZONE_CHANGED_INDOORS = OnZoneChanged
 function H.PLAYER_ENTERING_WORLD()
     wipe(blocks)
     OnZoneChanged()
-end
-
-function H.PLAYER_REGEN_ENABLED()
-    if passThroughStale then SetEditMode(hudState.mode == "pinned") end
 end
 
 function H.BAG_UPDATE_DELAYED()
