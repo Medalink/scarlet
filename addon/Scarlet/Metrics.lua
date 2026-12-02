@@ -329,12 +329,10 @@ if C_Container and C_Container.UseContainerItem then
         if ok then Used(id) end
     end)
 end
-if type(_G.UseItemByName) == "function" then
-    hooksecurefunc("UseItemByName", function(item)
+if C_Item and C_Item.UseItemByName then
+    hooksecurefunc(C_Item, "UseItemByName", function(item)
         if not Plain(item) then return end
-        local getID = C_Item and C_Item.GetItemInfoInstant or _G.GetItemInfoInstant
-        if type(getID) ~= "function" then return end
-        local ok, id = pcall(getID, item)
+        local ok, id = pcall(C_Item.GetItemInfoInstant, item)
         if ok then Used(id) end
     end)
 end
