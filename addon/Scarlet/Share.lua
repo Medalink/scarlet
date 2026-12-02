@@ -63,6 +63,7 @@ end
 
 local queue = {}
 local draining = false
+local Restart
 
 local function Route(entry)
     local opt = ns.opt
@@ -88,7 +89,11 @@ local function Drain()
         end
         remove(queue, 1)
     end
-    if not entry or Locked() then return end
+    if not entry then return end
+    if Locked() then
+        if InCombatLockdown() then ns.Defer("Share", Restart) end
+        return
+    end
     local message = VERSION .. ";" .. entry.kind .. ";" .. entry.body
     if entry.late then message = message .. ";" .. floor(now - entry.at) end
     if #message > MESSAGE_MAX then
@@ -263,14 +268,13 @@ Share.Kind("L", {
     end,
 })
 
-local function Restart()
+function Restart()
     if #queue > 0 and not draining then
         draining = true
         Drain()
     end
 end
 
-function H.PLAYER_REGEN_ENABLED() Restart() end
 function H.ADDON_RESTRICTION_STATE_CHANGED() Restart() end
 function H.GROUP_ROSTER_UPDATE() ns.ShareApply() end
 function H.PLAYER_GUILD_UPDATE() ns.ShareApply() end
