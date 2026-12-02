@@ -60,7 +60,7 @@ local entryOf = {}    -- nodeID -> entryID as last read (a choice node can swap 
 local balanceKey      -- the last LB written, as one string
 local paid = {}       -- achievementID -> true once LA was written
 
-local started, queued, due = false, false, false
+local started, queued = false, false
 local tries = 0
 local MAX_TRIES = 6
 
@@ -245,13 +245,14 @@ local function Texts(treeID, cfg)
     end
 end
 
+local Soon
+
 local function Scan()
     queued = false
     if InCombatLockdown() then
-        due = true
+        ns.Defer("Legacy", Soon)
         return
     end
-    due = false
     for i = 1, #TREES do
         ScanTree(TREES[i])
         if based[TREES[i]] then Texts(TREES[i], cfgOf[TREES[i]]) end
@@ -268,7 +269,7 @@ end
 
 -- Events before the first read (10 s after login) are covered by that read, and
 -- Scan retries until every tree has its baseline.
-local function Soon()
+function Soon()
     if not started or queued then return end
     queued = true
     C_Timer.After(2, Scan)
@@ -315,10 +316,6 @@ function H.ACHIEVEMENT_EARNED(id, already)
 end
 
 -- Lifecycle -----------------------------------------------------------------------------
-
-function H.PLAYER_REGEN_ENABLED()
-    if due then Soon() end
-end
 
 local entered = false
 function H.PLAYER_ENTERING_WORLD()
