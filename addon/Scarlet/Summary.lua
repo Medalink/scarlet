@@ -15,7 +15,6 @@ local frame = CreateFrame("Frame")
 local H = {}
 local chip, card
 local chipFor, cardFor
-local waitingForRest = false
 local byKey
 
 local function Enabled()
@@ -234,28 +233,20 @@ local function ShowCard()
     HideCardLater()
 end
 
+local function RestedAfterCombat()
+    local rest = IsResting()
+    if Enabled() and ns.Plain(rest) and rest and not ns.Alerts.Quiet() then ShowChip() end
+end
+
 function H.PLAYER_UPDATE_RESTING()
     if not Enabled() or chipFor then return end
     local rest = IsResting()
-    if not ns.Plain(rest) or not rest then
-        waitingForRest = false
-        frame:UnregisterEvent("PLAYER_REGEN_ENABLED")
-        return
-    end
+    if not ns.Plain(rest) or not rest then return end
     if ns.Alerts.Quiet() then
-        waitingForRest = true
-        frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        ns.Defer("Summary:rested", RestedAfterCombat)
         return
     end
     ShowChip()
-end
-
-function H.PLAYER_REGEN_ENABLED()
-    if not waitingForRest then return end
-    waitingForRest = false
-    frame:UnregisterEvent("PLAYER_REGEN_ENABLED")
-    local rest = IsResting()
-    if Enabled() and ns.Plain(rest) and rest and not ns.Alerts.Quiet() then ShowChip() end
 end
 
 function H.PLAYER_CAMPING()
@@ -270,4 +261,4 @@ function H.PLAYER_LOGOUT()
     HideCard()
 end
 
-ns.Listen(frame, H, "Summary", { PLAYER_REGEN_ENABLED = true })
+ns.Listen(frame, H, "Summary")
