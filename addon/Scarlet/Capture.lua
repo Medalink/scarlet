@@ -418,7 +418,82 @@ end
 local reported, engaged, nEngaged = {}, {}, 0
 local KILL_WAIT = 0.5
 
-local function NameNpc(id, guid, fallbackName)
+do
+    local RETRY_SECONDS = 30
+    local CLASSIFICATIONS = {
+        { "Rare Elite", "rareelite" }, { "Elite", "elite" }, { "Rare", "rare" }, { "Boss", "worldboss" },
+    }
+    local CREATURE_TYPES = {
+        Aberration = true, Beast = true, Critter = true, Demon = true, Dragonkin = true, Elemental = true,
+        ["Gas Cloud"] = true, Giant = true, Humanoid = true, Mechanical = true, ["Non-combat Pet"] = true,
+        Totem = true, Undead = true, ["Wild Pet"] = true,
+    }
+    local found, tried = {}, {}
+
+    local function LevelLine(text)
+        local rest = text:match("^Level%s+(.+)$")
+        if not rest then return end
+        local level
+        local digits, after = rest:match("^(%d+)%s*(.*)$")
+        if digits then
+            level, rest = tonumber(digits), after
+        elseif rest:match("^%?%?") then
+            level, rest = -1, (rest:gsub("^%?%?%s*", ""))
+        else
+            return
+        end
+        local class
+        for _, c in ipairs(CLASSIFICATIONS) do
+            local at = rest:find(c[1], 1, true)
+            if at then
+                class = c[2]
+                rest = (rest:sub(1, at - 1) .. rest:sub(at + #c[1])):gsub("[()]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+                break
+            end
+        end
+        return level, class, CREATURE_TYPES[rest] and rest or nil
+    end
+
+    ns.TipCreature = function(id, guid)
+        if found[id] then return found[id] end
+        local TT = C_TooltipInfo
+        if not TT or not TT.GetHyperlink or InCombatLockdown() then return end
+        local now = GetTime()
+        if tried[id] and now - tried[id] < RETRY_SECONDS then return end
+        tried[id] = now
+        local links = {}
+        if Plain(guid) and type(guid) == "string" and guid ~= "" then links[#links + 1] = "unit:" .. guid end
+        links[#links + 1] = "unit:Creature-0-0-0-0-" .. id .. "-0000000000"
+        local nameType = Enum.TooltipDataLineType and Enum.TooltipDataLineType.UnitName
+        for _, link in ipairs(links) do
+            local ok, data = pcall(TT.GetHyperlink, link)
+            if ok and Plain(data) and type(data) == "table" and Plain(data.lines) and type(data.lines) == "table" then
+                local texts, nameAt = {}, 1
+                for i = 1, math.min(#data.lines, 8) do
+                    local line = data.lines[i]
+                    texts[i] = Plain(line) and type(line) == "table" and Str(line.leftText) or false
+                    if nameType and nameAt == 1 and texts[i] and Plain(line.type) and line.type == nameType then
+                        nameAt = i
+                    end
+                end
+                local name = texts[nameAt] and ns.CleanTip(texts[nameAt])
+                local level, class, ctype
+                for i = 1, #texts do
+                    if i ~= nameAt and texts[i] then
+                        level, class, ctype = LevelLine(ns.CleanTip(texts[i]))
+                        if level then break end
+                    end
+                end
+                if name and name ~= "" then
+                    found[id] = { name = name, level = level, class = class, ctype = ctype }
+                    return found[id]
+                end
+            end
+        end
+    end
+end
+
+local function NameNpc(id, guid, fallbackName, skipSight)
     if type(id) ~= "number" or named[id] then return end
     local name = names[id]
     if not name and Plain(fallbackName) and type(fallbackName) == "string" and fallbackName ~= "" then
@@ -431,10 +506,16 @@ local function NameNpc(id, guid, fallbackName)
             if Plain(n) then name = n end
         end
     end
+    local tip
+    if not name then
+        tip = ns.TipCreature(id, guid)
+        name = tip and tip.name
+    end
     if name then
         names[id] = name
         named[id] = true
         Emit("N", id, name)
+        if tip and not skipSight then ns.SightedKnown(id, name, tip.class, tip.level, tip.ctype, guid) end
     end
 end
 
@@ -724,13 +805,51 @@ Sighted = function(unit, id)
         if not known then ch.csN = (ch.csN or 0) + 1 end
         ch.cs[id] = level
     end
-    NameNpc(id) -- the N line comes first, so the NS line has a name
+    NameNpc(id, nil, nil, true)
     local ctype = Pack(UnitCreatureType, unit)
     local family = Pack(UnitCreatureFamily, unit)
     local map, px, py = MapPoint()
     Emit("NS", id, level, Str(UnitClassification(unit)) or "", ctype and Str(ctype[2]) or "", ctype and Num(ctype[3]) or "",
         family and Str(family[2]) or "", family and Num(family[3]) or "", Num(UnitReaction("player", unit)) or "",
         map or "", px and floor(px / CELL) or "", py and floor(py / CELL) or "")
+end
+
+do
+    local KNOWN_CLASSIFICATIONS = {
+        normal = true, elite = true, rare = true, rareelite = true, worldboss = true, trivial = true, minus = true,
+    }
+    local thinSeen, thinN = {}, 0
+
+    ns.SightedKnown = function(id, name, classification, level, ctype, guid)
+        local ch = ns.char
+        if not ch or type(id) ~= "number" then return end
+        NameNpc(id, guid, name, true)
+        if sightSeen[id] ~= nil or (type(ch.cs) == "table" and ch.cs[id] ~= nil) then return end
+        level = Num(level)
+        local class = Str(classification)
+        class = class and class:lower()
+        if not KNOWN_CLASSIFICATIONS[class] then class = nil end
+        ctype = Str(ctype)
+        if not level or not ctype or not class then
+            local tip = ns.TipCreature(id, guid)
+            if tip then
+                if not level then level = tip.level end
+                if not class and tip.class and KNOWN_CLASSIFICATIONS[tip.class] then class = tip.class end
+                if not ctype then ctype = tip.ctype end
+            end
+        end
+        if not level and (not (ns.Dg and ns.Dg.Live()) or (not class and not ctype)) then return end
+        local key = level or 0
+        if thinSeen[id] == key or (key == 0 and thinSeen[id] and thinSeen[id] ~= 0) then return end
+        if thinSeen[id] == nil then
+            if thinN >= SESSION_CAP then return end
+            thinN = thinN + 1
+        end
+        thinSeen[id] = key
+        local map, px, py = MapPoint()
+        Emit("NS", id, level or "", class or "", ctype or "", "", "", "", "", map or "", px and floor(px / CELL) or "",
+            py and floor(py / CELL) or "")
+    end
 end
 
 local function ItemName(id)
@@ -747,6 +866,7 @@ end
 
 -- Shared with the domain files loaded after this one (Combat.lua).
 ns.SpellName, ns.ItemName, ns.NameNpc, ns.Round1, ns.CleanTip = SpellName, ItemName, NameNpc, Round1, CleanTip
+function ns.NpcName(id) return names[id] end
 
 -- Casts, death, combat, encounters ---------------------------------------------
 

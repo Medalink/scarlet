@@ -116,11 +116,12 @@ local function EnemyBreakdown(sources)
             and src.sourceCreatureID
         if npc then
             local name = Str(src.name)
-            if name then
-                ns.NameNpc(npc, nil, name)
-                ns.Dg.EnemySeen(npc, name, Plain(src.classification) and src.classification or nil,
-                    Plain(src.deathTimeSeconds) and src.deathTimeSeconds or nil)
-            end
+            local class = Plain(src.classification) and src.classification or nil
+            local guid = Plain(src.sourceGUID) and src.sourceGUID or nil
+            ns.NameNpc(npc, guid, name)
+            ns.SightedKnown(npc, name, class, nil, nil, guid)
+            ns.Dg.EnemySeen(npc, name or ns.NpcName(npc), class,
+                Plain(src.deathTimeSeconds) and src.deathTimeSeconds or nil)
         end
         if i <= TOP_ENEMIES then
             out[#out + 1] = (npc or Str(src.classFilename) or "p") .. ":" .. floor(src.totalAmount)
