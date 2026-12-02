@@ -239,7 +239,7 @@ local pins, nPins, shownPins = {}, 0, 0
 local function SpellOf(id)
     if type(id) ~= "number" or id <= 0 then return nil end
     local api = _G.C_Spell
-    local get = (api and api.GetSpellName) or _G.GetSpellInfo
+    local get = api and api.GetSpellName
     if type(get) ~= "function" then return nil end
     local ok, name = pcall(get, id)
     if ok and type(name) == "string" and name ~= "" then return name end

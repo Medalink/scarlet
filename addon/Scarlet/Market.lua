@@ -81,7 +81,7 @@ local function Positive(v)
 end
 
 local function OwnVendorPrice(itemID)
-    local get = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
+    local get = C_Item and C_Item.GetItemInfo
     if type(get) ~= "function" then return nil end
     local r = { pcall(get, itemID) }
     if not r[1] then return nil end

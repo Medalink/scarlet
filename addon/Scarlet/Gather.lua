@@ -15,6 +15,7 @@ local TAIL_WINDOW = 2
 local BLOCK_TAIL = 2
 local BOBBER_ID = "35591"
 local DEFAULT_HIDE_DELAY = 8
+local DRAG_STEP = 1 / 60
 local MIN_HIDE_DELAY = 0
 local MAX_HIDE_DELAY = 60
 local SESSION_GAP = 30 * 60
@@ -757,7 +758,11 @@ local function BuildHud()
         scaleText:SetPoint("BOTTOM", sec, "TOP", 0, 10)
         scaleText:SetText(format("%.2fx", scaleDrag.start))
         scaleText:Show()
-        hud:SetScript("OnUpdate", function()
+        local since = 0
+        hud:SetScript("OnUpdate", function(_, elapsed)
+            since = since + elapsed
+            if since < DRAG_STEP then return end
+            since = 0
             if not IsMouseButtonDown("LeftButton") then
                 FinishScale()
                 return

@@ -1941,13 +1941,8 @@ H.GROUP_ROSTER_UPDATE = Roster
 local WORDS = { { "lol", "%f[%a]lo+l%f[%A]" }, { "rip", "%f[%a]rip%f[%A]" }, { "rip", "r%.i%.p" } }
 local WORD_STAT = { lol = "saidLol", rip = "saidRip" }
 
-local lastSay, lastSayT
 local function OnSay(msg)
     if type(msg) ~= "string" or not Plain(msg) then return end
-    -- Both hooks below can see one message; count it once.
-    local now = GetTime()
-    if msg == lastSay and now == lastSayT then return end
-    lastSay, lastSayT = msg, now
     local low = msg:lower()
     for i = 1, #WORDS do
         local w = WORDS[i]
@@ -1959,12 +1954,8 @@ local function OnSay(msg)
     end
 end
 
-local lastEmote, lastEmoteT
 local function OnEmote(token, _, hold)
     if hold or type(token) ~= "string" or not Plain(token) then return end
-    local now = GetTime()
-    if token == lastEmote and now == lastEmoteT then return end
-    lastEmote, lastEmoteT = token, now
     Emit("EM", token)
     Add("emotes")
     local ch = ns.char
@@ -1975,17 +1966,17 @@ local function OnEmote(token, _, hold)
 end
 
 if C_ChatInfo and C_ChatInfo.SendChatMessage then hooksecurefunc(C_ChatInfo, "SendChatMessage", OnSay) end
-if SendChatMessage then hooksecurefunc("SendChatMessage", OnSay) end
 if C_ChatInfo and C_ChatInfo.PerformEmote then hooksecurefunc(C_ChatInfo, "PerformEmote", OnEmote) end
-if DoEmote then hooksecurefunc("DoEmote", OnEmote) end
 
 -- Session --------------------------------------------------------------------------
+
+local advancedLogSetByUs = false
 
 local function EnsureLogging()
     if not ns.opt.combatLog or not LoggingCombat or InCombatLockdown() then return end
     local creaturePlacesInLog = C_CVar and Pack(C_CVar.GetCVar, "advancedCombatLogging")
     if creaturePlacesInLog and Str(creaturePlacesInLog[2]) == "0" then
-        pcall(C_CVar.SetCVar, "advancedCombatLogging", "1")
+        advancedLogSetByUs = pcall(C_CVar.SetCVar, "advancedCombatLogging", "1")
     end
     if not LoggingCombat() then
         LoggingCombat(true)
@@ -2109,6 +2100,10 @@ function H.PLAYER_LOGOUT()
     end
     if ns.WriteLogoutSocial then ns.WriteLogoutSocial() end
     if ns.WriteLogoutSystem then ns.WriteLogoutSystem() end
+    if advancedLogSetByUs then
+        pcall(C_CVar.SetCVar, "advancedCombatLogging", "0")
+        advancedLogSetByUs = false
+    end
     Emit("ES")
     if ns.sessionG then Add("tracked", GetTime() - ns.sessionG) end
     ns.Seal()

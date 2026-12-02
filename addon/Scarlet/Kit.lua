@@ -7,6 +7,7 @@ local T, Fill, Border, Hair, Text = UI.T, UI.Fill, UI.Border, UI.Hair, UI.Text
 local MEDIA = "Interface\\AddOns\\Scarlet\\Media\\"
 local TICK, GLYPHS = MEDIA .. "Tick.tga", MEDIA .. "Glyphs.tga"
 local NAV_ICONS, PILL = MEDIA .. "NavIcons.tga", MEDIA .. "Pill.tga"
+local DRAG_STEP = 1 / 60
 
 local GLYPH_NAMES = { "characters", "level", "hours", "kills", "deaths", "quests", "dungeons", "gold", "zones",
     "distance", "skills", "fish", "gather", "jumps", "swim", "emote", "crown", "shield", "clock", "pin", "creature",
@@ -559,13 +560,24 @@ function UI.StepRow(body, y, label, lo, hi, get, set, fmt, onChange, step)
         Set(lo + min(1, max(0, (cx / eff - left) / width)) * (hi - lo))
     end
 
+    local since = 0
+    local function Follow(_, elapsed)
+        since = since + elapsed
+        if since < DRAG_STEP then return end
+        since = 0
+        FromCursor()
+    end
+
     slider:SetScript("OnMouseDown", function(self, button)
         if button ~= "LeftButton" then return end
         FromCursor()
-        self:SetScript("OnUpdate", FromCursor)
+        since = 0
+        self:SetScript("OnUpdate", Follow)
     end)
     slider:SetScript("OnMouseUp", function(self, button)
-        if button == "LeftButton" then self:SetScript("OnUpdate", nil) end
+        if button ~= "LeftButton" then return end
+        FromCursor()
+        self:SetScript("OnUpdate", nil)
     end)
     slider:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
 

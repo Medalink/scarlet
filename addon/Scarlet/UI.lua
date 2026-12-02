@@ -608,7 +608,7 @@ local function SettingsPage(parent)
     }
     local toggles = {
         Toggle(left, 0, "Record movement path", function() return opt.path end, function(v) opt.path = v end),
-        Toggle(left, -44, "Turn on combat logging at login", function() return opt.combatLog end,
+        Toggle(left, -44, "Turn on advanced combat logging at login", function() return opt.combatLog end,
             function(v) opt.combatLog = v end),
         Toggle(left, -88, "Show login message", function() return opt.chat end, function(v) opt.chat = v end),
         Toggle(left, -132, "Pause recording", function() return opt.paused end,

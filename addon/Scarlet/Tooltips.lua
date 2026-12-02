@@ -82,7 +82,7 @@ end
 
 local function SpellName(id)
     local api = _G.C_Spell
-    local get = (api and api.GetSpellName) or _G.GetSpellInfo
+    local get = api and api.GetSpellName
     if type(get) ~= "function" then return nil end
     local ok, v = pcall(get, id)
     return ok and Str(v) or nil

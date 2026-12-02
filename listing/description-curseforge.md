@@ -55,7 +55,7 @@ Scarlet makes no web requests. While you are in a group it sends one thing throu
 
 Recordings reach disk when you log out or `/reload`. The file is `World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\Scarlet.lua`.
 
-Settings has toggles for movement path recording, combat logging at login, the login message, pausing, the recording mark and screenshots at key moments (off by default). The Addons page has one toggle per integration with another addon, on by default.
+Settings has toggles for movement path recording, advanced combat logging at login (set back at logout), the login message, pausing, the recording mark and screenshots at key moments (off by default). The Addons page has one toggle per integration with another addon, on by default.
 
 ### Desktop app (optional)
 

@@ -28,3 +28,41 @@ The WoW Forever addon that records what a character does. [README.md](README.md)
   `docs/FORMAT.md`, the Loot HUD's price sources in the README), OpenMap, BugGrabber (Scarlet reads its own errors from
   BugGrabber's announcements), and the sites it publishes to (CurseForge, Wago, GitHub).
 - Land every change with `ship`. Open no pull request and run no push to main by hand.
+
+## Forever API traps
+
+Forever runs the modern client (Interface 16001, Lua 5.1). Check every change against this list.
+
+- Call the `C_` function a removed or deprecated global points to, with no fallback to the old name (`C_Spell.GetSpellName`,
+  not `GetSpellInfo`). Read its signature in Blizzard's API documentation first: the returns often differ. Deprecated
+  globals such as `SendChatMessage` and `DoEmote` are Lua wrappers that call the `C_ChatInfo` function, so hook only the
+  `C_` one.
+- Unit, aura, chat and combat values can be secret in instances and fights. Pass each through `issecretvalue()` (Core's
+  `ns.Plain`, or a local `Str`/`Num` like Capture.lua's) before any arithmetic, comparison, `format` or table index.
+- Check `InCombatLockdown()` before touching a secure frame or calling `CheckInteractDistance`, which raises the
+  blocked-action popup even inside `pcall`. Check `C_ChatInfo.InChatMessagingLockdown()` before sending chat.
+- `UnitName`, `UnitFactionGroup` and `UnitLevel` can be nil at file load on a cold login. Read them in `PLAYER_LOGIN`,
+  `PLAYER_ENTERING_WORLD` or later.
+- A world map overlay takes its level from `WorldMapFrame:GetPinFrameLevelsManager()`, never the canvas level plus a
+  constant: Blizzard's pins start near 2000.
+- Names are First Surname with a space. `Enum.BagIndex.Keyring` is -1. `GetLootSourceInfo(slot)` returns guid, count
+  pairs. `C_TaxiMap.GetTaxiNodesForMap` reports flight points the character has not found as reachable.
+- Change a client setting (CVar) only behind an option whose label names it, and set it back when Scarlet no longer needs
+  it, as `Capture.lua` does with `advancedCombatLogging`.
+- An `OnUpdate` handler adds up `elapsed` and works once a step has passed (`DRAG_STEP`), or the code uses
+  `C_Timer.NewTicker`. Addon forums reject a handler that works every frame.
+
+## Fixed data
+
+A coordinate, ID, rate or level written into a table comes from the client at runtime or from a named source, never from
+memory. A generated table opens with a source-link block naming the source and the script that built it, as
+`DungeonData.lua` does. A number that is not the client's own, such as a measured time or a rate from another version of
+the game, is an estimate, and the text the player sees says so.
+
+## Review before shipping UI
+
+Read the change as a hostile reviewer and fix what you find:
+
+- Each number traces to its source, and each estimate says it is one.
+- No frame covers the minimap, the quest tracker, the action bars or the chat, and the player can move and hide it.
+- A player who never read the code understands each label.
