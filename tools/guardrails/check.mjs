@@ -28,7 +28,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
 const CHECKS = new Set(["forever-api", "regen-deferral"]);
 const TAG = /^guardrails-allow:/;
-const TAG_FULL = /^guardrails-allow: ([\w-]+)(?: until (\d{4}-\d{2}-\d{2}))? by ([^:]+): (\S.*)$/;
+const TAG_FULL = /^guardrails-allow: ([\w-]+)(?: until (\d{4}-\d{2}-\d{2}))? by ([^\s:](?:[^:]*[^\s:])?): (\S.*)$/;
 const UNREGISTER = new Set(["UnregisterEvent", "IsEventRegistered"]);
 const BINARY = ["..", "+", "-", "*", "/", "%", "^", "==", "~=", "<", ">", "<=", ">=", ".", ":", ","];
 const OPENS = new Map([["(", 1], ["{", 1], ["[", 1], [")", -1], ["}", -1], ["]", -1]]);
@@ -44,7 +44,7 @@ const continuesBefore = (tok) => tok.t === "str" || isOp(tok, ...BINARY, "[", "{
 const endsValue = (tok) => tok.t === "num" || tok.t === "str" || isOp(tok, ")", "]", "}", "...")
   || (tok.t === "name" && (!KEYWORDS.has(tok.v) || isName(tok, "end", "true", "false", "nil")));
 const endsStatement = (tok, prev) => isOp(tok, ";") || isName(tok, ...STATEMENT)
-  || (tok.t === "name" && !KEYWORDS.has(tok.v) && endsValue(prev))
+  || (tok.t === "name" && (!KEYWORDS.has(tok.v) || tok.v === "function") && endsValue(prev))
   || (tok.line > prev.line && !continuesAfter(prev) && !continuesBefore(tok));
 
 function validDate(day) {
