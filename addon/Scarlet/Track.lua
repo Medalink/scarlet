@@ -972,8 +972,10 @@ local function Snapshot()
     end
     local _, armor = UnitArmor("player")
     local avgIlvl = _G.GetAverageItemLevel and select(2, _G.GetAverageItemLevel()) or ""
+    local trivial = _G.UnitQuestTrivialLevelRange and _G.UnitQuestTrivialLevelRange("player")
     Emit("ST", UnitLevel("player"), GetMoney(), st[1], st[2], st[3], st[4], st[5], armor, UnitHealthMax("player"),
-        UnitPowerMax("player"), Plain(avgIlvl) and avgIlvl or "?")
+        UnitPowerMax("player"), Plain(avgIlvl) and avgIlvl or "?",
+        Plain(trivial) and type(trivial) == "number" and trivial or "")
 end
 
 function H.PLAYER_LEVEL_UP()
