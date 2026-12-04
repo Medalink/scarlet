@@ -895,8 +895,9 @@ function Ov.Zone(name, kind, inst)
     end
 end
 
--- X: the amount once its source is known. kind is the X line's source: k, q, e or o.
-function Ov.XP(kind, amount)
+--- X: the amount once its source is known. kind is the X line's source: k, q, e or o. lv is the level
+--- the gain was made at, when it is not the current one; Capture.lua carries it on the pending entry.
+function Ov.XP(kind, amount, lv)
     if not Active() or type(amount) ~= "number" then return end
     local key = "xo"
     if kind == "k" then
@@ -910,7 +911,13 @@ function Ov.XP(kind, amount)
     ns.Recap.XP(amount)
     local l, z = Slots()
     Bump(cur, key, amount)
-    if l then Bump(l, key, amount) end
+    if l and (type(lv) ~= "number" or lv == level) then
+        Bump(l, key, amount)
+    elseif type(lv) == "number" and lv > 0 then
+        local row = cur.lv[lv]
+        if not row then row = {}; cur.lv[lv] = row end
+        Bump(row, key, amount)
+    end
     if z then Bump(z, "x", amount) end
 end
 

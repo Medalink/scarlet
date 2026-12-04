@@ -1511,7 +1511,7 @@ end
 
 -- Progress: xp, money, loot, quests, gear, skills, reputation --------------------
 
-local lastXP, lastMax, lastMoney
+local lastXP, lastMax, lastLevel, lastMoney
 
 -- What gave the experience: X <amount> <xp> <xpMax> <source> <id>. The sources are noted as they
 -- happen (a kill's PARTY_KILL, a quest turn-in, an area discovery) and the X line waits
@@ -1548,7 +1548,7 @@ local function FlushXP(p)
     p.done = true
     local kind, id = TakeXPSource(p.t)
     Emit("X", p.gain, p.cur, p.max, kind, id)
-    Ov.XP(kind, p.gain)
+    Ov.XP(kind, p.gain, p.level)
     while xpPending[1] and xpPending[1].done do table.remove(xpPending, 1) end
 end
 
@@ -1572,14 +1572,25 @@ function H.PLAYER_XP_UPDATE()
     local cur, max = UnitXP("player"), UnitXPMax("player")
     if not Plain(cur) or not Plain(max) then return end
     if not max or max <= 0 then
-        lastXP, lastMax = nil, nil
+        lastXP, lastMax, lastLevel = nil, nil, nil
         return
     end
+    local level = Num(UnitLevel("player")) or lastLevel
     if lastXP then
-        local gain = cur >= lastXP and cur - lastXP or (lastMax - lastXP) + cur
+        local gain, madeAt
+        if lastLevel and level and level > lastLevel then
+            gain = (lastMax - lastXP) + cur
+            madeAt = lastLevel
+        elseif cur < lastXP or max ~= lastMax then
+            gain = (lastMax - lastXP) + cur
+            madeAt = lastLevel
+            level = (lastLevel or level or 0) + 1
+        else
+            gain = cur - lastXP
+        end
         if gain > 0 then
             Add("xp", gain)
-            local p = { t = GetTime(), gain = gain, cur = cur, max = max }
+            local p = { t = GetTime(), gain = gain, cur = cur, max = max, level = madeAt }
             xpPending[#xpPending + 1] = p
             if not xpPending.armed then
                 xpPending.armed = true
@@ -1587,7 +1598,7 @@ function H.PLAYER_XP_UPDATE()
             end
         end
     end
-    lastXP, lastMax = cur, max
+    lastXP, lastMax, lastLevel = cur, max, level
 end
 
 function H.PLAYER_LEVEL_UP(level)
