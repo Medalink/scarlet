@@ -630,7 +630,7 @@ local function SettingsPage(parent)
             if ns.ShareApply then ns.ShareApply() end
         end),
         Toggle(right, 0, "Show the session summary at inns and at logout", function() return opt.summary ~= false end,
-            function(v) opt.summary = v end),
+            function(v) opt.summary = v; ns.XPData.OptionsChanged() end),
         Cycle(right, -44, "Feat alerts", alerts, function() return opt.featAlerts or "off" end,
             function(v) opt.featAlerts = v end),
         Toggle(right, -88, "Play a sound with a feat toast", function() return opt.featSound ~= false end,
@@ -638,9 +638,9 @@ local function SettingsPage(parent)
         Toggle(right, -132, "Animate feats", function() return opt.featAnim ~= false end,
             function(v) opt.featAnim = v end),
         Toggle(right, -176, "Show market and kill lines in tooltips", function() return opt.tooltips ~= false end,
-            function(v) opt.tooltips = v end),
+            function(v) opt.tooltips = v; ns.XPData.OptionsChanged() end),
         Toggle(right, -220, "Warn about deadly places and creatures", function() return opt.danger ~= false end,
-            function(v) opt.danger = v end),
+            function(v) opt.danger = v; ns.XPData.OptionsChanged() end),
         Toggle(right, -264, "Show death places on the world map", function() return not ns.Map or ns.Map.Shown("deaths") end,
             function(v) if ns.Map then ns.Map.SetLayer("deaths", v) end end),
         Toggle(right, -308, "Offer to sort full bags", function() return opt.triage ~= false end,
@@ -1467,6 +1467,7 @@ function ns.OnLogin()
     BuildIcon()
     RefreshIcon()
     if ns.Gather and ns.Gather.Init then ns.Gather.Init(ns.UI) end
+    if ns.XPData then ns.XPData.ApplyOptions() end
     if ns.XPBar then ns.XPBar.Init() end
     if ns.FeatToast then ns.FeatToast.Login() end
     if ns.opt.chat then

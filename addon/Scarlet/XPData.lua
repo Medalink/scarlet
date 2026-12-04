@@ -185,6 +185,7 @@ end
 
 local readyQuests = { count = 0, xp = 0 }
 local questScanDue = false
+local readySent = false
 
 local function ScanReadyQuests()
     local log = C_QuestLog
@@ -203,9 +204,13 @@ end
 local function ReadReadyQuests()
     local ok, count, xp = pcall(ScanReadyQuests)
     if not ok then count, xp = 0, 0 end
-    if count == readyQuests.count and xp == readyQuests.xp then return end
-    readyQuests.count, readyQuests.xp = count, xp
-    Notify()
+    local changed = count ~= readyQuests.count or xp ~= readyQuests.xp
+    if (changed or not readySent) and not ns.opt.paused then
+        readySent = true
+        readyQuests.count, readyQuests.xp = count, xp
+        ns.Emit("QT", count, xp)
+    end
+    if changed then Notify() end
 end
 
 function H.QUEST_LOG_UPDATE()
@@ -256,9 +261,49 @@ ns.Cap.OnChange(function(levelling)
     else
         lastXP, lastMax, lastLevel = nil, nil, nil
         readyQuests.count, readyQuests.xp = 0, 0
+        readySent = false
     end
     Notify()
 end)
+
+local TICK_CHOICES = { [0] = true, [4] = true, [10] = true }
+local lastOptions = ""
+
+local function Flag(v)
+    return v and 1 or 0
+end
+
+--- Writes the XO line when one of the leveling options differs from the last line written this session.
+function XPData.OptionsChanged()
+    local db, opt, bar = ns.db, ns.opt, ns.XPBar
+    if not (db and opt and bar) or opt.paused then return end
+    local o = bar.Opt()
+    local sig = table.concat({ Flag(o.enabled), o.pace, o.ticks, Flag(opt.summary ~= false), Flag(opt.danger ~= false),
+        Flag(opt.tooltips ~= false), N(db.optionsMade) }, "\t")
+    if sig == lastOptions then return end
+    lastOptions = sig
+    ns.Emit("XO", Flag(o.enabled), o.pace, o.ticks, Flag(opt.summary ~= false), Flag(opt.danger ~= false),
+        Flag(opt.tooltips ~= false), N(db.optionsMade))
+end
+
+--- Copies the fields present in ScarletData's Options.lua into the options once per made stamp, then writes XO.
+function XPData.ApplyOptions()
+    local file, db, opt, bar = _G.ScarletOptions, ns.db, ns.opt, ns.XPBar
+    if type(file) == "table" and file.v == 1 and db and opt and bar and type(file.made) == "number"
+        and file.made > N(db.optionsMade) then
+        local from = type(file.xpbar) == "table" and file.xpbar or {}
+        local o = bar.Opt()
+        if type(from.enabled) == "boolean" then o.enabled = from.enabled end
+        if PACES[from.pace] then o.pace = from.pace end
+        if TICK_CHOICES[from.ticks] then o.ticks = from.ticks end
+        bar.Opt()
+        if type(file.summary) == "boolean" then opt.summary = file.summary end
+        if type(file.danger) == "boolean" then opt.danger = file.danger end
+        if type(file.tooltips) == "boolean" then opt.tooltips = file.tooltips end
+        db.optionsMade = file.made
+    end
+    XPData.OptionsChanged()
+end
 
 --- Runs fn after every XP gain, level up, rested change and change between levelling and not.
 function XPData.OnChange(fn)

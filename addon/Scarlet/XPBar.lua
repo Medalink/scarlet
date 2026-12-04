@@ -738,6 +738,7 @@ end
 --- Redraws the bar after an option changed.
 function XPBar.Changed()
     Sync()
+    XPData.OptionsChanged()
 end
 
 function XPBar.OnFontChanged()
@@ -778,7 +779,7 @@ function XPBar.Command(arg)
         ns.Print(opt.locked and "XP bar locked." or "XP bar unlocked. Drag it to move it.")
     else
         opt.enabled = not opt.enabled
-        Sync()
+        XPBar.Changed()
         if not opt.enabled then
             ns.Print("XP bar off.")
         elseif ns.Cap.Levelling() then
