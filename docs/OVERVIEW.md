@@ -434,10 +434,13 @@ average over the latest hours.
   or the ding out of it seen by the addon, see `ns.LevelFacts`: the level the character was first
   seen at, a level with unrecorded play inside and the level in progress never are), `p_n >= 900`
   and `x_n > 0`; its `y_n = ln(x_n / p_n)`.
-- Fit. A weighted least squares of `y` on `n` with weights `p_n`. With `W = sum p_n`,
+- Slope. A weighted least squares of `y` on `n` with weights `p_n`. With `W = sum p_n`,
   `mn = sum(p_n * n) / W` and `my = sum(p_n * y_n) / W`:
-  `b = sum(p_n * (n - mn) * (y_n - my)) / sum(p_n * (n - mn)^2)` and `a = my - b * mn`.
-  Clamp `b` to `[0, ln(1.05)]`; when `b` was clamped, `a = sum(p_n * (y_n - b * n)) / W`.
+  `b = sum(p_n * (n - mn) * (y_n - my)) / sum(p_n * (n - mn)^2)`, clamped to `[0, ln(1.05)]`.
+- Level. `a = ln(sum(x_n * exp(-b * n)) / W)`, so that the fitted pace takes exactly the played time the
+  points took: `sum(x_n / rate(n)) = W`. The intercept of the least squares is not used: it averages the
+  log of the pace weighted by time, which the slowest levels pull down, and on recorded characters it made
+  the next level and the next multiple of 10 read about 15% slower than they were played.
 - No estimate under 5 points: the page shows "Needs 5 complete levels of 15m or more with XP
   recorded". A character first seen at level 7 therefore has no target until it has dinged five
   levels with Scarlet recording.

@@ -324,15 +324,9 @@ local function FitPace(lp, lx, live, held, lvl, key)
     end
     local raw = sxy / sxx
     local b = math.min(math.max(raw, 0), MAX_GROWTH)
-    local a
-    if b == raw then
-        a = meanY - b * meanN
-    else
-        a = 0
-        for i = 1, count do a = a + pp[i] * (py[i] - b * pn[i]) end
-        a = a / w
-    end
-    pace.a, pace.b, pace.levels, pace.flat = a, b, count, b == 0
+    local scaled = 0
+    for i = 1, count do scaled = scaled + pp[i] * math.exp(py[i] - b * pn[i]) end
+    pace.a, pace.b, pace.levels, pace.flat = math.log(scaled / w), b, count, b == 0
     return true
 end
 
