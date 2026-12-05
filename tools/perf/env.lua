@@ -50,6 +50,8 @@ end
 function Frame:SetScript(k, fn) self.scripts[k] = fn end
 function Frame:GetScript(k) return self.scripts[k] end
 function Frame:HookScript() end
+function Frame:GetName() return self.name end
+function Frame:GetObjectType() return self.kind end
 -- Env.byEvent[event] lists the frames registered for it, kept in step with Register and Unregister.
 Env.byEvent = {}
 function Frame:RegisterEvent(e)
@@ -214,7 +216,7 @@ local function Define(version)
     _G.hooksecurefunc = noop
     _G.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
     -- SavedVariables start empty (false, so the addon makes a new table, as on a first run).
-    _G.ScarletDB, _G.ScarletAddonsDB = false, false
+    _G.ScarletDB, _G.ScarletAddonsDB, _G.ScarletItems = false, false, false
     _G.C_EventUtils = { IsEventValid = function() return true end }
     _G.issecretvalue = function() return false end
     _G.GetRealmName = function() return "Realm" end
