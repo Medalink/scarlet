@@ -267,6 +267,7 @@ ns.Cap.OnChange(function(levelling)
 end)
 
 local TICK_CHOICES = { [0] = true, [4] = true, [10] = true }
+local CAMP_CHOICES = { gone = true, near = true, tent = true }
 local lastOptions = ""
 
 local function Flag(v)
@@ -275,15 +276,18 @@ end
 
 --- Writes the XO line when one of the leveling options differs from the last line written this session.
 function XPData.OptionsChanged()
+    if ns.Reminders then ns.Reminders.Apply() end
     local db, opt, bar = ns.db, ns.opt, ns.XPBar
     if not (db and opt and bar) or opt.paused then return end
     local o = bar.Opt()
+    local food, camp, when = Flag(opt.remindFood == true), Flag(opt.remindCamp == true),
+        CAMP_CHOICES[opt.campWhen] and opt.campWhen or "gone"
     local sig = table.concat({ Flag(o.enabled), o.pace, o.ticks, Flag(opt.summary ~= false), Flag(opt.danger ~= false),
-        Flag(opt.tooltips ~= false), N(db.optionsMade) }, "\t")
+        Flag(opt.tooltips ~= false), N(db.optionsMade), food, camp, when }, "\t")
     if sig == lastOptions then return end
     lastOptions = sig
     ns.Emit("XO", Flag(o.enabled), o.pace, o.ticks, Flag(opt.summary ~= false), Flag(opt.danger ~= false),
-        Flag(opt.tooltips ~= false), N(db.optionsMade))
+        Flag(opt.tooltips ~= false), N(db.optionsMade), food, camp, when)
 end
 
 --- Copies the fields present in ScarletData's Options.lua into the options once per made stamp, then writes XO.
@@ -300,6 +304,9 @@ function XPData.ApplyOptions()
         if type(file.summary) == "boolean" then opt.summary = file.summary end
         if type(file.danger) == "boolean" then opt.danger = file.danger end
         if type(file.tooltips) == "boolean" then opt.tooltips = file.tooltips end
+        if type(file.remindFood) == "boolean" then opt.remindFood = file.remindFood end
+        if type(file.remindCamp) == "boolean" then opt.remindCamp = file.remindCamp end
+        if CAMP_CHOICES[file.campWhen] then opt.campWhen = file.campWhen end
         db.optionsMade = file.made
     end
     XPData.OptionsChanged()

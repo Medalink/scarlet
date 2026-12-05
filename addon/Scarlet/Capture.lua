@@ -1055,8 +1055,11 @@ local function AuraAdded(a, initial)
     if Plain(src) and src then by = (src == "player" or src == "pet") and 1 or 0 end
     local dur = a.duration
     -- initial: already on the player when the session started (login or reload)
+    local points = a.points
+    points = Plain(points) and type(points) == "table" and points[1]
+    points = Plain(points) and type(points) == "number" and points == points and Round1(points) or ""
     Emit("A", 1, id, Plain(helpful) and (helpful and 1 or 0) or "?", Plain(dur) and Round1(dur or 0) or "?", by,
-        initial and "s" or "")
+        initial and "s" or "", points)
     if not initial and Plain(helpful) and helpful then Add("buffs") end
     if camp then
         if campN == 0 then
@@ -1089,6 +1092,11 @@ local function AuraRemoved(iid)
             TimerOff("camptime")
         end
     end
+end
+
+--- True while a camp visit is open.
+function ns.AtCamp()
+    return campN > 0
 end
 
 -- Rebuild from the client's aura list: new ones are added, missing ones end.

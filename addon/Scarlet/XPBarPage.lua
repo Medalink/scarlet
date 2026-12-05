@@ -9,6 +9,7 @@ local PAGE_TABS = {
     { key = "text", label = "Text" },
     { key = "layout", label = "Layout" },
     { key = "lines", label = "Lines" },
+    { key = "reminders", label = "Reminders" },
 }
 local PREVIEW_BOX_H, TAB_H, SEG_W, BUTTON_ROW_H, GAP = 116, 28, 92, 30, 12
 local PICK_W, PICK_ROW_H, PICK_ROWS = 260, 28, 8
@@ -131,7 +132,7 @@ local function FontPicker(page, body, y, ui, onChange)
     return { Refresh = Refresh, Close = Close }
 end
 
---- The "XP bar" settings page: a live preview, then General, Text, Layout and Lines.
+--- The "XP bar" settings page: a live preview, then General, Text, Layout, Lines and Reminders.
 function ns.XPBarPage(parent, ui)
     local T = ui.T
     local page = CreateFrame("Frame", nil, parent)
@@ -261,6 +262,19 @@ function ns.XPBarPage(parent, ui)
         function(v) XPBar.Opt().lines.top = v end)
     Switch(lines, 0, "Pace line", function() return XPBar.Opt().lines.bottom end,
         function(v) XPBar.Opt().lines.bottom = v end)
+
+    local reminders = tabBodies.reminders
+    local opt = ns.opt
+    Switch(reminders, 0, "Remind me when XP food wears off", function() return opt.remindFood == true end,
+        function(v) opt.remindFood = v end)
+    Switch(reminders, -44, "Remind me when the camp tent's rested top-up is ready", function() return opt.remindCamp == true end,
+        function(v) opt.remindCamp = v end)
+    local campWhen = CreateFrame("Frame", nil, reminders)
+    campWhen:SetAllPoints()
+    refreshers[#refreshers + 1] = ui.Segmented(campWhen, -96, "Show the camp reminder",
+        { { "gone", "Anywhere" }, { "near", "Near camp" }, { "tent", "Tent ready" } },
+        function() return opt.campWhen end, function(v) opt.campWhen = v end, Changed)
+    refreshers[#refreshers + 1] = function() campWhen:SetShown(opt.remindCamp == true) end
 
     local function RefreshPreview()
         local m = XPBar.PreviewModel()
