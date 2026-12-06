@@ -14,10 +14,11 @@ local CAMPFIRE_NEARBY = 1283391
 local CAMP_TENT_ITEM = 279978
 
 local FOOD_CONFIRM = 5
+local FOOD_REPEAT = 600
 local DEBOUNCE = 1
 local QUIET_RETRY = 5
 
-local FOOD_TEXT, FOOD_HINT = "XP food has worn off", "Eat again for bonus kill XP"
+local FOOD_TEXT, FOOD_HINT = "No XP food buff", "Eat XP food for bonus kill XP"
 local CAMP_TEXT, CAMP_HINT = "Camp tent top-up is ready", "Build a tent at a campfire"
 
 local frame = CreateFrame("Frame")
@@ -25,7 +26,7 @@ local H = {}
 
 local foodActive, campActive = false, false
 local auraEvents, bagEvents = false, false
-local foodWas, foodGap, foodGen = false, false, 0
+local foodGap, foodGen = false, 0
 local campShown = false
 local foodPending, campPending = false, false
 local checkDue, quietWait = false, false
@@ -88,6 +89,11 @@ local function Dead()
     return Plain(v) and v == true
 end
 
+local function Afk()
+    local v = UnitIsAFK("player")
+    return Plain(v) and v == true
+end
+
 local function Flush()
     if not (foodPending or campPending) then return end
     if InCombatLockdown() then return ns.Defer("Reminders:Flush", Flush) end
@@ -113,13 +119,18 @@ end
 local function ConfirmFood(gen)
     if gen ~= foodGen or not foodGap or not foodActive or not ns.Cap.Levelling() then return end
     local food = FoodState()
-    if food == "on" then return end
+    if food == "on" then
+        foodGap = false
+        return
+    end
     if food ~= "off" then
         if InCombatLockdown() then return ns.Defer("Reminders:ConfirmFood", function() ConfirmFood(gen) end) end
         C_Timer.After(FOOD_CONFIRM, function() ConfirmFood(gen) end)
         return
     end
-    foodGap, foodPending = false, true
+    C_Timer.After(FOOD_REPEAT, function() ConfirmFood(gen) end)
+    if Afk() then return end
+    foodPending = true
     Flush()
 end
 
@@ -129,10 +140,10 @@ local function Check()
     if foodActive then
         local food = FoodState()
         if food == "on" then
-            foodWas, foodGap, foodPending = true, false, false
+            foodGap, foodPending = false, false
         elseif food == "off" then
-            if foodWas then
-                foodWas, foodGap = false, true
+            if not foodGap then
+                foodGap = true
                 foodGen = foodGen + 1
                 local gen = foodGen
                 C_Timer.After(FOOD_CONFIRM, function() ConfirmFood(gen) end)
@@ -179,7 +190,6 @@ function Reminders.Apply()
     local wantCamp = levelling and opt.remindCamp == true
     local started = false
     if wantFood and not foodActive then
-        foodWas = FoodState() == "on"
         foodGap, foodPending, started = false, false, true
     elseif not wantFood then
         foodGap, foodPending = false, false

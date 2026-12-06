@@ -265,7 +265,7 @@ function ns.XPBarPage(parent, ui)
 
     local reminders = tabBodies.reminders
     local opt = ns.opt
-    Switch(reminders, 0, "Remind me when XP food wears off", function() return opt.remindFood == true end,
+    Switch(reminders, 0, "Remind me when I have no XP food buff", function() return opt.remindFood == true end,
         function(v) opt.remindFood = v end)
     Switch(reminders, -44, "Remind me when the camp tent's rested top-up is ready", function() return opt.remindCamp == true end,
         function(v) opt.remindCamp = v end)
