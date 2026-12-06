@@ -187,6 +187,7 @@ local function Opt()
             g.panels[key] = nil
         end
     end
+    g.clickable = g.clickable == true
     if g.align ~= "arc" then g.align = "straight" end
     if not OUTLINE_FLAGS[g.outline] then g.outline = "outline" end
     if not SHADOWS[g.shadow] then g.shadow = "soft" end
@@ -554,12 +555,15 @@ local function RenderView(view, d)
     view.best:SetPoint("TOP", view.bottom, "TOP", 0, -lineH)
     view.best:SetText(best and format("%sBest:|r %s%s|r", muted, QualityHex(best.itemID), best.name) or "")
     local endBtn = view.endBtn
+    local clickable = Opt().clickable
     SetHudFont(endBtn.label, "body", size)
     endBtn.label:SetText("End Session")
     endBtn:SetSize(max(80, TextWidth(endBtn.label) + 8), lineH)
     endBtn:ClearAllPoints()
     endBtn:SetPoint("TOP", view.bottom, "TOP", 0, -(2 * lineH + 8))
-    view.bottom:SetSize(max(BOTTOM_W, TextWidth(view.last), TextWidth(view.best)), 3 * lineH + 8)
+    endBtn:SetShown(clickable)
+    local bottomH = clickable and 3 * lineH + 8 or 2 * lineH
+    view.bottom:SetSize(max(BOTTOM_W, TextWidth(view.last), TextWidth(view.best)), bottomH)
 end
 
 local function RefreshSettings()
@@ -616,18 +620,19 @@ local ReapplyEditMode
 
 local function SetEditMode(on)
     if not hudView then return end
+    local clickable = Opt().clickable
     local inCombat = InCombatLockdown()
     if inCombat then ns.Defer("Gather:passThrough", ReapplyEditMode) end
     hud:SetFrameStrata(on and "DIALOG" or "BACKGROUND")
     for _, key in ipairs(SECTION_KEYS) do
         local sec = hudView[key]
         local canPass = not inCombat and sec.SetPassThroughButtons
-        local rightOnly = not on and canPass and pcall(sec.SetPassThroughButtons, sec, "LeftButton")
+        local rightOnly = not on and clickable and canPass and pcall(sec.SetPassThroughButtons, sec, "LeftButton")
         if on and canPass then pcall(sec.SetPassThroughButtons, sec) end
         sec:EnableMouse(on or rightOnly or false)
         sec.outline:SetShown(on)
     end
-    hudView.endBtn:EnableMouse(not on)
+    hudView.endBtn:EnableMouse(clickable and not on)
 end
 
 ReapplyEditMode = function() SetEditMode(hudState.mode == "pinned") end
@@ -1330,7 +1335,14 @@ function Gather.Page(parent, ui)
                 hud:Hide()
             end
         end)
-    local refreshDelay = ui.StepRow(general, -50, "Hide after", MIN_HIDE_DELAY, MAX_HIDE_DELAY,
+    local clickableToggle = ui.Toggle(general, -44, "Clickable HUD",
+        function() return Opt().clickable end,
+        function(v)
+            Opt().clickable = v
+            ReapplyEditMode()
+            HudChanged()
+        end)
+    local refreshDelay = ui.StepRow(general, -94, "Hide after", MIN_HIDE_DELAY, MAX_HIDE_DELAY,
         function() return Opt().hideDelay end,
         function(v) Opt().hideDelay = v end,
         function(v) return v <= 0 and "Never" or v .. " s" end, Changed)
@@ -1338,7 +1350,7 @@ function Gather.Page(parent, ui)
         Gather.ResetSession()
         ns.Print("gathering session cleared.")
     end)
-    clearBtn:SetPoint("TOPLEFT", 0, -94)
+    clearBtn:SetPoint("TOPLEFT", 0, -138)
 
     local textTab = tabBodies.text
     local refreshFont = ui.StepRow(textTab, 0, "Font size", MIN_FONT_SIZE, MAX_FONT_SIZE,
@@ -1429,6 +1441,7 @@ function Gather.Page(parent, ui)
             tabBodies[b.key]:SetShown(on)
         end
         enabledToggle:Refresh()
+        clickableToggle:Refresh()
         for i = 1, #profToggles do profToggles[i]:Refresh() end
         refreshDelay()
         refreshFont()

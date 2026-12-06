@@ -2,6 +2,7 @@
 
 ## 1.0.4
 
+- The Loot HUD no longer catches clicks: every click passes through it to the world. Turn on Clickable HUD on its page to bring back End Session and right-click to hide.
 - New Dungeons page under Play: every dungeon and raid, with the ones for your level first. For each, Overview (runs, time inside, fastest run, bosses killed, deaths, recent runs), Bosses (kills, wipes and best time), Creatures, Loot and a Map of the floors with numbered boss pins and where you killed things. Floor pictures come from the game; floors it does not ship need OpenMap.
 - Scarlet records where you stood when a creature died inside an instance, to draw the Map tab. Nothing outside an instance is recorded.
 
