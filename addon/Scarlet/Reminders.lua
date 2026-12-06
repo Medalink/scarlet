@@ -7,7 +7,8 @@ local Plain = ns.Plain
 local Reminders = {}
 ns.Reminders = Reminders
 
-local WELL_FED_XP_BOOST = 1243969
+local WELL_FED_XP = { 1243969, 1248406, 1248421, 1248422, 1248420, 1249519, 1249520, 1249521, 1249926, 1249927, 1249523,
+    1248688, 1249907, 1319310 }
 local BOOSTED_REST_LOCKOUT = 1229451
 local CAMPFIRE_NEARBY = 1283391
 local CAMP_TENT_ITEM = 279978
@@ -36,6 +37,17 @@ local function AuraState(id)
     local ok, aura = pcall(read, id)
     if not ok or issecretvalue(aura) then return nil end
     return aura and "on" or "off"
+end
+
+local function FoodState()
+    local unknown = false
+    for i = 1, #WELL_FED_XP do
+        local state = AuraState(WELL_FED_XP[i])
+        if state == "on" then return "on" end
+        if state == nil then unknown = true end
+    end
+    if unknown then return nil end
+    return "off"
 end
 
 local function HaveTent()
@@ -100,7 +112,7 @@ end
 
 local function ConfirmFood(gen)
     if gen ~= foodGen or not foodGap or not foodActive or not ns.Cap.Levelling() then return end
-    local food = AuraState(WELL_FED_XP_BOOST)
+    local food = FoodState()
     if food == "on" then return end
     if food ~= "off" then
         if InCombatLockdown() then return ns.Defer("Reminders:ConfirmFood", function() ConfirmFood(gen) end) end
@@ -115,7 +127,7 @@ local function Check()
     if not (foodActive or campActive) or not ns.Cap.Levelling() then return end
     local unknown = false
     if foodActive then
-        local food = AuraState(WELL_FED_XP_BOOST)
+        local food = FoodState()
         if food == "on" then
             foodWas, foodGap, foodPending = true, false, false
         elseif food == "off" then
@@ -167,7 +179,7 @@ function Reminders.Apply()
     local wantCamp = levelling and opt.remindCamp == true
     local started = false
     if wantFood and not foodActive then
-        foodWas = AuraState(WELL_FED_XP_BOOST) == "on"
+        foodWas = FoodState() == "on"
         foodGap, foodPending, started = false, false, true
     elseif not wantFood then
         foodGap, foodPending = false, false
