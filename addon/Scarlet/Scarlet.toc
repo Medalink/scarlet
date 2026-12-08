@@ -55,6 +55,7 @@ MapData.lua
 DungeonData.lua
 Dungeons.lua
 Map.lua
+SurveyMap.lua
 Gather.lua
 UI.lua
 Kit.lua

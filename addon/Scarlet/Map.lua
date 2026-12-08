@@ -189,6 +189,8 @@ local function ViewOf(map, canvas, W, H)
     return x0 - mx, y0 - my, x1 + mx, y1 + my
 end
 
+M.ViewOf = ViewOf
+
 -- Drawing ------------------------------------------------------------------------------------------
 
 -- The walked path of the last TRAIL_SECS, from MapData.lua as x, y, t triples (x = -1 ends a stretch). It is
@@ -426,6 +428,7 @@ local function Draw()
             if ok and type(v) == "number" then level = v end
         end
     end
+    if mode ~= "openmap" and ns.SurveyMap then level = ns.SurveyMap.TopLevel(map) or level end
     level = (level or canvas:GetFrameLevel()) + 1
     if level > 9990 then level = 9990 end
     if ov:GetFrameLevel() ~= level then ov:SetFrameLevel(level) end
@@ -605,6 +608,10 @@ local function BuildSwitch(map)
 end
 
 local function UpdateSwitch(map, mode)
+    if ns.SurveyMap and ns.SurveyMap.Available() then
+        if sw then sw:Hide() end
+        return
+    end
     if mode == "blizzard" and map and map:IsShown() then
         if not sw then BuildSwitch(map) end
         sw:SetChecked(AnyOn() and On("blizzard"))

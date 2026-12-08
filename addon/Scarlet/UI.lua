@@ -646,6 +646,10 @@ local function SettingsPage(parent)
         Toggle(right, -308, "Offer to sort full bags", function() return opt.triage ~= false end,
             function(v) opt.triage = v end),
     }
+    if ns.SurveyMap and ns.SurveyMap.Available() then
+        toggles[#toggles + 1] = Toggle(right, -352, "Use Scarlet dark world map", ns.SurveyMap.Enabled,
+            ns.SurveyMap.SetEnabled)
+    end
     local save = Button(left, "Save chunk now", 150, function()
         SlashCmdList.SCARLET("save")
         ns.RefreshStatus()
