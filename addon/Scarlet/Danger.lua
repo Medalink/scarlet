@@ -101,11 +101,6 @@ local function Show(head, line)
     ns.Alerts.Raise(chip)
 end
 
---- Puts head and line on the chip. The deadly-places option does not gate it; the caller waits for a quiet moment.
-function Danger.Notice(head, line)
-    Show(head, line)
-end
-
 local function ZoneName(map)
     local info = _G.C_Map and _G.C_Map.GetMapInfo and _G.C_Map.GetMapInfo(map)
     return type(info) == "table" and Str(info.name) or nil

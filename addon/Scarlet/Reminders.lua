@@ -20,6 +20,7 @@ local QUIET_RETRY = 5
 
 local FOOD_TEXT, FOOD_HINT = "No XP food buff", "Eat XP food for bonus kill XP"
 local CAMP_TEXT, CAMP_HINT = "Camp tent top-up is ready", "Build a tent at a campfire"
+local CARD_W, CARD_H = 236, 40
 
 local frame = CreateFrame("Frame")
 local H = {}
@@ -30,6 +31,7 @@ local foodGap, foodGen = false, 0
 local campShown = false
 local foodPending, campPending = false, false
 local checkDue, quietWait = false, false
+local card, cardFood, cardCamp = nil, false, false
 
 local function AuraState(id)
     if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return nil end
@@ -94,6 +96,90 @@ local function Afk()
     return Plain(v) and v == true
 end
 
+local function SavePos(f)
+    local x, top = f:GetCenter(), f:GetTop()
+    if x and top and ns.opt then ns.opt.reminderPos = { x = x, top = top } end
+end
+
+local function Place(f)
+    local pos = ns.opt and ns.opt.reminderPos
+    if type(pos) == "table" and type(pos.x) == "number" and type(pos.top) == "number" then
+        f:SetSize(CARD_W, CARD_H)
+        f:ClearAllPoints()
+        f:SetPoint("TOP", UIParent, "BOTTOMLEFT", pos.x, pos.top)
+    else
+        ns.Alerts.Beside(f, CARD_W, CARD_H)
+    end
+end
+
+local function BuildCard()
+    local ui = ns.UI
+    local T = ui.T
+    local f = CreateFrame("Button", "ScarletReminderCard", UIParent)
+    f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    if f.SetDontSavePosition then f:SetDontSavePosition(true) end
+    f:RegisterForDrag("LeftButton")
+    ui.Fill(f, T.bg, 0.94):SetAllPoints()
+    ui.Border(f, T.line2)
+    local rail = ui.Fill(f, T.accentDeep, 1, "ARTWORK")
+    rail:SetPoint("TOPLEFT", 1, -1)
+    rail:SetPoint("BOTTOMLEFT", 1, 1)
+    rail:SetWidth(3)
+    f.head = ui.Text(f, 12, T.fg, "LEFT", "strong")
+    f.head:SetPoint("TOPLEFT", 12, -6)
+    f.head:SetPoint("RIGHT", -8, 0)
+    f.line = ui.Text(f, 12, T.muted)
+    f.line:SetPoint("TOPLEFT", 12, -21)
+    f.line:SetPoint("RIGHT", -8, 0)
+    f:SetScript("OnDragStart", function(self)
+        self.dragging = true
+        self:StartMoving()
+    end)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        self.dragging = false
+        SavePos(self)
+        Place(self)
+    end)
+    ns.Alerts.Closable(f)
+    f:HookScript("OnHide", function(self)
+        if self.dragging then
+            self:StopMovingOrSizing()
+            self.dragging = false
+            SavePos(self)
+        end
+        cardFood, cardCamp = false, false
+    end)
+    f:Hide()
+    return f
+end
+
+local function ShowCard()
+    if not (cardFood or cardCamp) then
+        if card then card:Hide() end
+        return
+    end
+    local head, line
+    if cardFood then head, line = FOOD_TEXT, FOOD_HINT end
+    if cardCamp then
+        if head then line = CAMP_TEXT else head, line = CAMP_TEXT, CAMP_HINT end
+    end
+    card = card or BuildCard()
+    card.head:SetText(head)
+    card.line:SetText(line)
+    if not card:IsShown() then Place(card) end
+    card:Show()
+end
+
+local function Clear(food, camp)
+    if not card or not card:IsShown() then return end
+    if food then cardFood = false end
+    if camp then cardCamp = false end
+    ShowCard()
+end
+
 local function Flush()
     if not (foodPending or campPending) then return end
     if InCombatLockdown() then return ns.Defer("Reminders:Flush", Flush) end
@@ -107,13 +193,10 @@ local function Flush()
         end
         return
     end
-    local head, line
-    if foodPending then head, line = FOOD_TEXT, FOOD_HINT end
-    if campPending then
-        if head then line = CAMP_TEXT else head, line = CAMP_TEXT, CAMP_HINT end
-    end
+    cardFood = cardFood or foodPending
+    cardCamp = cardCamp or campPending
     foodPending, campPending = false, false
-    ns.Danger.Notice(head, line)
+    ShowCard()
 end
 
 local function ConfirmFood(gen)
@@ -121,6 +204,7 @@ local function ConfirmFood(gen)
     local food = FoodState()
     if food == "on" then
         foodGap = false
+        Clear(true, false)
         return
     end
     if food ~= "off" then
@@ -141,6 +225,7 @@ local function Check()
         local food = FoodState()
         if food == "on" then
             foodGap, foodPending = false, false
+            Clear(true, false)
         elseif food == "off" then
             if not foodGap then
                 foodGap = true
@@ -156,6 +241,7 @@ local function Check()
         local rest = AuraState(BOOSTED_REST_LOCKOUT)
         if rest == "on" then
             campShown, campPending = false, false
+            Clear(false, true)
         elseif rest == "off" then
             if not campShown and CampModeHolds() then campShown, campPending = true, true end
         else
@@ -193,11 +279,13 @@ function Reminders.Apply()
         foodGap, foodPending, started = false, false, true
     elseif not wantFood then
         foodGap, foodPending = false, false
+        Clear(true, false)
     end
     if wantCamp and not campActive then
         campShown, campPending, started = false, false, true
     elseif not wantCamp then
         campPending = false
+        Clear(false, true)
     end
     foodActive, campActive = wantFood, wantCamp
     local wantAura = wantFood or wantCamp
