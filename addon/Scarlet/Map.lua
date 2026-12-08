@@ -428,7 +428,7 @@ local function Draw()
             if ok and type(v) == "number" then level = v end
         end
     end
-    if mode ~= "openmap" and ns.SurveyMap then level = ns.SurveyMap.TopLevel(map) or level end
+    if ns.SurveyMap then level = ns.SurveyMap.TopLevel(map) or level end
     level = (level or canvas:GetFrameLevel()) + 1
     if level > 9990 then level = 9990 end
     if ov:GetFrameLevel() ~= level then ov:SetFrameLevel(level) end

@@ -1,7 +1,7 @@
 local _, ns = ...
 
-local type, ipairs, floor, max, format = type, ipairs, math.floor, math.max, string.format
-local pcall, tostring = pcall, tostring
+local type, ipairs, pairs, floor, max, min, format = type, ipairs, pairs, math.floor, math.max, math.min, string.format
+local pcall, tostring, sort = pcall, tostring, table.sort
 
 local M = {}
 ns.SurveyMap = M
@@ -22,6 +22,18 @@ local STEP = 0.1
 local GRID_ALPHA = 0.22
 local UI_LEVEL = 9980
 local POP_LEVEL = 9990
+local MENU_ICON = "Interface\\AddOns\\Scarlet\\Media\\Icon"
+local MAX_BUCKET = 240
+local WORLD_SPAN, CONT_SPAN, CITY_SPAN = 0.8, 0.25, 0.042
+local WORLD_ZOOM = 2.6
+local VIEW_MARGIN, ZONE_SHARE, CITY_SHARE = 0.2, 0.14, 0.22
+
+local STACK = {
+    world = { "BACKGROUND", -3, "b" }, cont = { "BACKGROUND", -2, "b" }, zone = { "BACKGROUND", 0, "b" },
+    host = { "BACKGROUND", 2, "b" }, city = { "BACKGROUND", 4, "b" }, out = { "BORDER", 0, "o" },
+    topoZone = { "ARTWORK", 0, "t" }, topoHost = { "ARTWORK", 1, "t" }, topoCity = { "ARTWORK", 2, "t" },
+    bldZone = { "ARTWORK", 3, "g" }, bldHost = { "ARTWORK", 4, "g" }, bldCity = { "ARTWORK", 5, "g" },
+}
 
 local PILL_W, CHIP_H, PEEK_W = 124, 28, 64
 local POP_W, ROW_H = 330, 28
@@ -53,14 +65,24 @@ local function Info(mapID)
     return m
 end
 
-local function Stitched()
+local function OM()
     local api = _G.OpenMapAPI
-    if type(api) ~= "table" or type(api.IsStitched) ~= "function" then return false end
-    local ok, v = pcall(api.IsStitched)
-    return ok and v and true or false
+    if type(api) ~= "table" or api.major ~= 1 or type(api.version) ~= "number" or api.version < 2 then return end
+    if type(api.IsStitched) ~= "function" or type(api.WorldFromMap) ~= "function"
+        or type(api.MapFromWorld) ~= "function" or type(api.ArtTopLevel) ~= "function" then
+        return
+    end
+    return api
 end
 
-local hooked, armed, peeking = false, false, false
+local function Stitched()
+    local api = OM()
+    if not api then return end
+    local ok, v = pcall(api.IsStitched)
+    if ok and v then return api end
+end
+
+local hooked, armed, peeking, menuRegistered = false, false, false, false
 
 local function NewFrame(kind, parent)
     if parent and InCombatLockdown() then
@@ -71,7 +93,7 @@ local function NewFrame(kind, parent)
     return CreateFrame(kind, nil, parent)
 end
 
-local function Active() return hooked and On("survey") == true and not Stitched() end
+local function Active() return hooked and On("survey") == true end
 
 function M.Enabled() return On("survey") == true end
 
@@ -82,14 +104,23 @@ local popRows = {}
 local overlayOn = false
 local Apply
 
-local function Layer(prefix, draw, sub) return { prefix = prefix, draw = draw, sub = sub, tex = {}, n = 0 } end
+local function Layer(prefix, draw, sub) return { prefix = prefix, draw = draw, sub = sub, tex = {}, n = 0, cur = 0 } end
 local baseL = Layer("b", "BACKGROUND", 0)
 local outL = Layer("o", "BORDER", 0)
 local topoL = Layer("t", "ARTWORK", 0)
 local bldL = Layer("g", "ARTWORK", 1)
+local blizzardLayers = { baseL, outL, topoL, bldL }
+local stack = {}
+for name, s in pairs(STACK) do stack[name] = Layer(s[3], s[1], s[2]) end
+local sea
 
 
 local function ArtLevel(map)
+    local api = Stitched()
+    if api then
+        local okTop, top = pcall(api.ArtTopLevel)
+        if okTop and type(top) == "number" then return top end
+    end
     local fl = map.GetPinFrameLevelsManager and map:GetPinFrameLevelsManager()
     if not fl then return end
     local ok, v = pcall(fl.GetValidFrameLevel, fl, "PIN_FRAME_LEVEL_MAP_EXPLORATION")
@@ -102,47 +133,238 @@ function M.TopLevel(map)
 end
 
 
-local function Place(L, info, mapID, mask, W, H, shade, alpha)
-    local n = 0
-    if type(mask) == "number" and mask > 0 then
-        local cols, rows, cell, w, h = info.cols, info.rows, info.cell, info.w, info.h
-        local root = _G.ScarletMaps.root
-        for row = 0, rows - 1 do
-            for col = 0, cols - 1 do
-                if floor(mask / 2 ^ (row * cols + col)) % 2 == 1 then
-                    n = n + 1
+local function PlaceRect(L, info, mapID, mask, ox, oy, sx, sy, W, H, vx0, vy0, vx1, vy1, shade, alpha)
+    if not (type(mask) == "number" and mask > 0) then return end
+    local cols, rows, cell, w, h = info.cols, info.rows, info.cell, info.w, info.h
+    local root = _G.ScarletMaps.root
+    for row = 0, rows - 1 do
+        for col = 0, cols - 1 do
+            if floor(mask / 2 ^ (row * cols + col)) % 2 == 1 then
+                local tw = (col == cols - 1) and (w - col * cell) or cell
+                local th = (row == rows - 1) and (h - row * cell) or cell
+                local tx0, ty0 = ox + col * cell / w * sx, oy + row * cell / h * sy
+                local tx1, ty1 = ox + (col * cell + tw) / w * sx, oy + (row * cell + th) / h * sy
+                if tx1 >= vx0 and tx0 <= vx1 and ty1 >= vy0 and ty0 <= vy1 and L.cur < MAX_BUCKET then
+                    local n = L.cur + 1
+                    L.cur = n
                     local t = L.tex[n]
                     if not t then
                         t = art:CreateTexture(nil, L.draw, nil, L.sub)
                         L.tex[n] = t
                     end
-                    local tw = (col == cols - 1) and (w - col * cell) or cell
-                    local th = (row == rows - 1) and (h - row * cell) or cell
                     local path = root .. mapID .. "\\" .. L.prefix .. "_" .. col .. "_" .. row
                     if t.path ~= path then
                         t:SetTexture(path, "CLAMP", "CLAMP", "TRILINEAR")
+                        t:SetTexCoord(0, tw / cell, 0, th / cell)
                         t.path = path
                     end
-                    t:SetTexCoord(0, tw / cell, 0, th / cell)
-                    t:ClearAllPoints()
-                    t:SetPoint("TOPLEFT", art, "TOPLEFT", col * cell / w * W, -(row * cell / h * H))
-                    t:SetSize(tw / w * W, th / h * H)
-                    t:SetVertexColor(shade, shade, shade, 1)
-                    t:SetAlpha(alpha)
+                    local px, py, pw, ph = tx0 * W, -(ty0 * H), (tx1 - tx0) * W, (ty1 - ty0) * H
+                    if t.px ~= px or t.py ~= py or t.pw ~= pw or t.ph ~= ph then
+                        t:ClearAllPoints()
+                        t:SetPoint("TOPLEFT", art, "TOPLEFT", px, py)
+                        t:SetSize(pw, ph)
+                        t.px, t.py, t.pw, t.ph = px, py, pw, ph
+                    end
+                    if t.shade ~= shade then
+                        t:SetVertexColor(shade, shade, shade, 1)
+                        t.shade = shade
+                    end
+                    if t.alpha ~= alpha then
+                        t:SetAlpha(alpha)
+                        t.alpha = alpha
+                    end
                     t:Show()
                 end
             end
         end
     end
-    for i = n + 1, L.n do L.tex[i]:Hide() end
-    L.n = n
 end
 
-local function DrawTiles(info, mapID, W, H)
-    Place(baseL, info, mapID, info.base, W, H, BRIGHTNESS[On("brightness")] or BRIGHTNESS[3], 1)
-    Place(outL, info, mapID, On("focus") == true and info.out or 0, W, H, 1, OUT_ALPHA)
-    Place(topoL, info, mapID, On("topo") == true and info.topo or 0, W, H, 1, TOPO_ALPHA[On("topoAlpha")] or TOPO_ALPHA[2])
-    Place(bldL, info, mapID, On("buildings") == true and info.bld or 0, W, H, 1, 1)
+local function Settle(L)
+    for i = L.cur + 1, L.n do L.tex[i]:Hide() end
+    L.n = L.cur
+    L.cur = 0
+end
+
+local function ClearAll(layers)
+    for _, L in pairs(layers) do
+        L.cur = 0
+        Settle(L)
+    end
+end
+
+local function ResetAll(layers)
+    for _, L in pairs(layers) do L.cur = 0 end
+end
+
+local function DrawBlizzard(info, mapID, W, H)
+    if sea then sea:Hide() end
+    ClearAll(stack)
+    ResetAll(blizzardLayers)
+    local topoAlpha = TOPO_ALPHA[On("topoAlpha")] or TOPO_ALPHA[2]
+    local function Put(L, mask, shade, alpha)
+        PlaceRect(L, info, mapID, mask, 0, 0, 1, 1, W, H, -1, -1, 2, 2, shade, alpha)
+        Settle(L)
+    end
+    Put(baseL, info.base, BRIGHTNESS[On("brightness")] or BRIGHTNESS[3], 1)
+    Put(outL, On("focus") == true and info.out or 0, 1, OUT_ALPHA)
+    Put(topoL, On("topo") == true and info.topo or 0, 1, topoAlpha)
+    Put(bldL, On("buildings") == true and info.bld or 0, 1, 1)
+end
+
+local aff, affHost = {}, nil
+local worldList, contList, zoneList, cityList = {}, {}, {}, {}
+local kindOf, indoor = {}, {}
+local classified = false
+local dApi, dHost, dW, dH, dvx0, dvy0, dvx1, dvy1
+
+local function Classify(api)
+    wipe(worldList)
+    wipe(contList)
+    wipe(zoneList)
+    wipe(cityList)
+    wipe(kindOf)
+    wipe(indoor)
+    local C = _G.C_Map
+    local Kinds = _G.Enum and _G.Enum.UIMapType
+    for id in pairs(_G.ScarletMaps.maps) do
+        local info = Info(id)
+        local u0 = info and api.WorldFromMap(id, 0, 0)
+        local u1 = u0 and api.WorldFromMap(id, 1, 1)
+        if u0 and u1 then
+            local span = u1 - u0
+            local ok, mi
+            if C then ok, mi = pcall(C.GetMapInfo, id) end
+            local mt = ok and ns.Plain(mi) and type(mi) == "table" and mi.mapType
+            if (Kinds and mt == Kinds.World) or span >= WORLD_SPAN then
+                worldList[#worldList + 1], kindOf[id] = id, "world"
+            elseif (Kinds and mt == Kinds.Continent) or span >= CONT_SPAN then
+                contList[#contList + 1], kindOf[id] = id, "cont"
+            elseif span >= CITY_SPAN then
+                zoneList[#zoneList + 1], kindOf[id] = id, "zone"
+            else
+                cityList[#cityList + 1], kindOf[id] = id, "city"
+                indoor[id] = Num(info.topo) == 0
+            end
+        end
+    end
+    sort(worldList)
+    sort(contList)
+    sort(zoneList)
+    sort(cityList)
+    classified = #worldList + #contList + #zoneList + #cityList > 0
+end
+
+local function StitchAffine(id)
+    local a = aff[id]
+    if a ~= nil then return a end
+    a = false
+    local u0, v0 = dApi.WorldFromMap(id, 0, 0)
+    local u1, v1 = dApi.WorldFromMap(id, 1, 1)
+    if u0 and v0 and u1 and v1 then
+        local x0, y0 = dApi.MapFromWorld(dHost, u0, v0)
+        local x1, y1 = dApi.MapFromWorld(dHost, u1, v1)
+        if x0 and y0 and x1 and y1 and x1 > x0 and y1 > y0 then a = { x0, y0, x1 - x0, y1 - y0 } end
+    end
+    aff[id] = a
+    return a
+end
+
+local function InView(a)
+    return a[1] + a[3] >= dvx0 and a[1] <= dvx1 and a[2] + a[4] >= dvy0 and a[2] <= dvy1
+end
+
+local function PutMap(name, id, field, shade, alpha)
+    local a = StitchAffine(id)
+    local info = a and Info(id)
+    if not (info and InView(a)) then return end
+    PlaceRect(stack[name], info, id, info[field], a[1], a[2], a[3], a[4], dW, dH, dvx0, dvy0, dvx1, dvy1, shade, alpha)
+end
+
+local function PutList(name, list, field, shade, alpha, skipHost)
+    for i = 1, #list do
+        local id = list[i]
+        if not (skipHost and id == dHost) then PutMap(name, id, field, shade, alpha) end
+    end
+end
+
+local function ViewZoom(api)
+    if type(api.GetView) ~= "function" then return 1 end
+    local ok, _, _, zoom = pcall(api.GetView)
+    if ok and type(zoom) == "number" then return zoom end
+    return 1
+end
+
+local function ZoneShown(id, a, viewWidth)
+    if not InView(a) then return false end
+    return id == dHost or a[3] >= viewWidth * ZONE_SHARE
+end
+
+local function CityShown(id, a, viewWidth)
+    if not InView(a) then return false end
+    if id == dHost then return true end
+    return not indoor[id] and a[3] >= viewWidth * CITY_SHARE
+end
+
+local function DrawStitched(map, api, canvas, mapID, W, H)
+    if not classified then Classify(api) end
+    if mapID ~= affHost then
+        wipe(aff)
+        affHost = mapID
+    end
+    dApi, dHost, dW, dH = api, mapID, W, H
+    if not StitchAffine(mapID) then return false end
+    local vx0, vy0, vx1, vy1 = ns.Map.ViewOf(map, canvas, W, H)
+    if not vx0 then vx0, vy0, vx1, vy1 = 0, 0, 1, 1 end
+    local mx, my = (vx1 - vx0) * VIEW_MARGIN, (vy1 - vy0) * VIEW_MARGIN
+    dvx0, dvy0, dvx1, dvy1 = vx0 - mx, vy0 - my, vx1 + mx, vy1 + my
+    ClearAll(blizzardLayers)
+    ResetAll(stack)
+    local shade = BRIGHTNESS[On("brightness")] or BRIGHTNESS[3]
+    if not sea then sea = art:CreateTexture(nil, "BACKGROUND", nil, -5) end
+    sea:SetColorTexture(5 / 255 * shade, 12 / 255 * shade, 19 / 255 * shade, 1)
+    sea:ClearAllPoints()
+    sea:SetPoint("TOPLEFT", art, "TOPLEFT", dvx0 * W, -(dvy0 * H))
+    sea:SetPoint("BOTTOMRIGHT", art, "TOPLEFT", dvx1 * W, -(dvy1 * H))
+    sea:Show()
+
+    local zoom = ViewZoom(api)
+    local topoOn = On("topo") == true
+    local bldOn = On("buildings") == true
+    local topoAlpha = TOPO_ALPHA[On("topoAlpha")] or TOPO_ALPHA[2]
+    local hostIsZone = kindOf[mapID] == "zone"
+    local viewWidth = dvx1 - dvx0
+
+    if zoom < WORLD_ZOOM then PutList("world", worldList, "base", shade, 1) end
+    PutList("cont", contList, "base", shade, 1)
+    for i = 1, #zoneList do
+        local id = zoneList[i]
+        if id ~= mapID then
+            local a = StitchAffine(id)
+            if a and ZoneShown(id, a, viewWidth) then
+                PutMap("zone", id, "base", shade, 1)
+                if topoOn then PutMap("topoZone", id, "topo", 1, topoAlpha) end
+                if bldOn then PutMap("bldZone", id, "bld", 1, 1) end
+            end
+        end
+    end
+    if hostIsZone then
+        PutMap("host", mapID, "base", shade, 1)
+        if topoOn then PutMap("topoHost", mapID, "topo", 1, topoAlpha) end
+        if bldOn then PutMap("bldHost", mapID, "bld", 1, 1) end
+    end
+    for i = 1, #cityList do
+        local id = cityList[i]
+        local a = StitchAffine(id)
+        if a and CityShown(id, a, viewWidth) then
+            PutMap("city", id, "base", shade, 1)
+            if topoOn then PutMap("topoCity", id, "topo", 1, topoAlpha) end
+            if bldOn then PutMap("bldCity", id, "bld", 1, 1) end
+        end
+    end
+    if On("focus") == true then PutMap("out", mapID, "out", 1, OUT_ALPHA) end
+    for _, L in pairs(stack) do Settle(L) end
+    return true
 end
 
 
@@ -176,6 +398,7 @@ local function LayoutGrid(show, PW, PH, X0, Y0, X1, Y1)
         return
     end
     if #gridLines == 0 then BuildGrid() end
+    local gx0, gx1, gy0, gy1 = max(X0, 0), min(X1, PW), max(Y0, 0), min(Y1, PH)
     for i = 1, 9 do
         local x, y = PW * i / 10, PH * i / 10
         local v, h = gridLines[i], gridLines[9 + i]
@@ -187,11 +410,11 @@ local function LayoutGrid(show, PW, PH, X0, Y0, X1, Y1)
         h:Show()
         local top, left = gridLabels[i], gridLabels[9 + i]
         top:ClearAllPoints()
-        top:SetPoint("TOP", ov, "TOPLEFT", x, -(max(Y0, 0) + 2))
-        top:SetShown(x >= X0 and x <= X1)
+        top:SetPoint("TOP", ov, "TOPLEFT", x, -(gy0 + 2))
+        top:SetShown(x >= gx0 and x <= gx1)
         left:ClearAllPoints()
-        left:SetPoint("LEFT", ov, "TOPLEFT", max(X0, 0) + 3, -y)
-        left:SetShown(y >= Y0 and y <= Y1)
+        left:SetPoint("LEFT", ov, "TOPLEFT", gx0 + 3, -y)
+        left:SetShown(y >= gy0 and y <= gy1)
     end
 end
 
@@ -398,7 +621,7 @@ end
 local function TickWork()
     local map = _G.WorldMapFrame
     if not (map and map:IsShown()) then return StopDriver() end
-    if On("coords") == true then UpdateCoords(map) end
+    if cbar and cbar:IsShown() then UpdateCoords(map) end
     if overlayOn and Moved(map) then LayoutOverlay(map) end
 end
 
@@ -444,14 +667,14 @@ end
 local function Draw(map)
     local canvas = map:GetCanvas()
     local mapID = map:GetMapID()
-    local info = Info(mapID)
+    local api = Stitched()
+    local info = not api and Info(mapID)
     local W, H = canvas:GetWidth(), canvas:GetHeight()
-    local coords = On("coords") == true
+    local coords = On("coords") == true and not api
     if not cbar and coords then BuildCoords(map) end
     if cbar then cbar:SetShown(coords) end
-    if peeking or not info or not (W and H and W > 0 and H > 0) then
-        HideArt()
-    else
+    local drawn = false
+    if not peeking and mapID and (api or info) and W and H and W > 0 and H > 0 then
         if not art then BuildArt(canvas) end
         if art:GetParent() ~= canvas then art:SetParent(canvas) end
         art:ClearAllPoints()
@@ -460,7 +683,16 @@ local function Draw(map)
         if level > 9980 then level = 9980 end
         art:SetFrameLevel(level)
         ov:SetFrameLevel(level)
-        DrawTiles(info, mapID, W, H)
+        if api then
+            drawn = DrawStitched(map, api, canvas, mapID, W, H)
+        else
+            DrawBlizzard(info, mapID, W, H)
+            drawn = true
+        end
+    end
+    if not drawn then
+        HideArt()
+    else
         art:Show()
         overlayOn = On("grid") == true or On("labels") == true
         ov:SetShown(overlayOn)
@@ -482,6 +714,8 @@ local function Set(id, v)
     ns.opt.map[id] = v
     Apply()
     if ns.Map and ns.Map.Refresh then ns.Map.Refresh() end
+    local api = OM()
+    if api and type(api.RefreshMenuToggles) == "function" then pcall(api.RefreshMenuToggles) end
 end
 
 function M.SetEnabled(v) Set("survey", v and true or false) end
@@ -742,10 +976,45 @@ end
 
 local function Arm()
     if armed then return end
-    local api = _G.OpenMapAPI
-    if type(api) ~= "table" or type(api.RegisterCallback) ~= "function" then return end
+    local api = OM()
+    if not api or type(api.RegisterCallback) ~= "function" then return end
     armed = true
     pcall(api.RegisterCallback, M, "OpenMap_StitchedChanged", "OnStitched")
+    pcall(api.RegisterCallback, M, "OpenMap_ViewChanged", "OnView")
+end
+
+local MENU = {
+    { "survey", "Scarlet dark map", "brightness", BRIGHT_NAMES, "Change brightness" },
+    { "topo", "Topology contours", "topoAlpha", TOPO_NAMES, "Change contour strength" },
+    { "buildings", "Buildings and props" },
+    { "focus", "Dim neighbouring zones" },
+    { "grid", "Coordinate grid" },
+    { "labels", "Place names" },
+}
+
+local function RegisterMenu()
+    if menuRegistered or not M.Available() then return end
+    local api = OM()
+    if not api or type(api.RegisterMenuToggle) ~= "function" then return end
+    for _, row in ipairs(MENU) do
+        local id, stepKey, stepNames = row[1], row[3], row[4]
+        local spec = {
+            id = id, label = row[2], tab = "show", section = "Scarlet", icon = MENU_ICON,
+            get = function() return On(id) == true end,
+            set = function(v) Set(id, v and true or false) end,
+        }
+        if api.version >= 5 then
+            if stepKey then
+                spec.onRightClick = function() Step(stepKey, stepNames) end
+                spec.rightClickTip = row[5]
+            end
+            if id ~= "survey" then
+                spec.grey = function() return On("survey") ~= true end
+            end
+        end
+        if not pcall(api.RegisterMenuToggle, "Scarlet", spec) then return end
+    end
+    menuRegistered = true
 end
 
 Apply = function()
@@ -768,7 +1037,15 @@ end
 M.Apply = Apply
 
 
-function M:OnStitched() Apply() end
+function M:OnStitched()
+    wipe(aff)
+    affHost = nil
+    Apply()
+end
+
+function M:OnView()
+    if Active() and Stitched() then Apply() end
+end
 
 local function OnShow() Apply() end
 
@@ -799,13 +1076,17 @@ ev:RegisterEvent("ADDON_LOADED")
 ev:SetScript("OnEvent", function(self, event, name)
     if event == "ADDON_LOADED" then
         if name == "Blizzard_WorldMap" then Hook() end
-        if name == "OpenMap" and hooked then Arm() end
+        if name == "OpenMap" then
+            RegisterMenu()
+            if hooked then Arm() end
+        end
         return
     end
     if not M.Available() then
         self:UnregisterAllEvents()
         return
     end
+    RegisterMenu()
     Hook()
-    if hooked and armed then self:UnregisterAllEvents() end
+    if hooked and armed and menuRegistered then self:UnregisterAllEvents() end
 end)
