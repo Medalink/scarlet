@@ -207,44 +207,70 @@ local wsNext = 0
 local WS_EVERY = 60
 local StatisticsSoon
 
-local function StatisticsScan()
-    if InCombatLockdown() then
-        ns.Defer("Metrics:statistics", StatisticsSoon)
-        return
+local function ScanStatisticsCategory(seen, cat)
+    local count, get = _G.GetCategoryNumAchievements, _G.GetStatistic
+    local okN, n = pcall(count, cat)
+    if not (okN and Num(n)) then return end
+    for i = 1, n do
+        local okS, qty, skip, id = pcall(get, cat, i)
+        if okS and Num(id) and not (Plain(skip) and skip) and Plain(qty) and qty ~= nil then
+            local v = tostring(qty)
+            if seen[id] ~= v then
+                seen[id] = v
+                if not wsNamed[id] then
+                    wsNamed[id] = true
+                    local okA, _, name = Call("GetAchievementInfo", id)
+                    if okA and Str(name) then Emit("WN", id, name, Num(cat) or "") end
+                end
+                Emit("WS", id, v)
+            end
+        end
     end
+end
+
+local function StatisticsWrittenTodayByCharacter()
+    local today = date("%Y%m%d")
+    if ns.char.wsDay ~= today then
+        ns.char.wsDay, ns.char.ws = today, {}
+    end
+    return ns.char.ws
+end
+
+local function StartStatisticsScan()
     wsNext = GetTime() + WS_EVERY
     if not ns.char then return end
     local list, count, get = _G.GetStatisticsCategoryList, _G.GetCategoryNumAchievements, _G.GetStatistic
     if type(list) ~= "function" or type(count) ~= "function" or type(get) ~= "function" then return end
     local ok, cats = pcall(list)
     if not ok or type(cats) ~= "table" then return end
-    -- Kept per character so only changes are written; rewritten whole once a day.
-    local today = date("%Y%m%d")
-    if ns.char.wsDay ~= today then
-        ns.char.wsDay, ns.char.ws = today, {}
+    return StatisticsWrittenTodayByCharacter(), cats
+end
+
+local function StatisticsScanNow()
+    if InCombatLockdown() then return end
+    local seen, cats = StartStatisticsScan()
+    if not seen then return end
+    for c = 1, #cats do ScanStatisticsCategory(seen, cats[c]) end
+end
+
+local function StatisticsScanOneCategoryAFrame()
+    if InCombatLockdown() then
+        ns.Defer("Metrics:statistics", StatisticsSoon)
+        return
     end
-    local seen = ns.char.ws
-    for c = 1, #cats do
-        local cat = cats[c]
-        local okN, n = pcall(count, cat)
-        if okN and Num(n) then
-            for i = 1, n do
-                local okS, qty, skip, id = pcall(get, cat, i)
-                if okS and Num(id) and not (Plain(skip) and skip) and Plain(qty) and qty ~= nil then
-                    local v = tostring(qty)
-                    if seen[id] ~= v then
-                        seen[id] = v
-                        if not wsNamed[id] then
-                            wsNamed[id] = true
-                            local okA, _, name = Call("GetAchievementInfo", id)
-                            if okA and Str(name) then Emit("WN", id, name, Num(cat) or "") end
-                        end
-                        Emit("WS", id, v)
-                    end
-                end
-            end
+    local seen, cats = StartStatisticsScan()
+    if not seen then return end
+    local c = 0
+    local function Step()
+        if InCombatLockdown() then
+            ns.Defer("Metrics:statistics", Step)
+            return
         end
+        c = c + 1
+        ScanStatisticsCategory(seen, cats[c])
+        if c < #cats then C_Timer.After(0, Step) end
     end
+    if #cats > 0 then Step() end
 end
 
 local wsQueued = false
@@ -253,7 +279,7 @@ function StatisticsSoon()
     wsQueued = true
     C_Timer.After(math.max(1, wsNext - GetTime()), function()
         wsQueued = false
-        StatisticsScan()
+        StatisticsScanOneCategoryAFrame()
     end)
 end
 H.CRITERIA_UPDATE = StatisticsSoon
@@ -570,13 +596,13 @@ function H.PLAYER_ENTERING_WORLD()
         Totals()
         Renown()
     end)
-    C_Timer.After(20, StatisticsScan)
+    C_Timer.After(20, StatisticsScanOneCategoryAFrame)
 end
 
 function H.PLAYER_LOGOUT()
     -- Last values of the session. This frame may run after Capture.lua has
     -- sealed; these lines stay in the saved buffer and are sealed next login.
-    if not InCombatLockdown() and GetTime() >= wsNext then StatisticsScan() end
+    if GetTime() >= wsNext then StatisticsScanNow() end
 end
 
 ns.Listen(frame, H, "Metrics")

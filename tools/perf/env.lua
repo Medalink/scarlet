@@ -180,6 +180,16 @@ local function Define(version)
     local hires = os.hires or os.clock
     _G.GetTime = function() return Env.now end
     _G.debugstack = function(start, count) return debug.traceback("", (start or 1) + 1) end
+    local STAT_CATEGORIES, STATS_PER_CATEGORY = 12, 60
+    _G.GetStatisticsCategoryList = function()
+        local cats = {}
+        for i = 1, STAT_CATEGORIES do cats[i] = 100 + i end
+        return cats
+    end
+    _G.GetCategoryNumAchievements = function() return STATS_PER_CATEGORY end
+    _G.GetStatistic = function(cat, i)
+        return tostring(math.floor(Env.now / (30 + i)) + cat), false, cat * 1000 + i
+    end
     _G.time = function() return Env.epoch + floor(Env.now) end
     _G.debugprofilestop = function() return hires() * 1000 end
     _G.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
