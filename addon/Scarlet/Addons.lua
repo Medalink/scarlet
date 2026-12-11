@@ -82,8 +82,7 @@ local function Prune()
         total = total - #chunks[drop].z
     end
     if drop > 0 then
-        db.gaps = db.gaps or {}
-        db.gaps[#db.gaps + 1] = { from = chunks[1].q, to = chunks[drop].q, at = time() }
+        ns.NoteGap(db, chunks[1].q, chunks[drop].q)
         for _ = 1, drop do table.remove(chunks, 1) end
     end
 end

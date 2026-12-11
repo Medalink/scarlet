@@ -130,13 +130,15 @@ local function NewStream()
     return s
 end
 
+local soakRound = 0
+
 local function Creature(npc, n)
-    return "Creature-0-1-2-3-" .. npc .. "-" .. string.format("%010X", n)
+    return "Creature-0-1-2-3-" .. npc .. "-" .. string.format("%010X", n + soakRound * 1000000)
 end
 
 local function Aura(iid, spell, helpful)
-    return { auraInstanceID = iid, spellId = spell, name = "Aura " .. spell, isHelpful = helpful, duration = 30,
-        sourceUnit = "player" }
+    return { auraInstanceID = iid + soakRound * 1000000, spellId = spell, name = "Aura " .. spell, isHelpful = helpful,
+        duration = 30, sourceUnit = "player" }
 end
 
 -- A bag with a few stacks, so a bag scan has something to read.
@@ -202,8 +204,9 @@ function SCEN.raid(W)
         for _ = 1, 60 do s.add(sec + Rand(), "UNIT_THREAT_LIST_UPDATE", "nameplate" .. Rand(20)) end
         for _ = 1, 8 do
             local iid, spell = 1000 + sec * 10 + _, 7000 + Rand(40)
-            s.add(sec + Rand(), "UNIT_AURA", "player", { addedAuras = { Aura(iid, spell, Rand(2) == 1) } })
-            s.add(sec + Rand() + 0.2, "UNIT_AURA", "player", { removedAuraInstanceIDs = { iid } })
+            local at = sec + Rand()
+            s.add(at, "UNIT_AURA", "player", { addedAuras = { Aura(iid, spell, Rand(2) == 1) } })
+            s.add(at + Rand() + 0.2, "UNIT_AURA", "player", { removedAuraInstanceIDs = { iid + soakRound * 1000000 } })
         end
         for _ = 1, 2 do
             s.add(sec + Rand(), "UNIT_SPELLCAST_START", "player", "cast", 8000 + Rand(8))
@@ -246,7 +249,11 @@ function SCEN.idle(W)
             local r = Rand(100)
             s.add(sec + Rand(), "UNIT_HEALTH", r <= 70 and ("raid" .. Rand(25)) or r <= 90 and ("raidpet" .. Rand(25)) or "target")
         end
-        for _ = 1, 4 do s.add(sec + Rand(), "UNIT_AURA", "player", { addedAuras = { Aura(7000 + sec * 4 + _, 7000 + Rand(20), true) } }) end
+        for _ = 1, 4 do
+            local iid, at = 7000 + sec * 4 + _, sec + Rand()
+            s.add(at, "UNIT_AURA", "player", { addedAuras = { Aura(iid, 7000 + Rand(20), true) } })
+            s.add(at + 30, "UNIT_AURA", "player", { removedAuraInstanceIDs = { iid + soakRound * 1000000 } })
+        end
         s.add(sec + Rand(), "UPDATE_MOUSEOVER_UNIT")
     end
     s.sort()
@@ -290,6 +297,8 @@ function SCEN.quest(W)
             s.add(t + 1.7 + k, "UNIT_HEALTH", token)
             s.add(t + 1.7 + k, "UNIT_HEALTH", "player")
             s.add(t + 1.8 + k, "UNIT_AURA", "player", { addedAuras = { Aura(500 + id * 10 + k, 7100 + k, k % 2 == 0) } })
+            s.add(t + 31.8 + k, "UNIT_AURA", "player",
+                { removedAuraInstanceIDs = { 500 + id * 10 + k + soakRound * 1000000 } })
         end
         s.add(t + 7, "UNIT_HEALTH", token, nil, nil, nil, function() W.units[token].dead = true end)
         s.add(t + 7.05, "PARTY_KILL", P.guid, guid)
@@ -823,6 +832,264 @@ local function Record(name)
     -- Everything recorded (chunks, buffer, counters) and, once built, the map's index.
     Dump({ db = ScarletDB, map = ns.MapData and ns.MapData.stores }, out, "")
     return table.concat(out)
+end
+
+
+local HARNESS_FIELDS = { kind = true, name = true, parent = true, scripts = true, events = true, shown = true,
+    text = true, w = true, h = true, vscroll = true }
+
+local function KeyLabel(k)
+    local t = type(k)
+    if t == "number" then return "[]" end
+    if t == "string" then return k:match("^[%a_][%w_]*$") and ("." .. k) or "[str]" end
+    return "[" .. t .. "]"
+end
+
+local function SkipSet(extra)
+    local skip = { [_G] = true, [Env] = true, [Env.world] = true, [Env.frames] = true, [Env.timers] = true,
+        [Env.byEvent] = true }
+    for k, v in pairs(_G) do
+        local t = type(v)
+        if (t == "table" or t == "function") and not (type(k) == "string" and k:match("^Scarlet")) then skip[v] = true end
+    end
+    for _, v in ipairs(extra or {}) do skip[v] = true end
+    return skip
+end
+
+local function Census(roots, skip, labels)
+    local seen, queue, head = {}, {}, 1
+    local entries, tables = {}, {}
+    local function Push(v, path)
+        local t = type(v)
+        if (t ~= "table" and t ~= "function") or seen[v] or skip[v] then return end
+        seen[v] = labels[v] or path
+        if not labels[v] then labels[v] = path end
+        queue[#queue + 1] = v
+    end
+    for _, r in ipairs(roots) do Push(r[2], r[1]) end
+    while head <= #queue do
+        local v = queue[head]
+        queue[head] = false
+        head = head + 1
+        local path = seen[v]
+        if type(v) == "table" then
+            local n = 0
+            local frame = rawget(v, "scripts") ~= nil and rawget(v, "kind") ~= nil
+            for k, x in next, v do
+                if not (frame and HARNESS_FIELDS[k]) then
+                    n = n + 1
+                    Push(x, path .. KeyLabel(k))
+                    if type(k) == "table" or type(k) == "function" then Push(k, path .. "[key]") end
+                end
+            end
+            if frame then
+                for event, fn in next, v.scripts do Push(fn, path .. ":" .. event) end
+            end
+            entries[path] = (entries[path] or 0) + n
+            tables[path] = (tables[path] or 0) + 1
+        else
+            local info = debug.getinfo(v, "S")
+            local where = (info.short_src:match("([^/\\]+)$") or "?") .. ":" .. info.linedefined
+            local i = 1
+            while true do
+                local name, x = debug.getupvalue(v, i)
+                if not name then break end
+                Push(x, where .. ">" .. name)
+                i = i + 1
+            end
+        end
+    end
+    return entries, tables
+end
+
+local function Sum(map)
+    local n = 0
+    for _, v in pairs(map) do n = n + v end
+    return n
+end
+
+local function FramesByKind()
+    local out = {}
+    for _, f in ipairs(Env.frames) do out[f.kind] = (out[f.kind] or 0) + 1 end
+    return out
+end
+
+local function Registrations()
+    local n = 0
+    for _, list in pairs(Env.byEvent) do n = n + #list end
+    return n
+end
+
+local function LiveTimers()
+    local n = 0
+    for _, t in ipairs(Env.timers) do if t.live then n = n + 1 end end
+    return n
+end
+
+local CROWD = 260
+local function Crowd(W, round)
+    local P = W.player
+    for i = 1, CROWD do
+        local npc = 60000 + round * CROWD + i
+        local token = "nameplate" .. (i % 20 + 1)
+        W.Unit(token, { guid = Creature(npc, i), name = "Mob " .. npc, level = 10 + i % 50, classification = "normal" })
+        Env.fire("NAME_PLATE_UNIT_ADDED", token)
+        W.units.mouseover = W.units[token]
+        Env.fire("UPDATE_MOUSEOVER_UNIT")
+        Env.fire("NAME_PLATE_UNIT_REMOVED", token)
+        W.units[token], W.units.mouseover = nil, nil
+        local item = 100000 + round * CROWD + i
+        Env.fire("CHAT_MSG_LOOT", "You receive loot: |cff1eff00|Hitem:" .. item .. "::::::::60|h[Item]|h|r.")
+        Env.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c", 200000 + round * CROWD + i)
+        P.subzone = "Sub " .. round .. "-" .. i
+        P.mx, P.my = (i % 97) / 100, (i % 89) / 100
+        Env.fire("ZONE_CHANGED")
+        Env.advance(0.25)
+    end
+    P.subzone = nil
+end
+
+local function FilledStore(kb)
+    local db = { seq = 0, chunks = {} }
+    local payload = string.rep("x", 64 * 1024 - 8)
+    for i = 1, math.floor(kb / 64) do
+        db.chunks[i] = { q = i, c = "Tester-Realm", s = 1, t = Env.epoch, n = 1, e = "txt",
+            z = payload .. string.format("%08d", i) }
+        db.seq = i
+    end
+    return db
+end
+
+local function Soak(rounds)
+    collectgarbage()
+    Env.countApi, Env.cap = false, tonumber(opt.cap)
+    local ns = Env.load(opt.addon)
+    if opt["soak-fill"] then _G.ScarletDB = FilledStore(tonumber(opt["soak-fill"])) end
+    Env.login()
+    if opt.perf then ns.Perf.Start() end
+    local W = Env.world
+    local labels = setmetatable({}, { __mode = "k" })
+    local saved = { ScarletDB = true, ScarletAddonsDB = true, ScarletItems = true, ScarletFeats = true }
+    local warm = math.min(rounds, 3)
+    local mid = math.floor((warm + rounds) / 2)
+    local history, prev, grew, rows = {}, {}, { runtime = {}, saved = {} }, {}
+    local collect = collectgarbage
+    print(("soak: %d rounds, addon %s"):format(rounds, opt.addon))
+    print("Each round in one boot: a raid, ten minutes of questing, the window and its pages, then "
+        .. CROWD .. " never-seen creatures, items, spells and subzones, two quiet minutes and a seal.")
+    print("After each round the census walks every table the addon reaches (ns, frames, timers, slash command), "
+        .. "labelled by the path it was first found at. A table that grows in nearly every round after the warm-up "
+        .. "is a leak unless it stops at a cap. Frames, hooks and timers are counted because the client never frees "
+        .. "a frame or undoes a hook. --soak-fill KB starts the store at KB (7900 reaches the 8 MB limit).")
+    print(" round  hours  heap KB  runtime entries  saved entries  chunks   KB stored  frames  timers  events  hooks  errors")
+    for round = 1, rounds do
+        soakRound = round
+        seed = 12345 + round
+        for _, name in ipairs({ "raid", "quest", "window", "ui" }) do
+            local s = SCEN[name](W, ns)
+            Play(s, "api")
+        end
+        local win = _G.ScarletWindow
+        if win and win:IsShown() then ns.Toggle() end
+        Crowd(W, round)
+        Env.advance(120)
+        ns.Seal(true)
+        for guid in pairs(W.guids) do W.guids[guid] = nil end
+        for token, u in pairs(W.units) do if u.guid then W.guids[u.guid] = token end end
+        Env.chat = {}
+        collect("collect")
+        collect("collect")
+        local heap = collect("count")
+        local skip = SkipSet({ labels, history, prev, grew, rows })
+        for name in pairs(saved) do if type(_G[name]) == "table" then skip[_G[name]] = true end end
+        local roots = { { "ns", ns }, { "slash", SlashCmdList.SCARLET } }
+        for k, v in pairs(_G) do
+            if type(k) == "string" and k:match("^Scarlet") and not saved[k] then roots[#roots + 1] = { k, v } end
+        end
+        for _, t in ipairs(Env.timers) do if t.live then roots[#roots + 1] = { "timer", t.fn } end end
+        for _, f in ipairs(Env.frames) do roots[#roots + 1] = { "frame:" .. (type(rawget(f, "name")) == "string" and f.name or tostring(f.kind):match("^%a+") or "?"), f } end
+        local runtime = Census(roots, skip, labels)
+        local savedRoots = {}
+        for name in pairs(saved) do
+            if type(_G[name]) == "table" then savedRoots[#savedRoots + 1] = { name, _G[name] } end
+        end
+        table.sort(savedRoots, function(a, b) return a[1] < b[1] end)
+        local savedSkip = SkipSet({ labels, history, prev, grew, rows })
+        for name in pairs(saved) do if type(_G[name]) == "table" then savedSkip[_G[name]] = nil end end
+        local savedEntries = Census(savedRoots, savedSkip, labels)
+        local n, bytes = ns.StoredChunks()
+        local row = { round = round, hours = (Env.now - 1000) / 3600, heap = heap, runtime = Sum(runtime),
+            saved = Sum(savedEntries), chunks = n, bytes = bytes, frames = #Env.frames, kinds = FramesByKind(),
+            timers = LiveTimers(), events = Registrations(), hooks = Env.hooks, errors = #Env.errors }
+        rows[round] = row
+        local now = { runtime = runtime, saved = savedEntries }
+        if round > warm then
+            for kind, map in pairs(now) do
+                local before, count = prev[kind], grew[kind]
+                for label, v in pairs(map) do
+                    if v > (before[label] or 0) then count[label] = (count[label] or 0) + 1 end
+                end
+            end
+        end
+        prev = now
+        if round == warm or round == mid or round == rounds then history[round] = now end
+        print(("%6d %6.1f %8.0f %16d %14d %7d %11.0f %7d %7d %7d %6d %7d"):format(round, row.hours, heap, row.runtime,
+            row.saved, n, bytes / 1024, row.frames, row.timers, row.events, row.hooks, row.errors))
+    end
+    if #Env.errors > 0 then print("first error: " .. Env.errors[1]) end
+
+    local function Growth(kind)
+        local list = {}
+        local last = history[rounds][kind]
+        for label, v in pairs(last) do
+            local w = history[warm][kind][label] or 0
+            if v > w then
+                list[#list + 1] = { label = label, w = w, mid = history[mid][kind][label] or 0, last = v,
+                    grew = grew[kind][label] or 0 }
+            end
+        end
+        table.sort(list, function(a, b)
+            if a.last - a.w ~= b.last - b.w then return a.last - a.w > b.last - b.w end
+            return a.label < b.label
+        end)
+        return list
+    end
+    local later = rounds - warm
+    for _, kind in ipairs({ "runtime", "saved" }) do
+        local list = Growth(kind)
+        print()
+        print(("%s tables that grew after round %d (entries at round %d, %d, %d; rounds of %d it grew in):"):format(
+            kind, warm, warm, math.floor((warm + rounds) / 2), rounds, later))
+        if #list == 0 then print("  none") end
+        for i = 1, math.min(#list, 40) do
+            local g = list[i]
+            print(("  %-70s %7d %7d %7d  %d/%d%s"):format(g.label, g.w, g.mid, g.last, g.grew, later,
+                g.grew >= later - 1 and later >= 3 and "  every round" or ""))
+        end
+    end
+    print()
+    local a, b = rows[warm], rows[rounds]
+    print(("frames %d -> %d, timers %d -> %d, event registrations %d -> %d, hooks %d -> %d, heap %.0f -> %.0f KB (round %d -> %d)")
+        :format(a.frames, b.frames, a.timers, b.timers, a.events, b.events, a.hooks, b.hooks, a.heap, b.heap, warm, rounds))
+    if b.frames > a.frames then
+        local parts = {}
+        for kind, count in pairs(b.kinds) do
+            local d = count - (a.kinds[kind] or 0)
+            if d ~= 0 then parts[#parts + 1] = ("%s %+d"):format(kind, d) end
+        end
+        table.sort(parts)
+        print("frames made after the warm-up: " .. table.concat(parts, ", "))
+    end
+    if opt.perf then
+        print()
+        print(ns.Perf.Report() or "")
+        ns.Perf.Stop()
+    end
+end
+
+if opt.soak then
+    Soak(tonumber(opt.soak) or 30)
+    os.exit(0)
 end
 
 if opt.out and SCEN[opt.scenario] then

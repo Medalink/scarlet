@@ -210,6 +210,37 @@ function Cap.OnChange(fn)
     capHooks[#capHooks + 1] = fn
 end
 
+--- Records that chunks from..to of store were dropped, so the companion can tell a gap from a quiet time. A drop
+--- that starts right after the last recorded one extends it: a full store drops a little on every seal.
+function ns.NoteGap(store, from, to)
+    local gaps = store.gaps or {}
+    store.gaps = gaps
+    local last = gaps[#gaps]
+    if last and type(last.to) == "number" and last.to + 1 == from then
+        last.to, last.at = to, time()
+    else
+        gaps[#gaps + 1] = { from = from, to = to, at = time() }
+    end
+end
+
+local SESSION_KEYS = 4096
+local heldOf = setmetatable({}, { __mode = "k" })
+
+--- t[key] = value for a table that remembers what this session already wrote. Past SESSION_KEYS keys it empties
+--- first: a session that meets more distinct items, npcs or places than that writes a few lines twice instead of
+--- holding every key until logout.
+function ns.Remember(t, key, value)
+    if t[key] == nil then
+        local n = heldOf[t] or 0
+        if n >= SESSION_KEYS then
+            wipe(t)
+            n = 0
+        end
+        heldOf[t] = n + 1
+    end
+    t[key] = value
+end
+
 local function Prune()
     local total = storedBytes
     local drop = 0
@@ -218,9 +249,7 @@ local function Prune()
         total = total - #chunks[drop].z
     end
     if drop > 0 then
-        -- Record the hole so the companion can tell a gap from a quiet time.
-        db.gaps = db.gaps or {}
-        db.gaps[#db.gaps + 1] = { from = chunks[1].q, to = chunks[drop].q, at = time() }
+        ns.NoteGap(db, chunks[1].q, chunks[drop].q)
         for _ = 1, drop do table.remove(chunks, 1) end
         storedBytes = total
     end
@@ -965,11 +994,6 @@ local UNIT_EVENTS = {
 }
 
 -- Profiler -----------------------------------------------------------------------
--- /scarlet perf times every handler that ns.Listen routes, and the probes below, with
--- debugprofilestop. Off, the default, it installs nothing: each frame keeps the plain OnEvent
--- closure Listen made and Perf.Fn hands back the function it was given. Start swaps timing
--- closures in and wraps the probes; Stop swaps the plain ones back. The numbers stay in memory
--- for /scarlet perf report. Nothing here is written to ScarletDB.
 
 local Perf = { on = false }
 ns.Perf = Perf
@@ -1069,10 +1093,9 @@ local function Wrap(label, fn, nested)
     end
 end
 
--- A function that runs outside the handlers (a ticker, an OnUpdate): timed when profiling is
--- on at the moment it is handed out, the plain function otherwise.
+--- fn for a ticker or an OnUpdate, timed while profiling is on even when the ticker started before /scarlet perf.
+--- Off, the wrapper costs one flag check a call.
 function Perf.Fn(label, fn)
-    if not Perf.on then return ns.Guard and ns.Guard(fn) or fn end
     return Wrap(label, ns.Guard and ns.Guard(fn) or fn)
 end
 
@@ -1097,6 +1120,23 @@ local function AddonKB()
     if ok and type(kb) == "number" then return kb end
 end
 
+local MEM_EVERY, MEM_KEEP = 60, 120
+local memT, memKB, memTicker = {}, {}, nil
+
+local function ReadMemoryOutOfCombat()
+    if not Perf.on or InCombatLockdown() then return end
+    local kb = AddonKB()
+    if not kb then return end
+    if #memT >= MEM_KEEP then
+        table.remove(memT, 1)
+        table.remove(memKB, 1)
+    end
+    memT[#memT + 1], memKB[#memKB + 1] = GetTime() - startedAt, kb
+end
+
+--- Starts /scarlet perf: times every handler ns.Listen routes, the Perf.Fn tickers and the probes, and reads Scarlet's
+--- memory once a minute out of combat (a reading walks every addon). Stop puts the plain handlers back. The numbers
+--- stay in memory for Perf.Report; nothing is written to ScarletDB.
 function Perf.Start()
     if Perf.on then return true end
     if type(profilestop) ~= "function" then return false end
@@ -1120,6 +1160,10 @@ function Perf.Start()
     instAt = nil
     ReadInstance(startedAt)
     startKB, startHeap = AddonKB(), collectgarbage("count")
+    wipe(memT)
+    wipe(memKB)
+    if startKB then memT[1], memKB[1] = 0, startKB end
+    memTicker = C_Timer.NewTicker(MEM_EVERY, ReadMemoryOutOfCombat)
     Perf.on = true
     return true
 end
@@ -1127,6 +1171,10 @@ end
 function Perf.Stop()
     if not Perf.on then return end
     Perf.on = false
+    if memTicker then
+        memTicker:Cancel()
+        memTicker = nil
+    end
     stoppedAt = GetTime()
     if combatAt then combatTime, combatAt = combatTime + stoppedAt - combatAt, nil end
     if instAt then instTime, instAt = instTime + stoppedAt - instAt, nil end
@@ -1223,6 +1271,26 @@ function Perf.Report()
     end
     out[#out + 1] = format("Lua heap, all addons: %.0f KB at start, %.0f KB now (%+.0f KB)", startHeap, heap,
         heap - startHeap)
+    local n = #memKB
+    if n > 0 then
+        out[#out + 1] = format("Scarlet KB once a minute out of combat, %d readings from %.0f min:", n, memT[1] / 60)
+        local line = {}
+        for i = 1, n do
+            line[#line + 1] = format("%.0f", memKB[i])
+            if #line == 12 or i == n then
+                out[#out + 1] = "  " .. concat(line, " ")
+                wipe(line)
+            end
+        end
+    end
+    if n >= 6 then
+        local half = floor(n / 2)
+        local low1, low2 = memKB[1], memKB[half + 1]
+        for i = 2, half do low1 = min(low1, memKB[i]) end
+        for i = half + 2, n do low2 = min(low2, memKB[i]) end
+        out[#out + 1] = format("lowest reading, first half %.0f KB, second half %.0f KB (%+.0f KB). A reading includes "
+            .. "garbage not yet collected, so steady growth shows as rising lowest readings.", low1, low2, low2 - low1)
+    end
     local client = ClientMetrics()
     if client then
         out[#out + 1] = ""
@@ -1231,8 +1299,7 @@ function Perf.Report()
 
     out[#out + 1] = ""
     out[#out + 1] = "not timed: C_Timer callbacks, hooks on game functions, the Addons and Map event frames. "
-        .. "Core:Seal and Core:Encode are timed separately and left out of the handler total. "
-        .. "Tickers and the map update are timed only when they started after profiling did."
+        .. "Core:Seal and Core:Encode are timed separately and left out of the handler total."
     return concat(out, "\n")
 end
 

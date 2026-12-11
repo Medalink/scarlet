@@ -49,7 +49,8 @@ end
 
 function Frame:SetScript(k, fn) self.scripts[k] = fn end
 function Frame:GetScript(k) return self.scripts[k] end
-function Frame:HookScript() end
+Env.hooks = 0
+function Frame:HookScript() Env.hooks = Env.hooks + 1 end
 function Frame:GetName() return self.name end
 function Frame:GetObjectType() return self.kind end
 -- Env.byEvent[event] lists the frames registered for it, kept in step with Register and Unregister.
@@ -212,8 +213,10 @@ local function Define(version)
         GetNumAddOns = function() return 0 end,
         GetAddOnInfo = function() return nil end,
         GetAddOnEnableState = function() return 0 end,
+        UpdateAddOnMemoryUsage = noop,
+        GetAddOnMemoryUsage = function() return collectgarbage("count") end,
     }
-    _G.hooksecurefunc = noop
+    _G.hooksecurefunc = function() Env.hooks = Env.hooks + 1 end
     _G.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
     -- SavedVariables start empty (false, so the addon makes a new table, as on a first run).
     _G.ScarletDB, _G.ScarletAddonsDB, _G.ScarletItems = false, false, false
@@ -241,6 +244,7 @@ end
 function Env.load(dir)
     -- A fresh addon each time: new frames, timers, clock and saved variables.
     Env.frames, Env.timers, Env.chat, Env.errors, Env.missing, Env.byEvent = {}, {}, {}, {}, {}, {}
+    Env.hooks = 0
     Env.now, Env.inCombat = 1000, false
     local toc = assert(io.open(dir .. "/Scarlet.toc", "rb"))
     local version = "0.0.0"

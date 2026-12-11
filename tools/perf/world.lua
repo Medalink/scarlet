@@ -127,7 +127,7 @@ return function(Env)
     Def("UnitPosition", function() return P.x, P.y, 0, 0 end)
     Def("GetPlayerFacing", function() return P.facing end)
     Def("GetRealZoneText", function() return "Elwynn Forest" end)
-    Def("GetSubZoneText", function() return "Goldshire" end)
+    Def("GetSubZoneText", function() return P.subzone or "Goldshire" end)
     Def("GetInstanceInfo", function() return "Elwynn Forest", "none", 1, "", 0, 0, false, 0, 0 end)
     local mapApi = {}
     _G.C_Map = mapApi

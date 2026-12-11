@@ -15,7 +15,7 @@ ScarletAddonsDB = {
   ["seq"] = 7,                  -- last chunk number issued; independent of ScarletDB's
   ["chunks"] = { ... },         -- oldest first; same fields and encodings as FORMAT.md (q, c, s, t, n, e, z, r)
   ["buf"] = { "...", ... },     -- lines not yet sealed; bufT, bufC and bufS are its time base, character and session
-  ["gaps"] = { ... },           -- chunk numbers dropped for space
+  ["gaps"] = { ... },           -- chunk numbers dropped for space, merged as in FORMAT.md
   ["totals"] = { gm = 12, ... } -- lines written per integration, kept across sessions; counted from the stored chunks once, when a store has none
   ["opt"] = { gm = false, ... } -- one flag per integration; a missing flag is on
 }

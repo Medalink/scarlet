@@ -238,7 +238,7 @@ end
 
 local function Queue(kind, text, done)
     queue[kind] = { text = text, done = done }
-    if not ticker then ticker = C_Timer.NewTicker(TICK, Flush) end
+    if not ticker then ticker = C_Timer.NewTicker(TICK, ns.Perf.Fn("Coach:Flush", Flush)) end
 end
 
 function Events.PLAYER_REGEN_DISABLED()

@@ -492,8 +492,8 @@ function ns.CharactersPage(parent, ui)
     local shown = {}
 
     local function Show(r, live, weekStart)
-        local s = shown[r] or {}
-        shown[r] = s
+        local s = shown[r.key] or {}
+        shown[r.key] = s
         s.played, s.money, s.level, s.zone = r.played, r.money, r.level, r.zone
         s.known = r.known == true
         s.wp, s.wq, s.wg, s.wr = r.wp, r.wq, r.wg, r.wr

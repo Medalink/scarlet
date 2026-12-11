@@ -242,7 +242,7 @@ local function ResolveSpell(spellID)
     local name = api and Str(Call(api.GetSpellName, spellID))
     if not name then return nil end
     local matched = spellNames[name] or false
-    spellCache[spellID] = matched
+    ns.Remember(spellCache, spellID, matched)
     return matched or nil
 end
 

@@ -46,7 +46,9 @@ Encodings:
 The addon drops the oldest chunks once the file passes its size budget (8 MB
 of payload; it warns in chat at 6 MB), so the companion must keep its own
 record of which chunks it has exported. The key is the SavedVariables file
-path plus `q`. Each drop is recorded in `gaps`.
+path plus `q`. Each drop is recorded in `gaps`; a drop that starts at the chunk
+after the last entry's `to` extends that entry (`to` and `at` move) instead of
+adding one, so a full store keeps one entry however many saves it drops on.
 
 Lines not yet in a chunk live in `buf`, inside SavedVariables, so a reload,
 logout or disconnect saves them whichever addon's logout handler runs last.

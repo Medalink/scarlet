@@ -305,7 +305,7 @@ local function Subzone()
     if seen[key] then return end
     if (ch.szN or 0) >= SZ_CAP then
         if szSession[key] then return end
-        szSession[key] = true
+        ns.Remember(szSession, key, true)
     else
         seen[key] = true
         ch.szN = (ch.szN or 0) + 1
@@ -408,7 +408,7 @@ local function Learn(unit)
     if not Plain(isPlayer) or type(id) ~= "number" then return end
     if not names[id] then
         local name = UnitName(unit)
-        if Plain(name) and name then names[id] = name end
+        if Plain(name) and name then ns.Remember(names, id, name) end
     end
     Sighted(unit, id)
     ns.Place("n", id, "s", unit)
@@ -474,7 +474,7 @@ do
         if not TT or not TT.GetHyperlink or InCombatLockdown() then return end
         local now = GetTime()
         if tried[id] and now - tried[id] < RETRY_SECONDS then return end
-        tried[id] = now
+        ns.Remember(tried, id, now)
         local links = {}
         if Plain(guid) and type(guid) == "string" and guid ~= "" then links[#links + 1] = "unit:" .. guid end
         links[#links + 1] = "unit:Creature-0-0-0-0-" .. id .. "-0000000000"
@@ -499,7 +499,7 @@ do
                     end
                 end
                 if name and name ~= "" then
-                    found[id] = { name = name, level = level, class = class, ctype = ctype }
+                    ns.Remember(found, id, { name = name, level = level, class = class, ctype = ctype })
                     return found[id]
                 end
             end
@@ -508,7 +508,7 @@ do
 end
 
 local function NameNpc(id, guid, fallbackName, skipSight)
-    if type(id) ~= "number" or named[id] then return end
+    if type(id) ~= "number" or (named[id] and names[id]) then return end
     local name = names[id]
     if not name and Plain(fallbackName) and type(fallbackName) == "string" and fallbackName ~= "" then
         name = fallbackName
@@ -526,8 +526,8 @@ local function NameNpc(id, guid, fallbackName, skipSight)
         name = tip and tip.name
     end
     if name then
-        names[id] = name
-        named[id] = true
+        ns.Remember(names, id, name)
+        ns.Remember(named, id, true)
         Emit("N", id, name)
         if tip and not skipSight then ns.SightedKnown(id, name, tip.class, tip.level, tip.ctype, guid) end
     end
@@ -651,7 +651,7 @@ local function SpellName(id, fallback)
         name = Plain(fallback) and type(fallback) == "string" and fallback ~= "" and fallback or nil
     end
     if name then
-        spellNamed[id] = true
+        ns.Remember(spellNamed, id, true)
         spellPending[id] = nil
         Emit("SN", id, name)
         ns.SpellFact(id)
@@ -665,7 +665,7 @@ function H.SPELL_DATA_LOAD_RESULT(spellID, success)
     if not Plain(spellID) or not spellPending[spellID] then return end
     spellPending[spellID] = nil
     -- Asked once per session: whatever the answer, the spell is not asked for again.
-    spellFailed[spellID] = true
+    ns.Remember(spellFailed, spellID, true)
     if Plain(success) and success then SpellName(spellID) end
 end
 
@@ -754,7 +754,7 @@ local function ItemInfo(id)
         end
         return
     end
-    iiSession[id] = true
+    ns.Remember(iiSession, id, true)
     if (ch.iiN or 0) < II_CAP then
         seen[id] = 1
         ch.iiN = (ch.iiN or 0) + 1
@@ -767,7 +767,7 @@ end
 function H.GET_ITEM_INFO_RECEIVED(itemID, success)
     if not Plain(itemID) or not iiPend[itemID] then return end
     iiPend[itemID], iiPendN = nil, iiPendN - 1
-    if Plain(success) and success then ItemInfo(itemID) else iiSession[itemID] = true end
+    if Plain(success) and success then ItemInfo(itemID) else ns.Remember(iiSession, itemID, true) end
 end
 
 -- The parts of an item link that tell two copies of one item apart: suffixID, the bonus IDs
@@ -879,7 +879,7 @@ local function ItemName(id)
     if not itemNamed[id] then
         local name = C_Item.GetItemNameByID(id)
         if Plain(name) and type(name) == "string" then
-            itemNamed[id] = true
+            ns.Remember(itemNamed, id, true)
             Emit("IN", id, name)
         end
     end

@@ -141,7 +141,7 @@ end
 local function Refresh()
     local map = Enabled() and not Indoors() and ns.MapPoint()
     if map and HotCells(map) then
-        if not ticker then ticker = C_Timer.NewTicker(TICK, CheckCell) end
+        if not ticker then ticker = C_Timer.NewTicker(TICK, ns.Perf.Fn("Danger:Check", CheckCell)) end
         CheckCell()
     else
         StopTicker()

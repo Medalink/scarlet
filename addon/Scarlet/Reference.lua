@@ -89,11 +89,11 @@ local function SpellFactWrite(spellID)
     if not infoSet then return end
     local textSet = CharSet("sd", "sdN")
     if not infoSet[spellID] and not infoSession[spellID] then
-        infoSession[spellID] = true
+        ns.Remember(infoSession, spellID, true)
         SpellInfoWrite(spellID, infoSet, ch)
     end
     if not textSet[spellID] and not textSession[spellID] then
-        textSession[spellID] = true
+        ns.Remember(textSession, spellID, true)
         SpellTextWrite(spellID, textSet, ch)
     end
 end
@@ -114,7 +114,7 @@ end
 --- Called by Capture.lua right after it writes the SN line of a spell.
 function ns.SpellFact(spellID)
     if not C_Spell or not Plain(spellID) or type(spellID) ~= "number" or spellQueued[spellID] then return end
-    spellQueued[spellID] = true
+    ns.Remember(spellQueued, spellID, true)
     spellQueue[#spellQueue + 1] = spellID
     if spellDraining then return end
     spellDraining = true

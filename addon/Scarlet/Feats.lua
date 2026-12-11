@@ -515,7 +515,7 @@ function Feats.Cast(id)
             if tries < CAST_TRIES then return end
             hit = false
         end
-        castCache[id] = hit
+        ns.Remember(castCache, id, hit)
         if hit then
             local spells = ns.char.featSpell or {}
             ns.char.featSpell = spells

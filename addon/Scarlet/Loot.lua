@@ -195,7 +195,7 @@ local function Quality(id, link)
     local q = Num(Call(C_Item and C_Item.GetItemQualityByID, id))
     if not q and Str(link) then q = LinkQuality(link) end
     if not q then return end
-    qualityDone[id] = true
+    ns.Remember(qualityDone, id, true)
     Emit("IQ", id, q)
 end
 ns.Quality = Quality
