@@ -365,33 +365,58 @@ local function Duration(sec)
     return format("%dm %02ds", floor(sec / 60), sec % 60)
 end
 
+local skillIndex = {}
+
+local function SkillLineAt(api, i, id)
+    local line = Call(api.GetSkillLineInfo, i)
+    if type(line) == "table" and Num(line.skillID) == id then return line end
+end
+
 local function SkillText(prof)
     local id = prof and SKILL_ID[prof]
     local api = _G.C_SkillInfo
     if not id or not api then return nil end
-    for i = 1, Num(Call(api.GetNumSkillLines)) or 0 do
-        local line = Call(api.GetSkillLineInfo, i)
-        if type(line) == "table" and Num(line.skillID) == id then
-            local rank, cap = Num(line.rank), Num(line.maxRank)
-            if rank and cap and rank < cap then return format("%s: %d/%d", PROF_LABEL[prof], rank, cap) end
-            return nil
+    local at = skillIndex[prof]
+    local line = at and SkillLineAt(api, at, id)
+    if not line then
+        for i = 1, Num(Call(api.GetNumSkillLines)) or 0 do
+            line = SkillLineAt(api, i, id)
+            if line then
+                skillIndex[prof] = i
+                break
+            end
         end
     end
+    if not line then return nil end
+    local rank, cap = Num(line.rank), Num(line.maxRank)
+    if rank and cap and rank < cap then return format("%s: %d/%d", PROF_LABEL[prof], rank, cap) end
     return nil
 end
 
+local hexById, iconById = {}, {}
+
 local function QualityHex(itemID)
+    local known = itemID and hexById[itemID]
+    if known then return known end
     local api = _G.C_Item
     local q = itemID and Num(Call(api and api.GetItemQualityByID, itemID))
     local colors = _G.ITEM_QUALITY_COLORS
     local c = q and type(colors) == "table" and colors[q]
-    return type(c) == "table" and Str(c.hex) or ("|cff" .. HEX_FG)
+    local hex = type(c) == "table" and Str(c.hex)
+    if not hex then return "|cff" .. HEX_FG end
+    ns.Remember(hexById, itemID, hex)
+    return hex
 end
 
 local function ItemIcon(itemID)
     if not itemID then return QUESTION_ICON end
+    local known = iconById[itemID]
+    if known then return known end
     local api = _G.C_Item
-    return Call(api and api.GetItemIconByID, itemID) or QUESTION_ICON
+    local icon = Call(api and api.GetItemIconByID, itemID)
+    if not icon then return QUESTION_ICON end
+    ns.Remember(iconById, itemID, icon)
+    return icon
 end
 
 local function FormatRow(ui, row)
@@ -399,10 +424,18 @@ local function FormatRow(ui, row)
     return format("%s%s|r %s", QualityHex(row.itemID), row.name, value)
 end
 
+local hudFontGen = 0
+
 local function SetHudFont(fs, role, size)
     local opt = Opt()
-    local flags = OUTLINE_FLAGS[opt.outline]
     local path = uiRef and uiRef.Face(role)
+    if fs.hudFont == path and fs.hudSize == size and fs.hudOutline == opt.outline and fs.hudShadow == opt.shadow
+        and fs.hudGen == hudFontGen then
+        return
+    end
+    fs.hudFont, fs.hudSize, fs.hudOutline, fs.hudShadow, fs.hudGen, fs.hudW = path, size, opt.outline, opt.shadow,
+        hudFontGen, nil
+    local flags = OUTLINE_FLAGS[opt.outline]
     if not (path and fs:SetFont(path, size, flags)) then
         fs:SetFont((GameFontNormal:GetFont()), size, flags)
     end
@@ -421,9 +454,26 @@ local function NewText(parent, justify)
     return fs
 end
 
-local function TextWidth(fs)
-    local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
-    return Num(w) or 0
+local function SetHudText(fs, text)
+    if fs.hudText == text then return end
+    fs:SetText(text)
+    fs.hudText, fs.hudW = text, nil
+end
+
+local function TextWidth(fs, scale)
+    local w = fs.hudW
+    if w and w > 0 and fs.hudWScale == scale then return w end
+    w = Num(fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()) or 0
+    fs.hudW, fs.hudWScale = w, scale
+    return w
+end
+
+local function Anchor(fs, x, y, relative, a1, a2)
+    if fs.hudX == x and fs.hudY == y then return end
+    fs.hudX, fs.hudY = x, y
+    fs:ClearAllPoints()
+    fs:SetPoint(a1, relative, a1, x, y)
+    if a2 then fs:SetPoint(a2, relative, a2, x, y) end
 end
 
 local function CreateView(parent, interactive)
@@ -479,6 +529,7 @@ end
 
 local function RenderView(view, d)
     local ui = uiRef
+    local scale = view.left:GetEffectiveScale()
     local list = d.list
     local size = Clamp(floor((d.fontSize or DEFAULT_FONT_SIZE) + 0.5), MIN_FONT_SIZE, MAX_FONT_SIZE)
     local lineH = max(22, floor(size * 1.7 + 0.5))
@@ -504,12 +555,9 @@ local function RenderView(view, d)
         local fs = view.lines[i]
         local header = i <= 2
         SetHudFont(fs, header and "strong" or "body", header and size + 2 or size)
-        local shift = ArcShift(i, LEFT_LINES, leftH)
-        fs:ClearAllPoints()
-        fs:SetPoint("TOPLEFT", view.left, "TOPLEFT", shift, -(i - 1) * leftH)
-        fs:SetPoint("TOPRIGHT", view.left, "TOPRIGHT", shift, -(i - 1) * leftH)
-        fs:SetText(texts[i] or "")
-        leftW = max(leftW, TextWidth(fs))
+        Anchor(fs, ArcShift(i, LEFT_LINES, leftH), -(i - 1) * leftH, view.left, "TOPLEFT", "TOPRIGHT")
+        SetHudText(fs, texts[i] or "")
+        leftW = max(leftW, TextWidth(fs, scale))
     end
     view.left:SetSize(leftW, LEFT_LINES * leftH)
 
@@ -519,25 +567,39 @@ local function RenderView(view, d)
     if more > 0 then shown = shown + 1 end
     for i = 1, shown do
         local r, row = RowAt(view, i), list[i]
-        r.prof:SetSize(iconSize, iconSize)
-        r.icon:SetSize(iconSize, iconSize)
-        r.prof:ClearAllPoints()
-        r.prof:SetPoint("LEFT", view.right, "TOPLEFT", -ArcShift(i, shown, rowH), -((i - 1) * rowH + rowH / 2))
+        if r.size ~= iconSize then
+            r.size = iconSize
+            r.prof:SetSize(iconSize, iconSize)
+            r.icon:SetSize(iconSize, iconSize)
+        end
+        local x, y = -ArcShift(i, shown, rowH), -((i - 1) * rowH + rowH / 2)
+        if r.x ~= x or r.y ~= y then
+            r.x, r.y = x, y
+            r.prof:ClearAllPoints()
+            r.prof:SetPoint("LEFT", view.right, "TOPLEFT", x, y)
+        end
         SetHudFont(r.text, "body", size)
         if row then
-            r.prof:SetTexture(PROF_ICON[row.prof] or QUESTION_ICON)
-            r.icon:SetTexture(ItemIcon(row.itemID))
+            local profTex, iconTex = PROF_ICON[row.prof] or QUESTION_ICON, ItemIcon(row.itemID)
+            if r.profTex ~= profTex then
+                r.prof:SetTexture(profTex)
+                r.profTex = profTex
+            end
+            if r.iconTex ~= iconTex then
+                r.icon:SetTexture(iconTex)
+                r.iconTex = iconTex
+            end
             r.prof:Show()
             r.icon:Show()
-            r.text:SetText(FormatRow(ui, row))
+            SetHudText(r.text, FormatRow(ui, row))
         else
             r.prof:Hide()
             r.icon:Hide()
             local summary = more > 0 and format("+%d more %s", more, more == 1 and "item" or "items")
-            r.text:SetText("|cff" .. HEX_MUTED .. (summary or d.emptyText) .. "|r")
+            SetHudText(r.text, "|cff" .. HEX_MUTED .. (summary or d.emptyText) .. "|r")
         end
         r.text:Show()
-        rightW = max(rightW, 2 * iconSize + ICON_PAIR_GAP + ICON_GAP + TextWidth(r.text))
+        rightW = max(rightW, 2 * iconSize + ICON_PAIR_GAP + ICON_GAP + TextWidth(r.text, scale))
     end
     for i = shown + 1, #view.rows do
         view.rows[i].prof:Hide()
@@ -549,21 +611,19 @@ local function RenderView(view, d)
     local last, best = d.last, d.best
     local e = last and last.entry
     SetHudFont(view.last, "body", size)
-    view.last:SetText(e and format("%sLast:|r +%d %s%s|r", muted, last.count, QualityHex(e.itemID), e.name) or "")
+    SetHudText(view.last, e and format("%sLast:|r +%d %s%s|r", muted, last.count, QualityHex(e.itemID), e.name) or "")
     SetHudFont(view.best, "body", size)
-    view.best:ClearAllPoints()
-    view.best:SetPoint("TOP", view.bottom, "TOP", 0, -lineH)
-    view.best:SetText(best and format("%sBest:|r %s%s|r", muted, QualityHex(best.itemID), best.name) or "")
+    Anchor(view.best, 0, -lineH, view.bottom, "TOP")
+    SetHudText(view.best, best and format("%sBest:|r %s%s|r", muted, QualityHex(best.itemID), best.name) or "")
     local endBtn = view.endBtn
     local clickable = Opt().clickable
     SetHudFont(endBtn.label, "body", size)
-    endBtn.label:SetText("End Session")
-    endBtn:SetSize(max(80, TextWidth(endBtn.label) + 8), lineH)
-    endBtn:ClearAllPoints()
-    endBtn:SetPoint("TOP", view.bottom, "TOP", 0, -(2 * lineH + 8))
+    SetHudText(endBtn.label, "End Session")
+    endBtn:SetSize(max(80, TextWidth(endBtn.label, scale) + 8), lineH)
+    Anchor(endBtn, 0, -(2 * lineH + 8), view.bottom, "TOP")
     endBtn:SetShown(clickable)
     local bottomH = clickable and 3 * lineH + 8 or 2 * lineH
-    view.bottom:SetSize(max(BOTTOM_W, TextWidth(view.last), TextWidth(view.best)), bottomH)
+    view.bottom:SetSize(max(BOTTOM_W, TextWidth(view.last, scale), TextWidth(view.best, scale)), bottomH)
 end
 
 local function RefreshSettings()
@@ -1191,6 +1251,7 @@ end
 function H.GET_ITEM_INFO_RECEIVED(itemID, success)
     itemID = Num(itemID)
     if not itemID or not (Plain(success) and success) then return end
+    hexById[itemID], iconById[itemID] = nil, nil
     local dirty = false
     local name = Str(Call(_G.C_Item and _G.C_Item.GetItemNameByID, itemID))
     for i = 1, #entries do
@@ -1217,6 +1278,7 @@ function Gather.Init(ui)
 end
 
 function Gather.OnFontChanged()
+    hudFontGen = hudFontGen + 1
     if hud and hud:IsShown() then RefreshHud() end
     RefreshSettings()
 end
