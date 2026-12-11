@@ -147,7 +147,19 @@ return function(Env)
     _G.NUM_BAG_SLOTS = 4
     local container = {}
     _G.C_Container = container
-    DefIn(container, "C_Container", "GetContainerNumSlots", function(bag) return bag <= 4 and 16 or 0 end)
+    W.bankTabs = {}
+    DefIn(container, "C_Container", "GetContainerNumSlots", function(bag)
+        if bag >= 0 and bag <= 4 then return 16 end
+        return W.bankTabs[bag] and 98 or 0
+    end)
+    local bank = {}
+    _G.C_Bank = bank
+    DefIn(bank, "C_Bank", "FetchPurchasedBankTabData", function()
+        local tabs = {}
+        for id in pairs(W.bankTabs) do tabs[#tabs + 1] = { ID = id } end
+        table.sort(tabs, function(a, b) return a.ID < b.ID end)
+        return tabs
+    end)
     DefIn(container, "C_Container", "GetContainerItemInfo", function(bag, slot)
         local item = W.bagItems[bag * 100 + slot]
         if not item then return nil end
@@ -206,5 +218,5 @@ return function(Env)
         DecodeBase64 = function(s) return s end,
         DecompressString = function(s) return W.texts[s] end,
     }
-    _G.Enum = { CompressionMethod = { Deflate = 1 }, CompressionLevel = { OptimizeForSize = 1 } }
+    _G.Enum = { CompressionMethod = { Deflate = 1 }, CompressionLevel = { OptimizeForSize = 1 }, BankType = { Character = 0 } }
 end

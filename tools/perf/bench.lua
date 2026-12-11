@@ -42,7 +42,7 @@ do
     opt.scale = tonumber(opt.scale) or 1
 end
 
-local SCENARIOS = { "raid", "idle", "quest", "move", "seal", "window", "map", "ui", "feats" }
+local SCENARIOS = { "raid", "idle", "quest", "xpbar", "bank", "move", "seal", "window", "map", "ui", "feats" }
 if opt.list then print(table.concat(SCENARIOS, " ")) os.exit(0) end
 
 -- Deterministic random numbers, the same on every platform.
@@ -324,6 +324,40 @@ function SCEN.quest(W)
     end
     s.sort()
     return s, T
+end
+
+function SCEN.xpbar(W, ns)
+    ns.opt.xpbar = ns.opt.xpbar or {}
+    ns.opt.xpbar.enabled = true
+    ns.XPBar.Changed()
+    return SCEN.quest(W, ns)
+end
+
+function SCEN.bank(W)
+    Setup(W, 0)
+    for tab = 6, 11 do
+        W.bankTabs[tab] = true
+        for slot = 1, 98 do W.bagItems[tab * 100 + slot] = { 5000 + (tab * 98 + slot) % 300, 1 + slot % 20 } end
+    end
+    local s = NewStream()
+    s.add(1, "BANKFRAME_OPENED")
+    local t = 2
+    for i = 1, 40 do
+        local slot, tab = (i - 1) % 16 + 1, 6 + i % 6
+        s.add(t, "BAG_UPDATE", 0, nil, nil, nil, function()
+            local item = W.bagItems[slot] or { 7000 + i, 1 }
+            W.bagItems[slot] = nil
+            local bankSlot = tab * 100 + (i % 98) + 1
+            local held = W.bagItems[bankSlot]
+            if held and held[1] == item[1] then held[2] = held[2] + item[2] else W.bagItems[bankSlot] = item end
+        end)
+        s.add(t, "BAG_UPDATE", tab)
+        s.add(t + 0.05, "BAG_UPDATE_DELAYED")
+        t = t + 0.4 + Rand() * 0.4
+    end
+    s.add(t + 1, "BANKFRAME_CLOSED")
+    s.sort()
+    return s, t + 3
 end
 
 -- Running for ten minutes: the position ticker and little else.

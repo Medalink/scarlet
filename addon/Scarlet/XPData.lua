@@ -222,10 +222,6 @@ function H.QUEST_LOG_UPDATE()
     end)
 end
 
-function H.UPDATE_EXHAUSTION()
-    Notify()
-end
-
 function H.PLAYER_LEVEL_UP()
     playedLevel, playedAt = nil, nil
     closed.sig = ""
@@ -251,8 +247,8 @@ function H.PLAYER_ENTERING_WORLD()
 end
 
 local frame = CreateFrame("Frame")
-ns.Listen(frame, H, "XPData", { PLAYER_XP_UPDATE = true, UPDATE_EXHAUSTION = true, QUEST_LOG_UPDATE = true })
-ns.Cap.Watch(frame, { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "QUEST_LOG_UPDATE" })
+ns.Listen(frame, H, "XPData", { PLAYER_XP_UPDATE = true, QUEST_LOG_UPDATE = true })
+ns.Cap.Watch(frame, { "PLAYER_XP_UPDATE", "QUEST_LOG_UPDATE" })
 
 ns.Cap.OnChange(function(levelling)
     if levelling then
@@ -312,7 +308,7 @@ function XPData.ApplyOptions()
     XPData.OptionsChanged()
 end
 
---- Runs fn after every XP gain, level up, rested change and change between levelling and not.
+--- Runs fn after every XP gain, level up and change between levelling and not.
 function XPData.OnChange(fn)
     listeners[#listeners + 1] = fn
 end
@@ -354,16 +350,19 @@ local function Windows(gains, now, origin)
     local sums = { m5 = 0, m15 = 0, m60 = 0 }
     local minutes = {}
     for i = 1, MINUTES do minutes[i] = 0 end
-    for i = 1, #gains do
+    local windows = #WINDOWS
+    for i = #gains, 1, -1 do
         local g = gains[i]
-        local age = max(0, now - g.t)
-        if g.t >= origin and age < KEEP_SECONDS then
-            for _, w in ipairs(WINDOWS) do
-                if age < w.secs then sums[w.key] = sums[w.key] + g.x end
-            end
-            local at = MINUTES - floor(age / 60)
-            minutes[at] = minutes[at] + g.x
+        local t, x = g.t, g.x
+        local age = now - t
+        if age < 0 then age = 0 end
+        if t < origin or age >= KEEP_SECONDS then break end
+        for k = 1, windows do
+            local w = WINDOWS[k]
+            if age < w.secs then sums[w.key] = sums[w.key] + x end
         end
+        local at = MINUTES - floor(age / 60)
+        minutes[at] = minutes[at] + x
     end
     local peak, peakAt = 0, nil
     for i = 1, MINUTES do

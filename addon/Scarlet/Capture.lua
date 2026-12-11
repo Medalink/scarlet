@@ -1277,34 +1277,58 @@ local function ListSig(counts)
     return table.concat(ids, ",")
 end
 
-local function ReadBank()
+local BankTabs = { counts = {}, changed = {}, listed = {} }
+
+local function ReadBank(onlyChanged)
     local bank, kind = _G.C_Bank, _G.Enum and _G.Enum.BankType
     if not (bank and bank.FetchPurchasedBankTabData and kind and kind.Character) then return end
     local tabs = bank.FetchPurchasedBankTabData(kind.Character)
     if not Plain(tabs) or type(tabs) ~= "table" then return end
-    local seen = 0
-    wipe(bankScratch)
+    local read = false
+    wipe(BankTabs.listed)
     for _, tab in ipairs(tabs) do
         local id = type(tab) == "table" and tab.ID
-        if Plain(id) and type(id) == "number" then
+        if Plain(id) and type(id) == "number" then BankTabs.listed[id] = true end
+        if Plain(id) and type(id) == "number" and (not onlyChanged or BankTabs.changed[id] or not BankTabs.counts[id]) then
             local slots = C_Container.GetContainerNumSlots(id) or 0
-            seen = seen + slots
-            for slot = 1, slots do
-                local info = C_Container.GetContainerItemInfo(id, slot)
-                local item, n = info and info.itemID, info and info.stackCount
-                if item and Plain(item) and Plain(n) then bankScratch[item] = (bankScratch[item] or 0) + (n or 1) end
+            if slots > 0 then
+                local counts = BankTabs.counts[id] or {}
+                BankTabs.counts[id] = wipe(counts)
+                for slot = 1, slots do
+                    local info = C_Container.GetContainerItemInfo(id, slot)
+                    local item, n = info and info.itemID, info and info.stackCount
+                    if item and Plain(item) and Plain(n) then counts[item] = (counts[item] or 0) + (n or 1) end
+                end
+                read = true
             end
         end
     end
-    if seen == 0 then return end
+    wipe(BankTabs.changed)
+    if not read then return end
+    for id in pairs(BankTabs.counts) do
+        if not BankTabs.listed[id] then BankTabs.counts[id] = nil end
+    end
+    wipe(bankScratch)
+    for _, counts in pairs(BankTabs.counts) do
+        for item, n in pairs(counts) do bankScratch[item] = (bankScratch[item] or 0) + n end
+    end
     bankCounts, bankScratch = bankScratch, bankCounts
     bankSig = nil
 end
 
+local function ReadBankIfOpen()
+    if bankOpen then ReadBank() end
+end
+
 function H.BAG_UPDATE(bag)
-    if Plain(bag) and type(bag) == "number" and bag >= 0 and bag <= LAST_BAG and not Bag.dirty[bag] then
-        Bag.dirty[bag] = true
-        Bag.dirtyN = Bag.dirtyN + 1
+    if not Plain(bag) or type(bag) ~= "number" then return end
+    if bag >= 0 and bag <= LAST_BAG then
+        if not Bag.dirty[bag] then
+            Bag.dirty[bag] = true
+            Bag.dirtyN = Bag.dirtyN + 1
+        end
+    elseif bankOpen then
+        BankTabs.changed[bag] = true
     end
 end
 
@@ -1336,8 +1360,10 @@ function H.BAG_UPDATE_DELAYED()
         return
     end
     Bag.Recount()
+    local bagsChanged = false
     for id, d in pairs(Bag.delta) do
         if d ~= 0 then
+            bagsChanged = true
             local held = (bagCounts[id] or 0) + d
             bagCounts[id] = held > 0 and held or nil
         end
@@ -1367,7 +1393,8 @@ function H.BAG_UPDATE_DELAYED()
         end
     end
     if stocked then SaveStock() else Restock() end
-    if bankOpen then ReadBank() end
+    if not bankOpen then return end
+    if next(BankTabs.changed) then ReadBank(true) elseif bagsChanged then ReadBank() end
 end
 
 local function Opened(code) return function() where, whereUntil = code, nil end end
@@ -1379,7 +1406,7 @@ H.MERCHANT_SHOW, H.MERCHANT_CLOSED = Opened("v"), Closed
 function H.BANKFRAME_OPENED()
     where, whereUntil = "b", nil
     bankOpen = true
-    C_Timer.After(BANK_READ_DELAY, function() if bankOpen then ReadBank() end end)
+    C_Timer.After(BANK_READ_DELAY, ReadBankIfOpen)
 end
 
 function H.BANKFRAME_CLOSED()

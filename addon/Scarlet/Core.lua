@@ -1192,6 +1192,46 @@ function Perf.Seconds()
     return (stoppedAt or GetTime()) - startedAt
 end
 
+local SUMMARY_TOP = 3
+
+local function ClientRecentMs()
+    local prof, enum = _G.C_AddOnProfiler, _G.Enum and _G.Enum.AddOnProfilerMetric
+    local metric = type(enum) == "table" and enum.RecentAverageTime
+    if not (prof and prof.GetAddOnMetric and metric) then return nil end
+    local ok, v = pcall(prof.GetAddOnMetric, ADDON, metric)
+    if ok and type(v) == "number" then return v end
+end
+
+--- Fills out with the numbers the live /scarlet perf popup shows and returns it, or nil before the first run:
+--- seconds, calls, ms (handler time), the SUMMARY_TOP rows with the most time in out.top, the slowest call,
+--- the latest memory reading against the first, and the client's recent ms a frame. out and out.top are reused.
+function Perf.Summary(out)
+    local secs = Perf.Seconds()
+    if not secs then return nil end
+    local top = out.top or {}
+    out.top = top
+    wipe(top)
+    local calls, ms = 0, 0
+    for i = 1, #rows do
+        local row = rows[i]
+        if row.calls > 0 then
+            calls = calls + row.calls
+            if not row.nested then ms = ms + row.total end
+            local slot = #top + 1
+            while slot > 1 and row.total > top[slot - 1].total do
+                if slot <= SUMMARY_TOP then top[slot] = top[slot - 1] end
+                slot = slot - 1
+            end
+            if slot <= SUMMARY_TOP then top[slot] = row end
+        end
+    end
+    out.on, out.seconds, out.calls, out.ms = Perf.on, secs, calls, ms
+    out.spike = spikes[1]
+    out.startKB, out.kb = startKB, memKB[#memKB]
+    out.frameMs = ClientRecentMs()
+    return out
+end
+
 local function ClientMetrics()
     local prof, enum = _G.C_AddOnProfiler, _G.Enum and _G.Enum.AddOnProfilerMetric
     if not (prof and prof.GetAddOnMetric and type(enum) == "table") then return end

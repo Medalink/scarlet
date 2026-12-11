@@ -12,6 +12,7 @@ local WELL_FED_XP = { 1243969, 1248406, 1248421, 1248422, 1248420, 1249519, 1249
 local BOOSTED_REST_LOCKOUT = 1229451
 local CAMPFIRE_NEARBY = 1283391
 local CAMP_TENT_ITEM = 279978
+local CAMP_TOP_UP_BELOW_RESTED = 0.05
 
 local FOOD_CONFIRM = 5
 local FOOD_REPEAT = 600
@@ -26,7 +27,7 @@ local frame = CreateFrame("Frame")
 local H = {}
 
 local foodActive, campActive = false, false
-local auraEvents, bagEvents = false, false
+local auraEvents, bagEvents, restEvents = false, false, false
 local foodGap, foodGen = false, 0
 local campShown = false
 local foodPending, campPending = false, false
@@ -68,6 +69,14 @@ local function TentOffCooldown()
         return true
     end
     return start <= 0 or duration <= 0 or start + duration <= GetTime()
+end
+
+local function RestedLow()
+    local rested, need = GetXPExhaustion(), UnitXPMax("player")
+    if issecretvalue(rested) or not Plain(need) or type(need) ~= "number" or need <= 0 then return nil end
+    if rested == nil then return true end
+    if type(rested) ~= "number" then return nil end
+    return rested / need < CAMP_TOP_UP_BELOW_RESTED
 end
 
 local function NearCamp()
@@ -243,7 +252,15 @@ local function Check()
             campShown, campPending = false, false
             Clear(false, true)
         elseif rest == "off" then
-            if not campShown and CampModeHolds() then campShown, campPending = true, true end
+            local low = RestedLow()
+            if low == false then
+                campShown, campPending = false, false
+                Clear(false, true)
+            elseif low and not campShown and CampModeHolds() then
+                campShown, campPending = true, true
+            elseif low == nil then
+                unknown = true
+            end
         else
             unknown = true
         end
@@ -263,8 +280,9 @@ end
 
 function H.UNIT_AURA() Schedule() end
 function H.BAG_UPDATE_DELAYED() Schedule() end
+function H.UPDATE_EXHAUSTION() Schedule() end
 
-ns.Listen(frame, H, "Reminders", { UNIT_AURA = true, BAG_UPDATE_DELAYED = true })
+ns.Listen(frame, H, "Reminders", { UNIT_AURA = true, BAG_UPDATE_DELAYED = true, UPDATE_EXHAUSTION = true })
 
 --- Starts or stops each reminder to match the options and whether the character is levelling.
 --- Events are registered only while a reminder is on.
@@ -292,6 +310,10 @@ function Reminders.Apply()
     if wantAura ~= auraEvents then
         auraEvents = wantAura
         if wantAura then frame:RegisterUnitEvent("UNIT_AURA", "player") else frame:UnregisterEvent("UNIT_AURA") end
+    end
+    if wantCamp ~= restEvents then
+        restEvents = wantCamp
+        if wantCamp then frame:RegisterEvent("UPDATE_EXHAUSTION") else frame:UnregisterEvent("UPDATE_EXHAUSTION") end
     end
     local wantBag = wantCamp and Mode() == "tent"
     if wantBag ~= bagEvents then

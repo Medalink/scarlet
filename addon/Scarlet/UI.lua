@@ -1579,6 +1579,192 @@ function ns.ShowReport(text)
     C_Timer.After(0, function() edit:HighlightText() end)
 end
 
+local LIVE_W, LIVE_ROW, LIVE_PAD, LIVE_TOP = 380, 24, 16, 3
+local LIVE_STATS = { "Ran", "Scarlet time per second", "Calls timed", "Game-measured time per frame",
+    "Memory (change since start)" }
+local live, liveTicker
+local liveSummary = {}
+
+local function SaveLivePos()
+    local x, y = live:GetCenter()
+    if not x then return end
+    local s = live:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    ns.opt.perfPos = { "CENTER", "BOTTOMLEFT", floor(x * s + 0.5), floor(y * s + 0.5) }
+end
+
+local function PlaceLive()
+    live:ClearAllPoints()
+    local pos = ns.opt.perfPos
+    if type(pos) == "table" and pos[1] then
+        live:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+    else
+        live:SetPoint("LEFT", UIParent, "LEFT", 24, 80)
+    end
+end
+
+local function LiveRow(parent, y)
+    local label = Text(parent, 14, T.muted, "LEFT")
+    label:SetPoint("TOPLEFT", LIVE_PAD, y)
+    local value = Text(parent, 16, T.fg, "RIGHT")
+    value:SetPoint("TOPRIGHT", -LIVE_PAD, y - 1)
+    return label, value
+end
+
+local function NameRow(parent, y)
+    local name = Text(parent, 16, T.text, "LEFT")
+    name:SetPoint("TOPLEFT", LIVE_PAD, y)
+    name:SetWidth(LIVE_W - 2 * LIVE_PAD - 90)
+    local value = Text(parent, 16, T.fg, "RIGHT")
+    value:SetPoint("TOPRIGHT", -LIVE_PAD, y)
+    return name, value
+end
+
+local function Section(parent, y, label)
+    local line = Fill(parent, T.line, nil, "ARTWORK")
+    line:SetPoint("TOPLEFT", LIVE_PAD, y)
+    line:SetPoint("TOPRIGHT", -LIVE_PAD, y)
+    line:SetHeight(1)
+    local text = Text(parent, 14, T.muted, "LEFT")
+    text:SetPoint("TOPLEFT", LIVE_PAD, y - 8)
+    text:SetText(label)
+end
+
+local function Ms(v)
+    if v >= 100 then return format("%.0f ms", v) end
+    if v >= 10 then return format("%.1f ms", v) end
+    return format("%.2f ms", v)
+end
+
+local function RefreshLive()
+    local s = ns.Perf.Summary(liveSummary)
+    if not s then return end
+    local v = live.values
+    v[1]:SetText(Duration(s.seconds))
+    live.labels[1]:SetText(s.on and "Running for" or "Stopped after")
+    v[2]:SetText(Ms(s.seconds > 0 and s.ms / s.seconds or 0))
+    v[3]:SetText(Num(s.calls))
+    v[4]:SetText(s.frameMs and Ms(s.frameMs) or "not reported")
+    if s.kb and s.startKB then
+        v[5]:SetText(format("%s KB (%+.0f)", Num(s.kb), s.kb - s.startKB))
+    else
+        v[5]:SetText("not reported")
+    end
+    local spike = s.spike
+    live.slowName:SetText(spike and spike.name or "none yet")
+    live.slowMs:SetText(spike and Ms(spike.dt) or "")
+    for i = 1, LIVE_TOP do
+        local row = s.top[i]
+        live.topNames[i]:SetText(row and row.name or "")
+        live.topMs[i]:SetText(row and Ms(row.total) or "")
+    end
+    live.toggle.label:SetText(s.on and "Stop" or "Start")
+end
+
+local function StopLiveTicker()
+    if liveTicker then
+        liveTicker:Cancel()
+        liveTicker = nil
+    end
+end
+
+local function SyncLive()
+    if not live then return end
+    if live:IsShown() and ns.Perf.on then
+        if not liveTicker then liveTicker = C_Timer.NewTicker(1, ns.Guard(RefreshLive)) end
+    else
+        StopLiveTicker()
+    end
+    if live:IsShown() then RefreshLive() end
+end
+
+local function LiveToggle()
+    local perf = ns.Perf
+    if perf.on then
+        perf.Stop()
+    elseif not perf.Start() then
+        ns.Print("this client has no debugprofilestop, so profiling is not possible.")
+    end
+    SyncLive()
+end
+
+local function BuildLive()
+    local f = CreateFrame("Frame", "ScarletPerfLive", UIParent)
+    live = f
+    f:SetFrameStrata("MEDIUM")
+    if f.SetDontSavePosition then f:SetDontSavePosition(true) end
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SaveLivePos()
+        PlaceLive()
+    end)
+    Fill(f, T.bg, 0.96):SetAllPoints()
+    Border(f, T.line2)
+
+    local header = CreateFrame("Frame", nil, f)
+    header:SetPoint("TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", -1, -1)
+    header:SetHeight(40)
+    Hair(header, "BOTTOM")
+    local mark = MarkTexture(header, 16, T.accent)
+    mark:SetPoint("LEFT", LIVE_PAD - 1, 0)
+    local title = Text(header, 18, T.fg, "LEFT", "display")
+    title:SetPoint("LEFT", mark, "RIGHT", 8, 0)
+    title:SetText("Scarlet profile")
+    CloseButton(header, f):SetPoint("RIGHT", -6, 0)
+
+    local y = -40 - 12
+    f.labels, f.values = {}, {}
+    for i, name in ipairs(LIVE_STATS) do
+        f.labels[i], f.values[i] = LiveRow(f, y)
+        f.labels[i]:SetText(name)
+        y = y - LIVE_ROW
+    end
+    y = y - 6
+    Section(f, y, "Slowest call")
+    y = y - 32
+    f.slowName, f.slowMs = NameRow(f, y)
+    y = y - LIVE_ROW - 6
+    Section(f, y, "Most time")
+    y = y - 32
+    f.topNames, f.topMs = {}, {}
+    for i = 1, LIVE_TOP do
+        f.topNames[i], f.topMs[i] = NameRow(f, y)
+        y = y - LIVE_ROW
+    end
+    y = y - 10
+
+    local copy = Button(f, "Copy report", 150, function()
+        local text = ns.Perf.Report()
+        if text then ns.ShowReport(text) end
+    end)
+    copy:SetPoint("TOPLEFT", LIVE_PAD, y)
+    f.toggle = Button(f, "Stop", 100, LiveToggle)
+    f.toggle:SetPoint("TOPRIGHT", -LIVE_PAD, y)
+    f:SetSize(LIVE_W, -y + 30 + LIVE_PAD)
+
+    f:SetScript("OnShow", SyncLive)
+    f:SetScript("OnHide", StopLiveTicker)
+    f:Hide()
+    PlaceLive()
+end
+
+--- Shows the live profile popup, building it the first time.
+function ns.UI.ShowPerfLive()
+    if not live then BuildLive() end
+    live:Show()
+    SyncLive()
+end
+
+--- True while the live profile popup is on screen.
+function ns.UI.PerfLiveShown()
+    return live ~= nil and live:IsShown()
+end
+
 -- Commands ----------------------------------------------------------------------------
 
 function Scarlet_OnCompartmentClick()
@@ -1595,13 +1781,16 @@ local function Perf(arg)
         end
         ns.ShowReport(text)
         ns.Print("the report is selected. Ctrl+C copies it.")
+    elseif perf.on and not ns.UI.PerfLiveShown() then
+        ns.UI.ShowPerfLive()
     elseif perf.on then
         perf.Stop()
+        ns.UI.ShowPerfLive()
         ns.Print(format("stopped profiling after %.0f s. |cffff6b8e/scarlet perf report|r shows the numbers.",
             perf.Seconds() or 0))
     elseif perf.Start() then
-        ns.Print("profiling every handler. |cffff6b8e/scarlet perf report|r shows the numbers, "
-            .. "|cffff6b8e/scarlet perf|r stops.")
+        ns.UI.ShowPerfLive()
+        ns.Print("profiling every handler. |cffff6b8e/scarlet perf|r again stops.")
     else
         ns.Print("this client has no debugprofilestop, so profiling is not possible.")
     end

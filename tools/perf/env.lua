@@ -35,7 +35,7 @@ local FrameMeta = {
     __index = function(t, k)
         local v = Frame[k]
         if v ~= nil then return v end
-        return noop
+        if type(k) == "string" and k:match("^%u") then return noop end
     end,
 }
 
