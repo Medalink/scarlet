@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall, tonumber = type, pcall, tonumber
 local min = math.min

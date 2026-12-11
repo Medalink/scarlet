@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local Share = ns.Share
 if not Share then return end

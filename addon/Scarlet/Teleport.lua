@@ -4,6 +4,7 @@
 -- starts a short watch (one-shot timers for a few seconds, never a ticker), and the watch ends with a
 -- line or with nothing. Every client value goes through Plain() before it is compared or used.
 local _, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local type, pcall, sqrt = type, pcall, math.sqrt
 local floor = math.floor

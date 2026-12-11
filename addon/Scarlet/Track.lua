@@ -2,6 +2,7 @@
 -- as Capture.lua: event driven, player only, every client value through
 -- Plain() before it is compared or indexed. Codes are in docs/FORMAT.md.
 local _, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local floor, type, tonumber, pcall, pairs, tostring, select = math.floor, type, tonumber, pcall, pairs, tostring, select
 local GetTime = GetTime

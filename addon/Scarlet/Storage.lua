@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, tonumber, pcall, ipairs, pairs, wipe = type, tonumber, pcall, ipairs, pairs, wipe
 local Emit, Plain = ns.Emit, ns.Plain

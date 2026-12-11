@@ -14,6 +14,7 @@
 -- and is not recorded here: a toy's spell is a C line. The Trading Post, warband scenes and
 -- Plunderstorm are not in Forever.
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall, pairs = type, pcall, pairs
 local min = math.min

@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall, pairs, tostring = type, pcall, pairs, tostring
 local format = string.format

@@ -11,6 +11,7 @@
 -- debounced scan and written only when they differ from what was last written. No chat
 -- text, no other player's achievements, no Mythic+, Delves or Trading Post (not in Forever).
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall, pairs = type, pcall, pairs
 local min = math.min

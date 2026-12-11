@@ -613,9 +613,13 @@ function SCEN.feats(W, ns)
 end
 
 -- The map: the budgeted read of the stored chunks, one 4 ms pump per frame until it is done.
+local MAP_OPENS_AFTER_NEWEST_CHUNK = 600
 function SCEN.map(W, ns)
     Setup(W, 0)
     local chunks = Scale(ns, opt.scale)
+    local newest = 0
+    for _, c in ipairs(ns.db.chunks) do newest = math.max(newest, tonumber(c.t) or 0) end
+    if newest > 0 then Env.epoch = newest + MAP_OPENS_AFTER_NEWEST_CHUNK - math.floor(Env.now) end
     local s = NewStream()
     local done = false
     for frame = 1, 40000 do

@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local floor, ceil, max, min, pi = math.floor, math.ceil, math.max, math.min, math.pi
 local format, type, tonumber = string.format, type, tonumber
@@ -334,7 +335,7 @@ function XPBar.NewView(parent)
     end
 
     local since = 0
-    fx:SetScript("OnUpdate", function(self, dt)
+    fx:SetScript("OnUpdate", ns.Perf.Time("XPBar:GainFlash", function(self, dt)
         local t = edge.age + dt
         edge.age = t
         if t >= POP_SECS then
@@ -355,7 +356,7 @@ function XPBar.NewView(parent)
         else
             pop:SetPoint("LEFT", track, "LEFT", edge.x + POP_PAD + slide, 0)
         end
-    end)
+    end))
 
     --- Lights the end of the fill and shows "+amount" inside the bar beside it, then fades both.
     function v:Flash(amount)
@@ -731,6 +732,7 @@ local function BuildBar()
     bar:RegisterForClicks("LeftButtonUp")
     bar:RegisterForDrag("LeftButton")
     view = XPBar.NewView(bar)
+    ns.Perf.Probe(view, "Apply", "XPBar:Draw", true)
     view.frame:SetPoint("TOPLEFT")
     outline = NewOutline(bar)
     PlaceBar()

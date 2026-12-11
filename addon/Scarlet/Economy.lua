@@ -18,6 +18,7 @@
 -- value goes through Plain() before it is compared or indexed. Chat, mail text,
 -- mail subjects and auction text are never read.
 local _, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local type, pcall, pairs, ipairs, tonumber = type, pcall, pairs, ipairs, tonumber
 local floor = math.floor

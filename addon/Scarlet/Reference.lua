@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall, tostring, select = type, pcall, tostring, select
 local concat = table.concat

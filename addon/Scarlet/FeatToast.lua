@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 if not ns.Feats then return end
 
@@ -152,11 +153,11 @@ local function Build()
     end)
     f:Hide()
     ns.Alerts.Closable(f)
-    f:HookScript("OnHide", function(self)
+    f:HookScript("OnHide", ns.Perf.Time("FeatToast:OnHide", function(self)
         token = token + 1
         self.hide:Stop()
         if active then Toast.Done() end
-    end)
+    end))
     return f
 end
 

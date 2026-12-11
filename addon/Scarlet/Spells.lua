@@ -16,6 +16,7 @@
 -- other player's spells, no retail-only systems (assisted combat, spell flyouts, the spell
 -- diminish tracker) and no cooldown or range polling.
 local _, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local type, pcall, pairs = type, pcall, pairs
 local concat, sort = table.concat, table.sort

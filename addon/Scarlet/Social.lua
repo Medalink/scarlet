@@ -19,6 +19,7 @@
 -- community descriptions, listing titles and comments, rank names, Battle.net names or tags.
 -- Other players appear by character name only, as GM already does.
 local _, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local type, pcall, pairs = type, pcall, pairs
 local min = math.min

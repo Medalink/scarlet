@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall = type, pcall
 local floor, format = math.floor, string.format

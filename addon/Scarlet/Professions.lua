@@ -9,6 +9,7 @@
 -- Codes are in docs/FORMAT.md. Event driven only; every client value through
 -- Plain() before it is compared or indexed.
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall, pairs, ipairs, tostring = type, pcall, pairs, ipairs, tostring
 local Emit, Plain = ns.Emit, ns.Plain

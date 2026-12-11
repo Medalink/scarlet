@@ -2,6 +2,7 @@
 -- combat log events (Forever blocks them), unit events for "player" only, and
 -- a 1 s ticker that runs only while the player is moving.
 local ADDON, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local floor, abs, sqrt, tonumber, type, strsplit = math.floor, math.abs, math.sqrt, tonumber, type, strsplit
 local GetTime = GetTime
@@ -1176,8 +1177,7 @@ function ns.OpenWindow()
     return where
 end
 
-local BAG_INDEX = _G.Enum and _G.Enum.BagIndex
-local LAST_BAG = math.max(NUM_BAG_SLOTS or 4, BAG_INDEX and BAG_INDEX.ReagentBag or 0)
+local LAST_BAG = math.max(NUM_BAG_SLOTS or 4, _G.Enum and _G.Enum.BagIndex and _G.Enum.BagIndex.ReagentBag or 0)
 
 function Bag.Read(bag, out)
     local slots = C_Container.GetContainerNumSlots(bag) or 0
@@ -1245,12 +1245,12 @@ local function SellPrice(id)
     return r and Num(r[12]) or ""
 end
 
-local BC_ITEMS = 150
 local BANK_READ_DELAY = 0.6
 local bankCounts, bankSig, bankWritten = {}, nil, nil
 local bankOpen = false
 
 local function WriteCounts(code, counts)
+    local BC_ITEMS = 150
     local ids = {}
     for id in pairs(counts) do ids[#ids + 1] = id end
     table.sort(ids)
@@ -2030,9 +2030,8 @@ local function EnsureLogging()
     end
 end
 
-local RESUME_WITHIN = 300
-
 local function TakeResume()
+    local RESUME_WITHIN = 300
     local db = ns.db
     local saved = db and db.resume
     if db then db.resume = nil end

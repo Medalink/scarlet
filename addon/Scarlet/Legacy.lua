@@ -8,6 +8,7 @@
 -- first, and a class talent change writes nothing. Nothing is kept in SavedVariables: the
 -- baseline is read again each session and the last values live in this file's locals.
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall = type, pcall
 local min = math.min

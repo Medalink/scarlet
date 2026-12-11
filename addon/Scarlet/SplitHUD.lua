@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local floor, abs, format, min = math.floor, math.abs, string.format, math.min
 local ipairs, pairs, type, wipe, sort, tremove, pcall = ipairs, pairs, type, wipe, table.sort, table.remove, pcall

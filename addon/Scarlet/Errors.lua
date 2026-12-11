@@ -200,8 +200,8 @@ end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-frame:SetScript("OnEvent", function()
+frame:SetScript("OnEvent", ns.Perf.Events("Errors", function()
     entered = true
     if installed and geterrorhandler() ~= Handler then pcall(ListenToGrabber) end
     pcall(Flush)
-end)
+end))

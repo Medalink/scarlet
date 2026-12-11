@@ -444,7 +444,7 @@ function UI.Tabs(parent, defs, onSelect)
     end
     f:SetWidth(x)
     f:SetScript("OnShow", FitRule)
-    parent:HookScript("OnSizeChanged", FitRule)
+    parent:HookScript("OnSizeChanged", ns.Perf.Time("Kit:FitRule", FitRule))
     function f:Select(key, silent)
         self.active = key
         for _, b in ipairs(tabs) do
@@ -572,7 +572,7 @@ function UI.StepRow(body, y, label, lo, hi, get, set, fmt, onChange, step)
         if button ~= "LeftButton" then return end
         FromCursor()
         since = 0
-        self:SetScript("OnUpdate", Follow)
+        self:SetScript("OnUpdate", ns.Perf.Time("Kit:SliderDrag", Follow))
     end)
     slider:SetScript("OnMouseUp", function(self, button)
         if button ~= "LeftButton" then return end

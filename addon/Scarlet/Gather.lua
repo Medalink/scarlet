@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local floor, max, min = math.floor, math.max, math.min
 local format, tonumber = string.format, tonumber
@@ -826,7 +827,7 @@ local function BuildHud()
         scaleText:SetText(format("%.2fx", scaleDrag.start))
         scaleText:Show()
         local since = 0
-        hud:SetScript("OnUpdate", function(_, elapsed)
+        hud:SetScript("OnUpdate", ns.Perf.Time("Gather:ScaleDrag", function(_, elapsed)
             since = since + elapsed
             if since < DRAG_STEP then return end
             since = 0
@@ -841,7 +842,7 @@ local function BuildHud()
             Opt().scale = s
             scaleText:SetText(format("%.2fx", s))
             RefreshReadout()
-        end)
+        end))
     end
 
     for _, key in ipairs(SECTION_KEYS) do

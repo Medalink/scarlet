@@ -17,6 +17,7 @@
 -- a debounced one-shot timer started by the event. Never recorded: the text of UI errors,
 -- subtitles, system messages, tickets or reports, widget tooltips, or any GUID.
 local _, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local type, pcall, pairs, ipairs = type, pcall, pairs, ipairs
 local min = math.min

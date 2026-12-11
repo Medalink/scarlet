@@ -9,6 +9,7 @@
 -- fields with the client's own format strings and is never stored. Your own receipts (O) and
 -- rolls (RL, RW) stay with Capture, Track and Economy; this file writes only other players'.
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall, pairs, ipairs, tonumber, tostring = type, pcall, pairs, ipairs, tonumber, tostring
 local find, match = string.find, string.match

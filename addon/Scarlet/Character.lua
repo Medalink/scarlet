@@ -18,6 +18,7 @@
 -- in this file's locals, so every session starts with a baseline. Reads that can be secret
 -- in combat wait for the fight to end. No other player's data, no inspect.
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall, pairs, ipairs, unpack = type, pcall, pairs, ipairs, unpack
 local floor, min = math.floor, math.min

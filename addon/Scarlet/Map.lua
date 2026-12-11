@@ -9,6 +9,7 @@
 -- the per-layer switches keep what they were set to. The trail shows only the last 20 minutes of the character's
 -- walking, fading with age.
 local _, ns = ...
+local hooksecurefunc = ns.Hook
 
 local type, pairs, ipairs, ceil = type, pairs, ipairs, math.ceil
 local GetTime, time = GetTime, time
@@ -657,8 +658,8 @@ local function HookMap()
     local map = _G.WorldMapFrame
     if hooked or not map then return end
     hooked = true
-    map:HookScript("OnShow", OnShow)
-    map:HookScript("OnHide", OnHide)
+    map:HookScript("OnShow", ns.Perf.Time("Map:OnShow", OnShow))
+    map:HookScript("OnHide", ns.Perf.Time("Map:OnHide", OnHide))
     if type(map.OnMapChanged) == "function" then hooksecurefunc(map, "OnMapChanged", OnMapChanged) end
 end
 
@@ -692,7 +693,7 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
-ev:SetScript("OnEvent", function(self, event, name)
+ev:SetScript("OnEvent", ns.Perf.Events("Map", function(self, event, name)
     if event == "ADDON_LOADED" then
         if name == "Blizzard_WorldMap" then HookMap() end
         if name == "OpenMap" then Register() end
@@ -703,4 +704,4 @@ ev:SetScript("OnEvent", function(self, event, name)
     if hooked and registered then self:UnregisterAllEvents() end
     -- The map may be open already (a reload with it up).
     if hooked then Refresh() end
-end)
+end))

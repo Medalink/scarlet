@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local ci = _G.C_ChatInfo
 if not ci or not ci.SendAddonMessage or not ci.RegisterAddonMessagePrefix then return end

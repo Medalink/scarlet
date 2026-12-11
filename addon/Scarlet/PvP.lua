@@ -13,6 +13,7 @@
 -- once; UPDATE_BATTLEFIELD_SCORE returns at once when no row is waiting. No chat text and no
 -- other player's row.
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local type, pcall = type, pcall
 local min = math.min

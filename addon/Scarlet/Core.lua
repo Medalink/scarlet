@@ -999,13 +999,16 @@ local Perf = { on = false }
 ns.Perf = Perf
 
 local profilestop = _G.debugprofilestop
-local SPIKES, MAX_ROWS = 10, 60
+local SPIKES, MAX_ROWS, BOOT_ROWS = 10, 60, 12
 local listeners, probes = {}, {}  -- every ns.Listen call; functions wrapped while on
 local rows, extra = {}, {}        -- rows with calls this run; label -> row for probes and Perf.Fn
 local spikes, spikeMin = {}, 0    -- the slowest single calls, slowest first
 local startedAt, stoppedAt, skipped = 0, nil, 0
 local combatTime, combatAt, instTime, instAt, instKind = 0, nil, 0, nil, nil
 local startKB, startHeap
+local extraEvents = {}
+local booting, bootStart, bootFilesMs = true, type(profilestop) == "function" and profilestop() or nil, nil
+local bootRows = {}
 
 local function NewRow(name, nested)
     local row = { name = name, calls = 0, total = 0, max = 0, nested = nested }
@@ -1104,9 +1107,100 @@ function Perf.Probe(tbl, key, label, nested)
     probes[#probes + 1] = { tbl = tbl, key = key, label = label, nested = nested }
 end
 
+--- fn timed under label while profiling is on, with no error guard: for hooks and scripts the client calls, whose
+--- errors keep going where they went before.
+function Perf.Time(label, fn)
+    return Wrap(label, fn)
+end
+
+local bootEvents = {}
+
+local function BootDone(row, t0, ...)
+    local dt = profilestop() - t0
+    row.calls, row.total = row.calls + 1, row.total + dt
+    if dt > row.max then row.max = dt end
+    return ...
+end
+
+local function BootRow(label, event)
+    local byEvent = bootEvents[label]
+    if not byEvent then
+        byEvent = {}
+        bootEvents[label] = byEvent
+    end
+    local row = byEvent[event]
+    if not row then
+        row = { name = label .. ":" .. event, calls = 0, total = 0, max = 0 }
+        byEvent[event] = row
+        bootRows[#bootRows + 1] = row
+    end
+    return row
+end
+
+--- An OnEvent script timed per event as "label:EVENT" while profiling is on and while loading, for frames that do
+--- not go through ns.Listen.
+function Perf.Events(label, fn)
+    return function(self, event, ...)
+        if type(event) ~= "string" then return fn(self, event, ...) end
+        if not Perf.on then
+            if booting and bootStart then return BootDone(BootRow(label, event), profilestop(), fn(self, event, ...)) end
+            return fn(self, event, ...)
+        end
+        local byEvent = extraEvents[label]
+        if not byEvent then
+            byEvent = {}
+            extraEvents[label] = byEvent
+        end
+        local row = byEvent[event]
+        if not row then
+            row = NewRow(label .. ":" .. event)
+            byEvent[event] = row
+        end
+        return Done(row, profilestop(), fn(self, event, ...))
+    end
+end
+
+local stackOf = _G.debugstack
+
+local function Origin()
+    if type(stackOf) ~= "function" then return "?", "?" end
+    local ok, stack = pcall(stackOf, 3, 6, 0)
+    if not ok or type(stack) ~= "string" then return "?", "?" end
+    for line in stack:gmatch("[^\n]+") do
+        local file, at = line:match("Scarlet[\\/]([%w_]+)%.lua\"?%]?:(%d+)")
+        if file and file ~= "Core" then return file, at end
+    end
+    return "?", "?"
+end
+
+local After = C_Timer.After
+
+--- C_Timer for Scarlet's files: After times its callback while profiling as "<file>:timer@<line>", the line that
+--- scheduled it. Tickers are made with ns.Perf.Fn by their callers.
+ns.Timer = { NewTicker = C_Timer.NewTicker, NewTimer = C_Timer.NewTimer }
+
+function ns.Timer.After(delay, fn)
+    if Perf.on and type(fn) == "function" then
+        local file, at = Origin()
+        fn = Wrap(file .. ":timer@" .. at, fn)
+    end
+    return After(delay, fn)
+end
+
+--- hooksecurefunc for Scarlet's files, the same arguments: the hook is timed while profiling as "<file>:hook <name>".
+function ns.Hook(target, name, fn)
+    if fn == nil then target, name, fn = nil, target, name end
+    local file = Origin()
+    local timed = Wrap(file .. ":hook " .. tostring(name), fn)
+    if target == nil then return hooksecurefunc(name, timed) end
+    return hooksecurefunc(target, name, timed)
+end
+
 Perf.Probe(ns, "Seal", "Core:Seal", true)
 Perf.Probe(ns, "Encode", "Core:Encode", true)
 Perf.Probe(ns, "Toggle", "UI:Toggle")
+Perf.Probe(Ov, "Live", "Core:Ov.Live", true)
+Perf.Probe(Ov, "WholeSeconds", "Core:Ov.WholeSeconds", true)
 
 local function AddonKB()
     local api = _G.C_AddOns
@@ -1142,6 +1236,7 @@ function Perf.Start()
     if type(profilestop) ~= "function" then return false end
     wipe(rows)
     wipe(extra)
+    wipe(extraEvents)
     wipe(spikes)
     spikeMin, skipped, combatTime, instTime, instKind = 0, 0, 0, 0, nil
     for _, l in ipairs(listeners) do
@@ -1185,6 +1280,45 @@ function Perf.Stop()
         p.orig, p.wrapped = nil, nil
     end
 end
+
+local BOOT_TAIL = 2
+
+local function BootTimed(l)
+    local handlers, label, byEvent = l.handlers, l.label, {}
+    local guarded, report = ns.Guarded, ns.Report
+    return function(_, event, ...)
+        local t0 = profilestop()
+        ---@diagnostic disable-next-line: redundant-parameter
+        if guarded then xpcall(handlers[event], report, ...) else handlers[event](...) end
+        local dt = profilestop() - t0
+        local row = byEvent[event]
+        if not row then
+            row = { name = label .. ":" .. event, calls = 0, total = 0, max = 0 }
+            byEvent[event] = row
+            bootRows[#bootRows + 1] = row
+        end
+        row.calls, row.total = row.calls + 1, row.total + dt
+        if dt > row.max then row.max = dt end
+    end
+end
+
+local function EndBoot()
+    booting = false
+    if Perf.on then return end
+    for _, l in ipairs(listeners) do l.frame:SetScript("OnEvent", l.plain) end
+end
+
+local bootFrame = CreateFrame("Frame")
+bootFrame:RegisterEvent("ADDON_LOADED")
+bootFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+bootFrame:SetScript("OnEvent", function(self, event, name)
+    if event == "ADDON_LOADED" then
+        if name == ADDON and bootStart then bootFilesMs = profilestop() - bootStart end
+        return
+    end
+    self:UnregisterAllEvents()
+    After(BOOT_TAIL, EndBoot)
+end)
 
 -- Seconds the last run covered, nil before the first.
 function Perf.Seconds()
@@ -1300,6 +1434,25 @@ function Perf.Report()
     end
 
     out[#out + 1] = ""
+    out[#out + 1] = "loading, the last login or /reload:"
+    if bootFilesMs then
+        out[#out + 1] = format("from Core.lua loading to Scarlet's ADDON_LOADED (its files and saved data): %.1f ms",
+            bootFilesMs)
+    end
+    local bootList, bootMs, bootCalls = {}, 0, 0
+    for _, row in ipairs(bootRows) do
+        bootList[#bootList + 1] = row
+        bootMs, bootCalls = bootMs + row.total, bootCalls + row.calls
+    end
+    table.sort(bootList, ByTotal)
+    out[#out + 1] = format("event handlers until %d s after entering the world: %d calls, %.1f ms%s", BOOT_TAIL,
+        bootCalls, bootMs, booting and " (still loading)" or "")
+    for i = 1, math.min(#bootList, BOOT_ROWS) do
+        local r = bootList[i]
+        out[#out + 1] = format("%s  calls %d  total %.2f ms  max %.2f ms", r.name, r.calls, r.total, r.max)
+    end
+
+    out[#out + 1] = ""
     out[#out + 1] = "memory:"
     local kb, heap = AddonKB(), collectgarbage("count")
     if kb and startKB then
@@ -1338,8 +1491,11 @@ function Perf.Report()
     end
 
     out[#out + 1] = ""
-    out[#out + 1] = "not timed: C_Timer callbacks, hooks on game functions, the Addons and Map event frames. "
-        .. "Core:Seal and Core:Encode are timed separately and left out of the handler total."
+    out[#out + 1] = "not timed: clicks and other scripts on Scarlet's windows and the Loot HUD (opening and refreshing "
+        .. "the window are timed), and timers scheduled before profiling started. Rows named file:timer@line are "
+        .. "delayed callbacks by the line that scheduled them; file:hook name are hooks on game functions; "
+        .. "Defer:key is work held until combat ended, already inside Core:PLAYER_REGEN_ENABLED. Core:Seal and "
+        .. "Core:Encode are timed separately and left out of the handler total."
     return concat(out, "\n")
 end
 
@@ -1354,8 +1510,16 @@ function ns.Listen(frame, handlers, label, lazy)
         ---@diagnostic disable-next-line: redundant-parameter
         plain = function(_, event, ...) xpcall(handlers[event], report, ...) end
     end
-    frame:SetScript("OnEvent", plain)
-    listeners[#listeners + 1] = { label = label or "?", frame = frame, handlers = handlers, plain = plain }
+    local l = { label = label or "?", frame = frame, handlers = handlers, plain = plain }
+    listeners[#listeners + 1] = l
+    if Perf.on then
+        l.rows = {}
+        frame:SetScript("OnEvent", Timed(l))
+    elseif booting and bootStart then
+        frame:SetScript("OnEvent", BootTimed(l))
+    else
+        frame:SetScript("OnEvent", plain)
+    end
     local valid = C_EventUtils and C_EventUtils.IsEventValid
     for event in pairs(handlers) do
         if (not lazy or not lazy[event]) and (not valid or valid(event)) then
@@ -1379,7 +1543,18 @@ local function DrainCombatQueue()
         local key = keys[i]
         local fn = fns[key]
         keys[i], fns[key] = nil, nil
-        xpcall(fn, ns.Report)
+        if Perf.on then
+            local row = extra["Defer:" .. key]
+            if not row then
+                row = NewRow("Defer:" .. key, true)
+                extra["Defer:" .. key] = row
+            end
+            local t0 = profilestop()
+            xpcall(fn, ns.Report)
+            Note(row, profilestop() - t0)
+        else
+            xpcall(fn, ns.Report)
+        end
     end
 end
 

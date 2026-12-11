@@ -179,6 +179,18 @@ local function NextChunk(chunks, last)
     return chunks[lo]
 end
 
+local function OpenedEmptyBuffer(chunks, j)
+    local t, prev = tonumber(chunks[j].t), tonumber(chunks[j - 1].t)
+    return t and prev and t > prev
+end
+
+local function LastChunkOpenedBeforeCut(chunks)
+    for j = #chunks, 2, -1 do
+        if OpenedEmptyBuffer(chunks, j) and tonumber(chunks[j].t) < cut - 1 then return j end
+    end
+    return 1
+end
+
 local budget, started = 4, 0
 local function Pause(force)
     if force or debugprofilestop() - started > budget then coyield() end
@@ -188,6 +200,13 @@ local function Build()
     local key = ns.charKey
     local db = ns.db
     local chunks = db and db.chunks
+    if chunks then
+        local first = LastChunkOpenedBeforeCut(chunks)
+        if first > 1 and chunks[first - 1].q > stS.lastQ then
+            stS.lastQ = chunks[first - 1].q
+            stS.flying, stS.lastM = false, nil
+        end
+    end
     while chunks do
         local c = NextChunk(chunks, stS.lastQ)
         if not c then break end

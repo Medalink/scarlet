@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local floor, max, min, format = math.floor, math.max, math.min, string.format
 

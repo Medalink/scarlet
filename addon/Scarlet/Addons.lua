@@ -8,6 +8,7 @@
 -- Integrations read the other addon through what it offers (a message bus, a callback, a saved
 -- table) or a post-hook on one of its functions; they never replace another addon's function.
 local ADDON, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local floor, select, type, tostring, concat, wipe, pcall = math.floor, select, type, tostring, table.concat, wipe, pcall
 local GetTime, time = GetTime, time
@@ -529,7 +530,7 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_LOGOUT")
-frame:SetScript("OnEvent", function(_, event, name)
+frame:SetScript("OnEvent", ns.Perf.Events("Addons", function(_, event, name)
     if event == "ADDON_LOADED" then
         if name == ADDON then
             InitDB()
@@ -547,4 +548,4 @@ frame:SetScript("OnEvent", function(_, event, name)
     elseif event == "PLAYER_LOGOUT" then
         Seal(true)
     end
-end)
+end))

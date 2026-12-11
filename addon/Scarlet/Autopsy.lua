@@ -1,4 +1,5 @@
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local floor, max, min, format = math.floor, math.max, math.min, string.format
 local sort, tremove = table.sort, table.remove
@@ -298,7 +299,7 @@ local function Try()
     if not Enabled() or not IsDead() then return StopTicker() end
     if ns.Alerts.Quiet() then
         if InCombatLockdown() then ns.Defer("Autopsy:card", Retry) end
-        if not ticker then ticker = C_Timer.NewTicker(RETRY, Try) end
+        if not ticker then ticker = C_Timer.NewTicker(RETRY, ns.Perf.Time("Autopsy:Retry", Try)) end
         return
     end
     StopTicker()

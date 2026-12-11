@@ -10,6 +10,7 @@
 -- baseline is rewritten once a day, so a pruned history still has a
 -- starting point. Codes are in docs/FORMAT.md.
 local _, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local floor, type, pcall, select, tostring = math.floor, type, pcall, select, tostring
 local Emit, Plain = ns.Emit, ns.Plain

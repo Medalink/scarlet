@@ -74,10 +74,10 @@ function Alerts.Closable(f)
     tinsert(UISpecialFrames, f:GetName())
     f:EnableMouse(true)
     local leftCloses = f:GetObjectType() ~= "Button"
-    f:HookScript("OnMouseUp", function(self, button)
+    f:HookScript("OnMouseUp", ns.Perf.Time("Alerts:OnMouseUp", function(self, button)
         if button == "RightButton" or (leftCloses and button == "LeftButton") then self:Hide() end
-    end)
-    f:HookScript("OnHide", function(self)
+    end))
+    f:HookScript("OnHide", ns.Perf.Time("Alerts:OnHide", function(self)
         if self.fade then self.fade:Stop() end
-    end)
+    end))
 end

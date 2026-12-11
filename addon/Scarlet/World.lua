@@ -16,6 +16,7 @@
 -- every client value goes through Plain() before it is compared or indexed. Nothing here
 -- records another player: no summoner, no countdown initiator, no minimap pings.
 local _, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local type, pcall = type, pcall
 local floor, min = math.floor, math.min

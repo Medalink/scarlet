@@ -1,4 +1,5 @@
 local _, ns = ...
+local hooksecurefunc = ns.Hook
 
 local type, ipairs, pairs, floor, max, min, format = type, ipairs, pairs, math.floor, math.max, math.min, string.format
 local pcall, tostring, sort = pcall, tostring, table.sort
@@ -1073,7 +1074,7 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
-ev:SetScript("OnEvent", function(self, event, name)
+ev:SetScript("OnEvent", ns.Perf.Events("SurveyMap", function(self, event, name)
     if event == "ADDON_LOADED" then
         if name == "Blizzard_WorldMap" then Hook() end
         if name == "OpenMap" then
@@ -1089,4 +1090,4 @@ ev:SetScript("OnEvent", function(self, event, name)
     RegisterMenu()
     Hook()
     if hooked and armed and menuRegistered then self:UnregisterAllEvents() end
-end)
+end))

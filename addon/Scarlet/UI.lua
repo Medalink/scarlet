@@ -1,5 +1,6 @@
 -- UI.lua: the Scarlet window. Built on first open, refreshed only while shown.
 local _, ns = ...
+local C_Timer = ns.Timer
 
 local floor, format, max = math.floor, string.format, math.max
 

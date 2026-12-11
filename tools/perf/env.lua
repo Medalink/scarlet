@@ -12,6 +12,7 @@ Env.dir = (debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./")
 
 Env.now = 1000        -- GetTime()
 Env.epoch = 1760000000 -- time() at Env.now == 0
+local EPOCH = Env.epoch
 Env.frames = {}
 Env.chat = {}
 Env.missing = {}      -- globals the addon read that this file does not define
@@ -178,6 +179,7 @@ end
 local function Define(version)
     local hires = os.hires or os.clock
     _G.GetTime = function() return Env.now end
+    _G.debugstack = function(start, count) return debug.traceback("", (start or 1) + 1) end
     _G.time = function() return Env.epoch + floor(Env.now) end
     _G.debugprofilestop = function() return hires() * 1000 end
     _G.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
@@ -245,7 +247,7 @@ function Env.load(dir)
     -- A fresh addon each time: new frames, timers, clock and saved variables.
     Env.frames, Env.timers, Env.chat, Env.errors, Env.missing, Env.byEvent = {}, {}, {}, {}, {}, {}
     Env.hooks = 0
-    Env.now, Env.inCombat = 1000, false
+    Env.now, Env.inCombat, Env.epoch = 1000, false, EPOCH
     local toc = assert(io.open(dir .. "/Scarlet.toc", "rb"))
     local version = "0.0.0"
     local files = {}

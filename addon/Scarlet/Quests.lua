@@ -20,6 +20,7 @@
 -- Plain() before it is compared or indexed. Quest text, gossip text and typed
 -- codes are never recorded.
 local _, ns = ...
+local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
 
 local type, pcall, pairs, ipairs, tostring, tonumber = type, pcall, pairs, ipairs, tostring, tonumber
 local concat = table.concat
