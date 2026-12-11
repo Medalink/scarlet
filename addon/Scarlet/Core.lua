@@ -1009,9 +1009,17 @@ local startKB, startHeap
 local extraEvents = {}
 local booting, bootStart, bootFilesMs = true, type(profilestop) == "function" and profilestop() or nil, nil
 local bootRows = {}
+local openSpans, openSpansFrameTime = 0, nil
 
-local function NewRow(name, nested)
-    local row = { name = name, calls = 0, total = 0, max = 0, nested = nested }
+local function OpenSpanIsOutermost()
+    local frameTime = GetTime()
+    if frameTime ~= openSpansFrameTime then openSpans, openSpansFrameTime = 0, frameTime end
+    openSpans = openSpans + 1
+    return openSpans == 1
+end
+
+local function NewRow(name)
+    local row = { name = name, calls = 0, total = 0, max = 0, outermostTotal = 0 }
     rows[#rows + 1] = row
     return row
 end
@@ -1025,11 +1033,13 @@ local function Spike(name, dt)
     if #spikes == SPIKES then spikeMin = spikes[SPIKES].dt end
 end
 
-local function Note(row, dt)
+local function Note(row, dt, outermost)
+    openSpans = openSpans - 1
     -- Another addon calling debugprofilestart in between makes dt negative: not a measurement.
     if dt < 0 then skipped = skipped + 1 return end
     row.calls = row.calls + 1
     row.total = row.total + dt
+    if outermost then row.outermostTotal = row.outermostTotal + dt end
     if dt > row.max then row.max = dt end
     if dt > spikeMin then Spike(row.name, dt) end
 end
@@ -1061,6 +1071,7 @@ local function Timed(l)
     local handlers, byEvent, label = l.handlers, l.rows, l.label
     local guarded, report = ns.Guarded, ns.Report
     return function(_, event, ...)
+        local outermost = OpenSpanIsOutermost()
         local t0 = profilestop()
         ---@diagnostic disable-next-line: redundant-parameter
         if guarded then xpcall(handlers[event], report, ...) else handlers[event](...) end
@@ -1070,7 +1081,7 @@ local function Timed(l)
             row = NewRow(label .. ":" .. event)
             byEvent[event] = row
         end
-        Note(row, dt)
+        Note(row, dt, outermost)
         if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED"
             or event == "PLAYER_ENTERING_WORLD" then
             Context(event)
@@ -1078,21 +1089,21 @@ local function Timed(l)
     end
 end
 
-local function Done(row, t0, ...)
-    Note(row, profilestop() - t0)
+local function Done(row, outermost, t0, ...)
+    Note(row, profilestop() - t0, outermost)
     return ...
 end
 
--- fn with every call timed under label. A nested row is already inside a handler's time.
-local function Wrap(label, fn, nested)
+local function Wrap(label, fn)
     return function(...)
         if not Perf.on then return fn(...) end
         local row = extra[label]
         if not row then
-            row = NewRow(label, nested)
+            row = NewRow(label)
             extra[label] = row
         end
-        return Done(row, profilestop(), fn(...))
+        local outermost = OpenSpanIsOutermost()
+        return Done(row, outermost, profilestop(), fn(...))
     end
 end
 
@@ -1103,8 +1114,8 @@ function Perf.Fn(label, fn)
 end
 
 -- tbl[key] is wrapped while profiling. Callers must reach it through the table, not a local.
-function Perf.Probe(tbl, key, label, nested)
-    probes[#probes + 1] = { tbl = tbl, key = key, label = label, nested = nested }
+function Perf.Probe(tbl, key, label)
+    probes[#probes + 1] = { tbl = tbl, key = key, label = label }
 end
 
 --- fn timed under label while profiling is on, with no error guard: for hooks and scripts the client calls, whose
@@ -1156,18 +1167,20 @@ function Perf.Events(label, fn)
             row = NewRow(label .. ":" .. event)
             byEvent[event] = row
         end
-        return Done(row, profilestop(), fn(self, event, ...))
+        local outermost = OpenSpanIsOutermost()
+        return Done(row, outermost, profilestop(), fn(self, event, ...))
     end
 end
 
 local stackOf = _G.debugstack
+local STACK_FILE_LINE = ADDON:gsub("%p", "%%%0") .. "[\\/]([%w_]+)%.lua\"?%]?:(%d+)"
 
 local function Origin()
     if type(stackOf) ~= "function" then return "?", "?" end
     local ok, stack = pcall(stackOf, 3, 6, 0)
     if not ok or type(stack) ~= "string" then return "?", "?" end
     for line in stack:gmatch("[^\n]+") do
-        local file, at = line:match("Scarlet[\\/]([%w_]+)%.lua\"?%]?:(%d+)")
+        local file, at = line:match(STACK_FILE_LINE)
         if file and file ~= "Core" then return file, at end
     end
     return "?", "?"
@@ -1196,11 +1209,11 @@ function ns.Hook(target, name, fn)
     return hooksecurefunc(target, name, timed)
 end
 
-Perf.Probe(ns, "Seal", "Core:Seal", true)
-Perf.Probe(ns, "Encode", "Core:Encode", true)
+Perf.Probe(ns, "Seal", "Core:Seal")
+Perf.Probe(ns, "Encode", "Core:Encode")
 Perf.Probe(ns, "Toggle", "UI:Toggle")
-Perf.Probe(Ov, "Live", "Core:Ov.Live", true)
-Perf.Probe(Ov, "WholeSeconds", "Core:Ov.WholeSeconds", true)
+Perf.Probe(Ov, "Live", "Core:Ov.Live")
+Perf.Probe(Ov, "WholeSeconds", "Core:Ov.WholeSeconds")
 
 local function AddonKB()
     local api = _G.C_AddOns
@@ -1246,7 +1259,7 @@ function Perf.Start()
     for _, p in ipairs(probes) do
         local fn = p.tbl[p.key]
         if type(fn) == "function" then
-            p.orig, p.wrapped = fn, Wrap(p.label, fn, p.nested)
+            p.orig, p.wrapped = fn, Wrap(p.label, fn)
             p.tbl[p.key] = p.wrapped
         end
     end
@@ -1350,7 +1363,7 @@ function Perf.Summary(out)
         local row = rows[i]
         if row.calls > 0 then
             calls = calls + row.calls
-            if not row.nested then ms = ms + row.total end
+            ms = ms + row.outermostTotal
             local slot = #top + 1
             while slot > 1 and row.total > top[slot - 1].total do
                 if slot <= SUMMARY_TOP then top[slot] = top[slot - 1] end
@@ -1405,7 +1418,7 @@ function Perf.Report()
         if row.calls > 0 then
             list[#list + 1] = row
             calls = calls + row.calls
-            if not row.nested then handlerMs = handlerMs + row.total end
+            handlerMs = handlerMs + row.outermostTotal
         end
     end
     table.sort(list, ByTotal)
@@ -1494,8 +1507,8 @@ function Perf.Report()
     out[#out + 1] = "not timed: clicks and other scripts on Scarlet's windows and the Loot HUD (opening and refreshing "
         .. "the window are timed), and timers scheduled before profiling started. Rows named file:timer@line are "
         .. "delayed callbacks by the line that scheduled them; file:hook name are hooks on game functions; "
-        .. "Defer:key is work held until combat ended, already inside Core:PLAYER_REGEN_ENABLED. Core:Seal and "
-        .. "Core:Encode are timed separately and left out of the handler total."
+        .. "Defer:key is work held until combat ended. A call made inside another timed call (Core:Seal, "
+        .. "XPBar:Draw, a hook Scarlet itself sets off) has its own row and counts once in the total."
     return concat(out, "\n")
 end
 
@@ -1546,12 +1559,13 @@ local function DrainCombatQueue()
         if Perf.on then
             local row = extra["Defer:" .. key]
             if not row then
-                row = NewRow("Defer:" .. key, true)
+                row = NewRow("Defer:" .. key)
                 extra["Defer:" .. key] = row
             end
+            local outermost = OpenSpanIsOutermost()
             local t0 = profilestop()
             xpcall(fn, ns.Report)
-            Note(row, profilestop() - t0)
+            Note(row, profilestop() - t0, outermost)
         else
             xpcall(fn, ns.Report)
         end

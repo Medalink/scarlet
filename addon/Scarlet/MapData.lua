@@ -179,14 +179,15 @@ local function NextChunk(chunks, last)
     return chunks[lo]
 end
 
-local function OpenedEmptyBuffer(chunks, j)
-    local t, prev = tonumber(chunks[j].t), tonumber(chunks[j - 1].t)
-    return t and prev and t > prev
+local function StartsSessionInEmptyBuffer(chunks, j)
+    local c, before = chunks[j], chunks[j - 1]
+    local t, prev = tonumber(c.t), tonumber(before.t)
+    return t and prev and t > prev and c.s ~= before.s
 end
 
-local function LastChunkOpenedBeforeCut(chunks)
+local function LastSessionStartBeforeCut(chunks)
     for j = #chunks, 2, -1 do
-        if OpenedEmptyBuffer(chunks, j) and tonumber(chunks[j].t) < cut - 1 then return j end
+        if StartsSessionInEmptyBuffer(chunks, j) and tonumber(chunks[j].t) < cut - 1 then return j end
     end
     return 1
 end
@@ -201,7 +202,7 @@ local function Build()
     local db = ns.db
     local chunks = db and db.chunks
     if chunks then
-        local first = LastChunkOpenedBeforeCut(chunks)
+        local first = LastSessionStartBeforeCut(chunks)
         if first > 1 and chunks[first - 1].q > stS.lastQ then
             stS.lastQ = chunks[first - 1].q
             stS.flying, stS.lastM = false, nil

@@ -634,7 +634,7 @@ function XPData.Model(paceKey, full)
     return m
 end
 
-ns.Perf.Probe(XPData, "Model", "XPData:Model", true)
+ns.Perf.Probe(XPData, "Model", "XPData:Model")
 
 local SAMPLE_MINUTES = { 620, 710, 540, 0, 0, 880, 940, 1210, 760, 690, 820, 1530, 980, 640, 700, 560, 910, 1020,
     1100, 870, 0, 0, 620, 710, 980, 2410, 1500, 880, 760, 640, 700, 820, 910, 1000, 1130, 1260, 980, 720, 640, 600,
