@@ -137,32 +137,43 @@ local function Put(line, n, text, style, size, sig, joined)
         p.fs:SetWordWrap(false)
         line.parts[n] = p
     end
-    local def = STYLES[style]
-    local key = style .. size .. sig
-    if p.key ~= key then
+    if p.style ~= style or p.size ~= size or p.sig ~= sig then
+        local def = STYLES[style]
         XPBar.SetFont(p.fs, def[1], size)
         p.fs:SetTextColor(def[2][1], def[2][2], def[2][3])
-        p.key = key
+        p.style, p.size, p.sig, p.text = style, size, sig, nil
     end
     if p.text ~= text then
         p.fs:SetText(text)
         p.text = text
+        p.w = p.fs:GetStringWidth() or 0
+    elseif p.w == 0 and text ~= "" then
+        p.w = p.fs:GetStringWidth() or 0
     end
-    p.fs:Show()
+    if not p.shown then
+        p.fs:Show()
+        p.shown = true
+    end
     p.sep = style == "s"
     p.joined = joined
-    p.w = p.fs:GetStringWidth() or 0
 end
 
 local function Place(line, n)
     local parts, host, align = line.parts, line.host, line.align
     local total = 0
-    local gaps = line.gaps
+    local gaps, placedW = line.gaps, line.placedW
+    local moved = n ~= line.placedN
     for i = 1, n do
         local p = parts[i]
-        gaps[i] = (i == 1 or p.joined) and 0 or (p.sep or parts[i - 1].sep) and SEP_GAP or GAP
-        total = total + parts[i].w + gaps[i]
+        local gap = (i == 1 or p.joined) and 0 or (p.sep or parts[i - 1].sep) and SEP_GAP or GAP
+        if gaps[i] ~= gap or placedW[i] ~= p.w then
+            gaps[i], placedW[i], moved = gap, p.w, true
+        end
+        total = total + p.w + gap
     end
+    line.width = total
+    if not moved then return end
+    line.placedN = n
     if align == "RIGHT" then
         for i = n, 1, -1 do
             local fs = parts[i].fs
@@ -186,7 +197,6 @@ local function Place(line, n)
             end
         end
     end
-    line.width = total
 end
 
 --- A line of text parts on host, font strings chained edge to edge so that a label and its value can use different
@@ -194,7 +204,7 @@ end
 --- groups, each a list of { text, style, joined } with a style from STYLES, and puts a separator between groups. A
 --- part with joined set sits against the part before it with no gap.
 function XPBar.Line(host, align)
-    local line = { host = host, align = align, parts = {}, gaps = {}, width = 0 }
+    local line = { host = host, align = align, parts = {}, gaps = {}, placedW = {}, width = 0 }
     function line:Set(groups, size, sig)
         local n = 0
         for gi = 1, #groups do
@@ -207,7 +217,13 @@ function XPBar.Line(host, align)
                 Put(self, n, seg[1], seg[2], size, sig, seg[3])
             end
         end
-        for i = n + 1, #self.parts do self.parts[i].fs:Hide() end
+        for i = n + 1, #self.parts do
+            local p = self.parts[i]
+            if p.shown then
+                p.fs:Hide()
+                p.shown = false
+            end
+        end
         Place(self, n)
     end
     return line
@@ -354,7 +370,25 @@ function XPBar.NewView(parent)
         fx:Show()
     end
 
+    local drawn = { recent = {} }
+
+    local function SameBar(m, opt, w)
+        local d, recent = drawn, m.recent
+        local same = d.w == w and d.percent == m.percent and d.xpMax == m.xpMax and d.questXP == m.questXP
+            and d.rested == m.rested and d.ticks == opt.ticks and d.barHeight == opt.barHeight
+            and d.fontSize == opt.fontSize and #d.recent == #recent
+        for i = 1, #recent do
+            if d.recent[i] ~= recent[i] then same = false end
+            d.recent[i] = recent[i]
+        end
+        for i = #recent + 1, #d.recent do d.recent[i] = nil end
+        d.w, d.percent, d.xpMax, d.questXP, d.rested = w, m.percent, m.xpMax, m.questXP, m.rested
+        d.ticks, d.barHeight, d.fontSize = opt.ticks, opt.barHeight, opt.fontSize
+        return same
+    end
+
     local function DrawBar(m, opt, w)
+        if SameBar(m, opt, w) then return end
         local h = opt.barHeight
         local frac = min(1, max(0, m.percent / 100))
         fill:ClearAllPoints()
@@ -439,11 +473,16 @@ function XPBar.NewView(parent)
         if levelText.key ~= key then
             XPBar.SetFont(levelText, "display", big)
             XPBar.SetFont(pctText, "display", big)
-            levelText.key = key
+            levelText.key, levelText.label = key, nil
         end
-        levelText:SetText("Level " .. m.level)
-        pctText:SetText(Pct(m.percent))
-        local room = inner - levelText:GetStringWidth() - pctText:GetStringWidth() - 40
+        local levelLabel, pct = "Level " .. m.level, Pct(m.percent)
+        if levelText.label ~= levelLabel or pctText.label ~= pct or levelText.w == 0 then
+            levelText:SetText(levelLabel)
+            pctText:SetText(pct)
+            levelText.label, pctText.label = levelLabel, pct
+            levelText.w = levelText:GetStringWidth() + pctText:GetStringWidth()
+        end
+        local room = inner - levelText.w - 40
         local groups = { { { Num(m.xp), "f" }, { "/ " .. Num(m.xpMax), "m" } },
             { { Num(m.toGo), "n" }, { "left", "m" } } }
         mid:Set(groups, size, sig)
@@ -454,12 +493,28 @@ function XPBar.NewView(parent)
         if mid.width > room then mid:Set({}, size, sig) end
     end
 
+    local laid = {}
+
+    local function SameLayout(opt, width)
+        local same = laid.width == width and laid.fontSize == opt.fontSize and laid.barHeight == opt.barHeight
+            and laid.background == opt.background and laid.top == opt.lines.top and laid.bottom == opt.lines.bottom
+        laid.width, laid.fontSize, laid.barHeight, laid.background = width, opt.fontSize, opt.barHeight, opt.background
+        laid.top, laid.bottom = opt.lines.top, opt.lines.bottom
+        return same
+    end
+
     function v:Apply(m, opt, width)
         width = width or opt.width
         local size = opt.fontSize
         local small, big = max(8, size - 1), floor(size * 1.55 + 0.5)
-        local lineH = ceil(small * 1.35)
         local inner = width - 2 * PAD_X
+        if not SameLayout(opt, width) then self:Layout(opt, width, small, big) end
+        Texts(m, opt, size, big, small, inner, XPBar.FontSig(opt) .. f:GetEffectiveScale())
+        DrawBar(m, opt, inner)
+    end
+
+    function v:Layout(opt, width, small, big)
+        local lineH = ceil(small * 1.35)
         f:SetWidth(width)
         local opacity = opt.background / 100
         backFill:SetVertexColor(T.bg[1], T.bg[2], T.bg[3], opacity)
@@ -486,8 +541,6 @@ function XPBar.NewView(parent)
             y = y + lineH
         end
         f:SetHeight(y + PAD_BOTTOM)
-        Texts(m, opt, size, big, small, inner, XPBar.FontSig(opt))
-        DrawBar(m, opt, inner)
     end
 
     return v
@@ -601,19 +654,23 @@ end
 
 local function Draw()
     local opt = Opt()
-    local m = XPData.Model(opt.pace)
+    local panelOpen = panel ~= nil and panel:IsShown()
+    local m = XPData.Model(opt.pace, panelOpen)
     if not m and state.preview then m = XPData.Sample(opt.pace) end
     if not m then return false end
     ApplyScale(opt)
     view:Apply(m, opt)
     local w, h = view.frame:GetWidth(), view.frame:GetHeight()
-    bar:SetSize(w, h)
-    outline:Layout(w, h)
+    if bar.sizedW ~= w or bar.sizedH ~= h then
+        bar:SetSize(w, h)
+        outline:Layout(w, h)
+        bar.sizedW, bar.sizedH = w, h
+    end
     if m.gainSeq then
         if bar.gainSeq and m.gainSeq > bar.gainSeq then view:Flash(m.lastGain) end
         bar.gainSeq = m.gainSeq
     end
-    if panel and panel:IsShown() then
+    if panelOpen then
         PlacePanel()
         panel:Apply(m)
     end
@@ -761,7 +818,7 @@ end
 --- The model the bar would draw now, or the sample when the character is not levelling.
 function XPBar.PreviewModel()
     local opt = Opt()
-    return XPData.Model(opt.pace) or XPData.Sample(opt.pace)
+    return XPData.Model(opt.pace, true) or XPData.Sample(opt.pace)
 end
 
 function XPBar.ResetPosition()

@@ -156,8 +156,9 @@ local function Record(gain)
     local x = Store()
     if not x then return end
     gainSeq = gainSeq + 1
-    local now = time()
     local gains = x.gains
+    local last = gains[#gains]
+    local now = max(time(), last and last.t or 0)
     gains[#gains + 1] = { t = now, x = gain }
     Trim(gains, now)
     if not ready then return end
@@ -346,23 +347,50 @@ local function CapLevel()
     return min(ns.Cap.level or FALLBACK_CAP, #NEED + 1)
 end
 
-local function Windows(gains, now, origin)
+local prefix = { n = -1 }
+
+local function Prefix(gains)
+    local n = #gains
+    local first, last = gains[1], gains[n]
+    if prefix.n == n and prefix.first == first and prefix.last == last then return prefix end
+    local sum = 0
+    for i = 1, n do
+        sum = sum + gains[i].x
+        prefix[i] = sum
+    end
+    for i = n + 1, max(prefix.n, 0) do prefix[i] = nil end
+    prefix.n, prefix.first, prefix.last = n, first, last
+    return prefix
+end
+
+local function FirstIndex(gains, cut, after)
+    local lo, hi = 1, #gains + 1
+    while lo < hi do
+        local mid = floor((lo + hi) / 2)
+        local t = gains[mid].t
+        if t < cut or (after and t == cut) then lo = mid + 1 else hi = mid end
+    end
+    return lo
+end
+
+local function Windows(gains, now, origin, minutes)
     local sums = { m5 = 0, m15 = 0, m60 = 0 }
-    local minutes = {}
+    local sum = Prefix(gains)
+    local n = #gains
+    local from = FirstIndex(gains, origin)
+    for k = 1, #WINDOWS do
+        local w = WINDOWS[k]
+        local start = max(from, FirstIndex(gains, now - w.secs, true))
+        if start <= n then sums[w.key] = sum[n] - (sum[start - 1] or 0) end
+    end
+    if not minutes then return sums end
     for i = 1, MINUTES do minutes[i] = 0 end
-    local windows = #WINDOWS
-    for i = #gains, 1, -1 do
+    for i = max(from, FirstIndex(gains, now - KEEP_SECONDS, true)), n do
         local g = gains[i]
-        local t, x = g.t, g.x
-        local age = now - t
+        local age = now - g.t
         if age < 0 then age = 0 end
-        if t < origin or age >= KEEP_SECONDS then break end
-        for k = 1, windows do
-            local w = WINDOWS[k]
-            if age < w.secs then sums[w.key] = sums[w.key] + x end
-        end
         local at = MINUTES - floor(age / 60)
-        minutes[at] = minutes[at] + x
+        minutes[at] = minutes[at] + g.x
     end
     local peak, peakAt = 0, nil
     for i = 1, MINUTES do
@@ -498,8 +526,9 @@ end
 --- The numbers the XP bar and its panel draw, as one table that is rebuilt on every call: nil when the character
 --- is not levelling or the client gives no XP. paceKey is "quarter", "hour" or "session" (the rate that the
 --- times use). Rates divide by the shorter of the window and the time since the session began, and are left out
---- for the first 30 seconds.
-function XPData.Model(paceKey)
+--- for the first 30 seconds. Without full, only what the bar itself draws is filled: the panel's history, sources,
+--- rates list and per-minute chart are left out.
+function XPData.Model(paceKey, full)
     if not ready or not ns.char or not ns.Cap.Levelling() then return nil end
     local level, xp, xpMax = Reading(UnitLevel("player")), Reading(UnitXP("player")), Reading(UnitXPMax("player"))
     if not (level and xp and xpMax and xpMax > 0) then return nil end
@@ -516,7 +545,6 @@ function XPData.Model(paceKey)
     local extras, origin = { biggest = 0, n = 0 }, nil
     if x then extras, origin = Extras(x) end
     local live = Ov.Live()
-    local row = Ov.Whole() or {}
     local ov = type(ns.char.ov) == "table" and ns.char.ov or {}
     local sess = type(ov.sess) == "table" and ov.sess or {}
     Closed(sess, level)
@@ -525,7 +553,7 @@ function XPData.Model(paceKey)
     m.sessionSecs, m.sessionXP = sessionSecs, sessionXP
 
     local gains = x and x.gains or {}
-    local sums, minutes, peak, peakAt = Windows(gains, now, origin or now)
+    local sums, minutes, peak, peakAt = Windows(gains, now, origin or now, full and {} or nil)
     local elapsed = origin and max(0, now - origin) or 0
 
     local share = LevelShare(level, live)
@@ -537,7 +565,6 @@ function XPData.Model(paceKey)
     end
     m.levelSecs, m.levelExact = levelSecs, playedLevel ~= nil
     local kills, killXP, quests, questXP = share.k, share.kx, share.q, share.qx
-    local allRate, firstLevel = AllLevels(live)
 
     local rates, byKey = {}, {}
     local function Add(key, label, xph)
@@ -548,9 +575,6 @@ function XPData.Model(paceKey)
     for _, w in ipairs(WINDOWS) do Add(w.key, w.label, PerHour(sums[w.key], min(w.secs, elapsed))) end
     Add("session", "This session", PerHour(sessionXP, sessionSecs))
     Add("level", "This level", levelSecs and PerHour(levelXP, levelSecs))
-    local allLabel = firstLevel and firstLevel < level and format("Levels %d to %d", firstLevel, level) or "All levels"
-    Add("all", allLabel, allRate)
-    m.rates = rates
 
     local pace = PickPace(byKey, paceKey)
     m.pace = pace and pace.xph
@@ -563,12 +587,25 @@ function XPData.Model(paceKey)
     m.capLevel = capLevel
     m.capDone, m.capTotal, m.capFraction = CapShare(level, xp, capLevel)
     m.targets = level < capLevel and Targets(level, xp, xpMax, capLevel, m.pace) or {}
+
+    local last = gains[#gains]
+    m.lastGain = last and origin and last.t >= origin and last.x or nil
+    m.recent = origin and RecentGains(gains, origin, xp) or {}
+    m.gainSeq = gainSeq
+    if not full then return m end
+
+    local allRate, firstLevel = AllLevels(live)
+    local allLabel = firstLevel and firstLevel < level and format("Levels %d to %d", firstLevel, level) or "All levels"
+    Add("all", allLabel, allRate)
+    m.rates = rates
+
     local capTarget = m.targets[#m.targets]
     if capTarget and capTarget.level == capLevel and capTarget.secs then
         local perDay = DayRate(sess, live, now)
         if perDay > 0 and capTarget.secs / perDay <= MAX_DAYS then m.capAt = now + capTarget.secs / perDay * 86400 end
     end
 
+    local row = Ov.Whole() or {}
     if N(row.k) > 0 and N(row.xk) + N(row.xd) > 0 then kills, killXP = N(row.k), N(row.xk) + N(row.xd) end
     if N(row.q) > 0 and N(row.xq) > 0 then quests, questXP = N(row.q), N(row.xq) end
     m.kills, m.quests = N(row.k), N(row.q)
@@ -588,10 +625,6 @@ function XPData.Model(paceKey)
     local combat = N(ns.sess.combat) + (timers.combat or 0)
     m.combatPct = sessionSecs > 0 and min(100, combat / sessionSecs * 100) or nil
 
-    local last = gains[#gains]
-    m.lastGain = last and origin and last.t >= origin and last.x or nil
-    m.recent = origin and RecentGains(gains, origin, xp) or {}
-    m.gainSeq = gainSeq
     m.minutes, m.peak, m.peakAt = minutes, peak, peakAt
     m.avgPerMinute = byKey.m60.xph and byKey.m60.xph / 60
 

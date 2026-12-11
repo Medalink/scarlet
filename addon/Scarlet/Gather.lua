@@ -1156,9 +1156,35 @@ function H.PLAYER_ENTERING_WORLD()
     OnZoneChanged()
 end
 
+local REPRICE_EVERY = 60
+local repricedAt, repriceDue = 0, false
+
+local function RepriceAll()
+    repriceDue = false
+    repricedAt = GetTime()
+    for i = 1, #entries do Price(entries[i]) end
+    if hud and hud:IsShown() then RefreshHud() end
+end
+
 function H.BAG_UPDATE_DELAYED()
     if #entries == 0 then return end
-    for i = 1, #entries do Price(entries[i]) end
+    local now = GetTime()
+    local reprice = now - repricedAt >= REPRICE_EVERY
+    if reprice then
+        repricedAt = now
+    elseif not repriceDue then
+        repriceDue = true
+        C_Timer.After(REPRICE_EVERY - (now - repricedAt), RepriceAll)
+    end
+    for i = 1, #entries do
+        local e = entries[i]
+        local unit = e.unitCopper
+        if reprice or not unit or unit == 0 then
+            Price(e)
+        else
+            e.bagCopper = ItemCount(e.itemID) * unit
+        end
+    end
     if hud and hud:IsShown() then RefreshHud() end
 end
 
