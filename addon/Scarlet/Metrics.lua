@@ -246,31 +246,51 @@ local function StartStatisticsScan()
     return StatisticsWrittenTodayByCharacter(), cats
 end
 
-local function StatisticsScanNow()
+local runningScan
+
+local function RunningScanAlive()
+    return runningScan and GetTime() - runningScan.startedAt < WS_EVERY
+end
+
+local function FinishOrRunStatisticsScanNow()
     if InCombatLockdown() then return end
+    local scan = runningScan
+    if scan then
+        runningScan = nil
+        for c = scan.done + 1, #scan.cats do ScanStatisticsCategory(scan.seen, scan.cats[c]) end
+        return
+    end
+    if GetTime() < wsNext then return end
     local seen, cats = StartStatisticsScan()
     if not seen then return end
     for c = 1, #cats do ScanStatisticsCategory(seen, cats[c]) end
 end
 
 local function StatisticsScanOneCategoryAFrame()
+    if RunningScanAlive() then return end
     if InCombatLockdown() then
         ns.Defer("Metrics:statistics", StatisticsSoon)
         return
     end
     local seen, cats = StartStatisticsScan()
-    if not seen then return end
-    local c = 0
+    if not seen or #cats == 0 then return end
+    local scan = { seen = seen, cats = cats, done = 0, startedAt = GetTime() }
+    runningScan = scan
     local function Step()
+        if runningScan ~= scan then return end
         if InCombatLockdown() then
-            ns.Defer("Metrics:statistics", Step)
+            ns.Defer("Metrics:statisticsStep", Step)
             return
         end
-        c = c + 1
-        ScanStatisticsCategory(seen, cats[c])
-        if c < #cats then C_Timer.After(0, Step) end
+        scan.done = scan.done + 1
+        ScanStatisticsCategory(seen, cats[scan.done])
+        if scan.done < #cats then
+            C_Timer.After(0, Step)
+        else
+            runningScan = nil
+        end
     end
-    if #cats > 0 then Step() end
+    Step()
 end
 
 local wsQueued = false
@@ -602,7 +622,7 @@ end
 function H.PLAYER_LOGOUT()
     -- Last values of the session. This frame may run after Capture.lua has
     -- sealed; these lines stay in the saved buffer and are sealed next login.
-    if GetTime() >= wsNext then StatisticsScanNow() end
+    FinishOrRunStatisticsScanNow()
 end
 
 ns.Listen(frame, H, "Metrics")

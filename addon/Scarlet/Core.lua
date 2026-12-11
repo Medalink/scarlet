@@ -1034,7 +1034,7 @@ local function Spike(name, dt)
 end
 
 local function Note(row, dt, outermost)
-    openSpans = openSpans - 1
+    openSpans = openSpans > 0 and openSpans - 1 or 0
     -- Another addon calling debugprofilestart in between makes dt negative: not a measurement.
     if dt < 0 then skipped = skipped + 1 return end
     row.calls = row.calls + 1
