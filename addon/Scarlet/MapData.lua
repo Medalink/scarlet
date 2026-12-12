@@ -185,9 +185,13 @@ local function StartsSessionInEmptyBuffer(chunks, j)
     return t and prev and t > prev and c.s ~= before.s
 end
 
+local CHUNK_START_CLOCK_SLACK = 30
+
 local function LastSessionStartBeforeCut(chunks)
     for j = #chunks, 2, -1 do
-        if StartsSessionInEmptyBuffer(chunks, j) and tonumber(chunks[j].t) < cut - 1 then return j end
+        if StartsSessionInEmptyBuffer(chunks, j) and tonumber(chunks[j].t) < cut - CHUNK_START_CLOCK_SLACK then
+            return j
+        end
     end
     return 1
 end

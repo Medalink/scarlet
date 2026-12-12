@@ -420,12 +420,20 @@ end
 -- Repeats the stored chunks scale times (new numbers), standing in for a store at its 8 MB limit.
 local function Scale(ns, scale)
     local db, base = ns.db, ns.db.chunks
+    local first, last = math.huge, -math.huge
+    for _, c in ipairs(base) do
+        local t = tonumber(c.t)
+        if t then first, last = math.min(first, t), math.max(last, t) end
+    end
+    local span = last >= first and last - first + 1 or 0
     local out, q = {}, 0
-    for _ = 1, scale do
+    for round = 1, scale do
+        local earlier = (scale - round) * span
         for _, c in ipairs(base) do
             q = q + 1
             local copy = DeepCopy(c)
             copy.q = q
+            if tonumber(copy.t) then copy.t = tonumber(copy.t) - earlier end
             out[#out + 1] = copy
         end
     end
