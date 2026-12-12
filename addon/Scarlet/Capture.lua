@@ -2,7 +2,7 @@
 -- combat log events (Forever blocks them), unit events for "player" only, and
 -- a 1 s ticker that runs only while the player is moving.
 local ADDON, ns = ...
-local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
+local C_Timer, hooksecurefunc = ns.Timer, ns.HookFor("Capture")
 
 local floor, abs, sqrt, tonumber, type, strsplit = math.floor, math.abs, math.sqrt, tonumber, type, strsplit
 local GetTime = GetTime

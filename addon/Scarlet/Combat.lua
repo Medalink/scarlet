@@ -6,7 +6,7 @@
 -- Codes are in docs/FORMAT.md. Event driven only; every client value through
 -- Plain() before it is compared or indexed.
 local _, ns = ...
-local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
+local C_Timer, hooksecurefunc = ns.Timer, ns.HookFor("Combat")
 
 local type, pcall = type, pcall
 local Emit, Plain = ns.Emit, ns.Plain

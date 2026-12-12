@@ -1126,10 +1126,14 @@ end
 
 local bootEvents = {}
 
-local function BootDone(row, t0, ...)
-    local dt = profilestop() - t0
+local function NoteBoot(row, dt)
+    if dt < 0 then return end
     row.calls, row.total = row.calls + 1, row.total + dt
     if dt > row.max then row.max = dt end
+end
+
+local function BootDone(row, t0, ...)
+    NoteBoot(row, profilestop() - t0)
     return ...
 end
 
@@ -1192,21 +1196,30 @@ local After = C_Timer.After
 --- scheduled it. Tickers are made with ns.Perf.Fn by their callers.
 ns.Timer = { NewTicker = C_Timer.NewTicker, NewTimer = C_Timer.NewTimer }
 
+local timedCallbackOf = setmetatable({}, { __mode = "k" })
+
 function ns.Timer.After(delay, fn)
     if Perf.on and type(fn) == "function" then
-        local file, at = Origin()
-        fn = Wrap(file .. ":timer@" .. at, fn)
+        local timed = timedCallbackOf[fn]
+        if not timed then
+            local file, at = Origin()
+            timed = Wrap(file .. ":timer@" .. at, fn)
+            timedCallbackOf[fn] = timed
+        end
+        fn = timed
     end
     return After(delay, fn)
 end
 
---- hooksecurefunc for Scarlet's files, the same arguments: the hook is timed while profiling as "<file>:hook <name>".
-function ns.Hook(target, name, fn)
-    if fn == nil then target, name, fn = nil, target, name end
-    local file = Origin()
-    local timed = Wrap(file .. ":hook " .. tostring(name), fn)
-    if target == nil then return hooksecurefunc(name, timed) end
-    return hooksecurefunc(target, name, timed)
+--- hooksecurefunc for one of Scarlet's files, the same arguments: the hook is timed while profiling as
+--- "<file>:hook <name>".
+function ns.HookFor(file)
+    return function(target, name, fn)
+        if type(target) == "string" then target, name, fn = nil, target, name end
+        local timed = Wrap(file .. ":hook " .. tostring(name), fn)
+        if target == nil then return hooksecurefunc(name, timed) end
+        return hooksecurefunc(target, name, timed)
+    end
 end
 
 Perf.Probe(ns, "Seal", "Core:Seal")
@@ -1310,8 +1323,7 @@ local function BootTimed(l)
             byEvent[event] = row
             bootRows[#bootRows + 1] = row
         end
-        row.calls, row.total = row.calls + 1, row.total + dt
-        if dt > row.max then row.max = dt end
+        NoteBoot(row, dt)
     end
 end
 
@@ -1326,7 +1338,7 @@ bootFrame:RegisterEvent("ADDON_LOADED")
 bootFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 bootFrame:SetScript("OnEvent", function(self, event, name)
     if event == "ADDON_LOADED" then
-        if name == ADDON and bootStart then bootFilesMs = profilestop() - bootStart end
+        if name == ADDON and bootStart and profilestop() >= bootStart then bootFilesMs = profilestop() - bootStart end
         return
     end
     self:UnregisterAllEvents()
@@ -1557,10 +1569,11 @@ local function DrainCombatQueue()
         local fn = fns[key]
         keys[i], fns[key] = nil, nil
         if Perf.on then
-            local row = extra["Defer:" .. key]
+            local label = "Defer:" .. tostring(key)
+            local row = extra[label]
             if not row then
-                row = NewRow("Defer:" .. key)
-                extra["Defer:" .. key] = row
+                row = NewRow(label)
+                extra[label] = row
             end
             local outermost = OpenSpanIsOutermost()
             local t0 = profilestop()

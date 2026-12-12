@@ -8,7 +8,7 @@
 -- Integrations read the other addon through what it offers (a message bus, a callback, a saved
 -- table) or a post-hook on one of its functions; they never replace another addon's function.
 local ADDON, ns = ...
-local C_Timer, hooksecurefunc = ns.Timer, ns.Hook
+local C_Timer, hooksecurefunc = ns.Timer, ns.HookFor("Addons")
 
 local floor, select, type, tostring, concat, wipe, pcall = math.floor, select, type, tostring, table.concat, wipe, pcall
 local GetTime, time = GetTime, time

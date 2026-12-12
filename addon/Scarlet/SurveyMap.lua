@@ -1,5 +1,5 @@
 local _, ns = ...
-local hooksecurefunc = ns.Hook
+local hooksecurefunc = ns.HookFor("SurveyMap")
 
 local type, ipairs, pairs, floor, max, min, format = type, ipairs, pairs, math.floor, math.max, math.min, string.format
 local pcall, tostring, sort = pcall, tostring, table.sort

@@ -9,7 +9,7 @@
 -- the per-layer switches keep what they were set to. The trail shows only the last 20 minutes of the character's
 -- walking, fading with age.
 local _, ns = ...
-local hooksecurefunc = ns.Hook
+local hooksecurefunc = ns.HookFor("Map")
 
 local type, pairs, ipairs, ceil = type, pairs, ipairs, math.ceil
 local GetTime, time = GetTime, time
